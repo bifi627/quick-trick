@@ -1,0 +1,104 @@
+# Architecture and decisions
+
+Decisions taken before the repository existed, with the reasons. Add to this file when new decisions are made. Items marked **verify** rest on information that changes often: check current documentation before acting on them.
+
+## Decisions
+
+| Decision | Reason |
+| --- | --- |
+| **Unity, C#** | Dennis already knows C# and .NET. Unity has the most mature free-to-play tooling (ads, purchases, analytics) and the largest pool of examples. Godot was the alternative: lighter and friendlier to text-based tooling, weaker on ads and purchases. |
+| **3D, stylized low-poly** | In the direction of Subway Surfers: not realistic, not too cartoonish. Low-poly keeps asset work within reach of one person and of AI model generators. |
+| **Rules in a plain C# library (`Game.Core`)** | Testable with `dotnet test` without Unity, fast in CI, and it lets the simulated player groups run as tests. |
+| **Arcade (kinematic) movement** | The rules decide where the rider is. A physics engine would make jumps non-deterministic, which breaks fair leaderboards, daily runs and ghosts. Physics may be used for cosmetic effects. |
+| **Deterministic rules with a seeded generator** | Same seed and same inputs give the same run. Needed for tests, simulated playtests, and later for daily runs and replay validation. |
+| **Android first** | No Mac. iOS later through a cloud build service (Unity Build Automation was the candidate; **verify** current pricing and free tier). |
+| **Free game** | Monetization through ads and optional purchases, later. Nothing about it is built in milestone 1, but do not design anything that blocks it. |
+| **Portrait orientation** | All playtests were in portrait. The control layout question (one thumb, two fingers, split zones) is treated as an interface option that can offer several layouts. |
+
+## Open decisions
+
+For Dennis to make, with advice, when they come up:
+
+- **Unity version.** Use the current LTS release. **Verify** which that is.
+- **Render pipeline.** URP is the expected choice for mobile. **Verify** it is still the default recommendation.
+- **Leaderboard backend.** Candidates: Unity Gaming Services Leaderboards, Google Play Games Services, or a small own backend (Dennis could build one in ASP.NET in an afternoon, which is a real option here). Compare cost, sign-in friction for testers, and cheat resistance. **Verify** current free tiers.
+- **Time-based or degree-based landing rules.** See the physics variant in `docs/design/rules-spec.md`.
+- **Theme and title.** Snow is the placeholder. Options are in the design document, part 4.
+- **Where AI tooling plugs into the editor.** Unity announced official command-line and MCP tooling during 2026. **Verify** what is available for the chosen Unity version and whether it is worth setting up now.
+
+## Repository layout
+
+```
+/Game.Core/              plain C# library: the rules. No Unity references.
+/Game.Core.Tests/        unit tests, golden-case tests, simulated player groups
+/Unity/                  the Unity project (open this folder in Unity Hub)
+   Assets/_Game/         everything we author: Scripts, Scenes, Prefabs, Art, Audio, Data
+   Assets/<vendor>/      third-party assets, untouched, one folder each
+   Packages/             manifest.json and packages-lock.json
+   ProjectSettings/
+/docs/                   design, architecture, research, learning log
+/reference/              web prototype, playtest script, golden cases (read-only)
+/.github/workflows/      CI
+CLAUDE.md
+```
+
+The underscore in `_Game` sorts our own content to the top of Unity's project window, above imported assets.
+
+### How Unity and `dotnet test` share the rules
+
+The goal is one set of source files compiled twice: by the .NET SDK for tests, and by Unity for the game. The intended setup:
+
+- `Game.Core/` holds the `.cs` files, a `Game.Core.csproj` targeting `netstandard2.1`, plus a `package.json` and an assembly definition (`.asmdef`) so that Unity can load the same folder as a local package.
+- `Unity/Packages/manifest.json` references it with a relative path: `"com.boardrunner.core": "file:../../Game.Core"`.
+- `Game.Core.Tests/` is an ordinary xUnit or NUnit project referencing `Game.Core.csproj`.
+
+Constraints that follow: stay within the C# language version and base library that the chosen Unity version supports (**verify**; set `LangVersion` in the `.csproj` to match so that the .NET build fails on anything Unity would reject), keep `bin/` and `obj/` out of Unity's sight (the `.gitignore` covers git; Unity ignores folders ending in `~` or starting with `.`, so the build output paths may need redirecting), and add no NuGet dependencies to `Game.Core`.
+
+If this setup fights back, the fallback is simple: keep the source under `Unity/Assets/_Game/Scripts/Core/` with its own assembly definition that has no engine references, and let the test project include those files by path.
+
+### Layers inside the Unity project
+
+- `Game.Core` (rules): state, step function, events, configuration, world generation.
+- **Presentation** (`Assets/_Game/Scripts`): reads state and events each frame, moves and animates objects, plays sound, draws UI, turns touches into input for the rules. It never decides a game outcome.
+- **Services**: saving, leaderboard, analytics. Behind interfaces, so they can be faked in tests and swapped later.
+
+Step the rules at a fixed rate (the prototype's golden cases use 1/120 s) and interpolate visuals between steps, so the outcome does not depend on the device's frame rate.
+
+## Version control
+
+- `.gitignore` and `.gitattributes` are provided at the repository root. Unity's generated folders (`Library`, `Temp`, `Obj`, `Logs`, `UserSettings`, builds) are ignored.
+- **`.meta` files are always committed**, together with the file they belong to. Moving or renaming assets is done inside the Unity editor so the `.meta` follows.
+- In Unity: Project Settings, Editor: Version Control Mode "Visible Meta Files", Asset Serialization "Force Text". Recent versions default to both; check once.
+- Binary assets go through Git LFS (patterns are in `.gitattributes`). Run `git lfs install` once per machine **before the first commit that contains binary assets**. GitHub's free LFS quota is limited; **verify** the current limits and keep an eye on usage.
+- Never commit: the Android keystore, its passwords, the Unity licence file, service account keys. They go into GitHub secrets.
+- Work on short branches with pull requests even when alone: it gives CI a place to run and a history that explains itself.
+
+## Build, test and distribution
+
+**On the developer machine**
+
+- Rules: `dotnet test`. Seconds, no Unity.
+- Game: Unity play mode for most work. For the phone: enable developer mode and USB debugging on the device, connect by USB, then Build and Run from Unity. No store involved.
+
+**Getting builds to friends**
+
+- Firebase App Distribution: upload an APK, testers get an invitation by email and install directly. It has a command-line tool that CI can call. **Verify** current limits and setup steps.
+- Testers must allow installing from that source on their phone. Expect to help the first time.
+- Google Play's internal testing track becomes necessary later, for anything tied to Google's services such as purchases. It needs a paid developer account. Not needed for milestone 1.
+
+**CI, in two stages**
+
+1. *Stage 1, set up at the start:* a workflow that runs `dotnet test` on every push and pull request. No licence, no secrets.
+2. *Stage 2, set up once there is something worth sending out:* GameCI (`game-ci/unity-builder`, `game-ci/unity-test-runner`) to run Unity's own tests and build the Android APK on the main branch, then upload to Firebase App Distribution. Needs a Unity licence activation stored as secrets; activation for the free Personal licence has changed more than once and is the usual stumbling block. **Verify** the current procedure in GameCI's documentation before starting, and cache the `Library` folder between runs or builds will be very slow.
+
+Until stage 2 exists, building locally and uploading by hand is two minutes of work and perfectly fine.
+
+**Android signing**
+
+Debug builds are signed automatically with a debug key. Builds for testers and for the store need a keystore of our own: create it once, back it up outside the repository, and never lose it, because updates must be signed with the same key. Choose the package name (for example `com.<something>.boardrunner`) before the first distributed build; changing it later makes it a different app.
+
+## Assets
+
+- Milestone 1 uses simple placeholder shapes and free or generated assets. Art direction comes after the first five minutes play well.
+- For AI-generated 3D models, the workable route found so far: fix a style with a few concept images first, then use image-to-3D tools for props (rocks, trees, ramps, rails), and clean up in Blender. Characters with animation are the hard part; a rigged base character with retargeted animations is the more reliable path. **Verify** tool options and licence terms at the time.
+- Record the source and licence of every third-party or generated asset in `docs/assets.md`.

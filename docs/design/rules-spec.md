@@ -1,0 +1,142 @@
+# Rules spec
+
+The game rules as implemented in the web prototype (`reference/prototype/index.html`, the `<script id="sim">` block). That block is the source of truth: where this document and the code disagree, the code is right and this document should be fixed.
+
+All numbers are placeholders that produced a fun prototype. They are a starting point for `Game.Core`, not a finished balance. Known weaknesses are listed at the end.
+
+The last column of each section says whether it belongs in milestone 1 (**M1**) or comes **later**. See `docs/milestone-1.md`.
+
+## Model
+
+- The slope is a strip. Sideways position `x` runs from -1 (left edge) to 1 (right edge). Distance ahead of the rider is `z`, in metres; the rider is at `z = 0` and objects move toward it.
+- Rider half-width is 0.055. An object is touched when it crosses `z = 0` and `|object.x - rider.x| < object.half + 0.055`.
+- The rules advance in steps: `step(dt, input)`. Input is a sideways drag amount for this step. Tricks are queued by a separate call.
+- The rider is in one of four states: `ground`, `air`, `grind`, `over`.
+- Each step appends events (launch, trick, land, sloppy, bail, crash, coin, line, heart, heartBonus, rush, rushEnd, faster, grind, over). The presentation layer reads and clears them to drive animation, sound and UI. Keep this pattern in the port.
+- Randomness comes from a generator passed in at creation.
+
+## Speed and distance (M1)
+
+- Cruise speed starts at 20 m/s and rises by 0.008 m/s per metre travelled until it reaches 44 m/s (at 3,000 m). After that it keeps rising by 0.005 m/s per metre with no ceiling, so every run ends eventually.
+- Actual speed eases toward cruise speed: `speed += (target - speed) * min(1, dt * 1.5)`. It does not recover while stumbling.
+- Score gains 1 point per metre travelled.
+- Every 500 m a "faster" event fires (used for a small on-screen notice).
+
+## Steering (M1)
+
+- On the ground the drag input moves the rider directly. The prototype scales finger travel by 1.3 (rider moves 1.3 slope-half-widths per screen-half-width of finger travel). While stumbling, steering works at 40%.
+- In the air steering works at 70%. Players considered air steering essential.
+- `x` is clamped to the slope.
+
+## Ramps and airtime (M1)
+
+| Size | Base airtime | Half-width |
+| --- | --- | --- |
+| Small | 0.9 s | 0.20 |
+| Medium | 1.4 s | 0.19 |
+| Large | 2.4 s | 0.15 |
+
+- Each ramp gets its own airtime, 80% to 120% of its size's base, and is drawn taller the more air it gives. The player reads the ramp's height.
+- Hit quality: `off = |ramp.x - rider.x| / (ramp.half + 0.055)`. Within the centre 25% the jump gets full air ("Perfect"). From there air falls linearly to 60% at the edge. Up to 0.65 is "Good", beyond is "Edge".
+- Speed matters: `air = rampAir * (0.55 + 0.45 * min(1.1, speed / cruise)) * hit`. A rider who just crashed and is slow gets less air.
+- Large ramps are guarded by a rock on each side (0.32 either way).
+
+## Tricks and the air budget (M1)
+
+| Trick | Duration | Points | Prototype input |
+| --- | --- | --- | --- |
+| Grab | 0.30 s | 100 | swipe down |
+| Spin | 0.55 s | 250 | swipe left or right |
+| Flip | 0.90 s | 600 | swipe up |
+
+- A trick input in the air adds the trick to a queue (up to 6 waiting). Tricks run one after another; each takes its full duration.
+- A trick is a single action. There is no hold-and-release or rotation control.
+- The air meter (remaining air against committed trick time) exists but is off by default. Players are meant to judge by the animation and the height of the jump. A quiet rising tone plays in the last 0.5 s before landing.
+
+## Landing (M1)
+
+Checked at touchdown, in this order:
+
+1. **Grace.** If only the last queued trick is unfinished and it has 0.06 s or less to go, it counts as finished.
+2. **Clean.** Every queued trick finished: the tricks join the combo and the combo banks (or stays open if the rider lands on a rail).
+3. **Sloppy.** Only the last trick is unfinished and it is at least 70% done: no heart lost, but the combo's points are lost, the multiplier drops by 1 (minimum 1), speed drops to 85%.
+4. **Bail.** Anything else: lose a heart (see Health).
+
+After any landing the rider cannot crash for 0.35 s.
+
+## Scoring a combo (M1)
+
+A combo is everything collected between leaving the ground and touching snow again. With rails (later) it can span several jumps.
+
+- Each trick pays its points. A repeat of the same trick within one combo pays half of the one before (second 50%, third 25%, and so on).
+- Chain bonus: +25% for each trick beyond the first that differs from the trick directly before it.
+- `raw = sum(trick points with repeat decay) * (1 + 0.25 * (chainCount - 1)) + grind points`
+- `banked = round(raw * multiplier)` (doubled during a rush, later).
+- The run multiplier starts at 1 and rises by 1 after each banked combo with at least one trick or grind, up to 5. A bail or crash resets it to 1.
+
+Worked examples (medium ramp, multiplier 1), all confirmed in `reference/golden/jump-cases.json`: Flip + Grab = (600 + 100) × 1.25 = 875. Spin + Spin = 250 + 125 = 375, no chain bonus. Spin, Grab, Spin = (250 + 100 + 125) × 1.5 = 713. Four Grabs = 187.5, rounded to 188.
+
+## Health and failure (M1)
+
+- 3 hearts per run. A bail or a crash costs one. At zero the run ends.
+- On a hit: multiplier back to 1, open combo lost, speed halved, 0.6 s stumble (weak steering, no speed recovery), 1.5 s in which nothing can crash the rider.
+- Crashes only happen on the ground. Nothing can hurt the rider in the air (a known weakness).
+- **Soft start:** in a player's first ever run, the first 2 bails cost no heart. Milestone 1 replaces this with the guided start.
+- Hearts are not regained through tricks. That was tried and was too easy to farm.
+
+## Collectables (M1: coins; later: heart pickups if needed)
+
+- Coin: 40 points × multiplier. Coins come in lines of 4 to 10, spaced 2.4 m apart, straight, diagonal or in a wave. Collecting a whole line pays 200 × multiplier on top.
+- Heart pickup: appears only while a heart is missing, at most once per 180 m, with a 30% chance per obstacle row, placed just behind an obstacle. Restores a heart, or pays 500 if the rider is already full.
+
+## Obstacles (M1: rocks, trees, barriers; later: movers)
+
+| Obstacle | Half-width | From | Notes |
+| --- | --- | --- | --- |
+| Rock | 0.085 | start | 1 to 3 per row |
+| Tree | 0.06 | start | 2 to 4 per row, slightly staggered |
+| Barrier | 0.4 to 0.55 | 250 m | closes one side, or two with a 0.5-wide gap to thread |
+| Mover (snowball) | 0.09 | 500 m | rolls across the slope at 0.45 to 0.85 per second, bounces at the edges |
+
+## Rails (later)
+
+- Riding onto a rail (from the ground, or landing on one) starts a grind. The rider locks to the rail.
+- Grinding earns 12 points per metre into the open combo and **keeps the combo open**: tricks from the jump before and the jump after bank together.
+- The end of a rail pops the rider into a small jump of 0.8 s base air.
+- Some ramps spawn a landing rail where the jump comes down, so ramp, rail and pop can be linked.
+
+## Rush (later)
+
+- Banked combos fill a rush bar: `raw / 2500` per combo. The bar drains slowly when idle and halves on a hit.
+- When full: 7 s of rush. Speed ×1.25, airtime ×1.15, banked combos ×2. Banking during a rush extends it, up to 9 s. A hit ends it.
+
+## Signature combo (parked)
+
+A player-defined chain fired with one tap for +50% on its tricks. Implemented in the prototype but switched off for playtests. Not planned for milestone 1.
+
+## World generation in the prototype (replaced in M1)
+
+The prototype spawns one "row" every 11 to 17 m (scaled by the square root of speed over base speed) and picks its content at random: 36% a ramp set, 20% a coin line, 8% a lone rail, 36% obstacles. The first four rows are fixed: a medium ramp, a coin line, a rock, a medium ramp with a landing rail.
+
+Players found the result repetitive. Milestone 1 replaces this with hand-built chunks. The percentages above are still a useful starting ratio for what a chunk set should contain overall.
+
+## Physics test variant (undecided)
+
+`reference/prototype-physics/index.html` is a copy with three changes: airtime grows with speed (`sqrt(speed / baseSpeed)`, capped at 2.2×); tricks have a rotation and landing is judged by degrees left (within 30° clean, turned 30° or less cancels the trick, within 120° sloppy, otherwise a bail); jump height follows airtime. Dennis found it not clearly different and not worse. Start `Game.Core` from the time-based rules above, which are the tested ones, and structure landing judgment so the degree-based version can be swapped in for comparison.
+
+## Known weaknesses
+
+These are understood and deliberately not fixed in the prototype. Do not copy them into the engine build as if they were design.
+
+1. **Heart pickups are spaced by distance, not time.** At high speed they arrive faster, so a perfect player may never die. The fix is to space them by time or make them rarer late.
+2. **Air is safe.** Late in a run the air is the safest place to be. Air hazards are the planned answer.
+3. **Crashes end runs, not bails.** In simulation almost all lost hearts are crashes. The risk the game is about (overreaching in the air) is not what kills players.
+4. **A safe one-trick-per-jump player scores well.** Keeping the multiplier with one Flip per jump comes close to players who take risks. Risk takers and planners should clearly out-score this.
+5. **Speed is the only difficulty lever.**
+6. **Three tricks are few.** The gap between skill levels and the room for planning will grow with more tricks.
+
+## Simulated player groups
+
+`reference/playtest/playtest.js` runs eleven bot groups (first-timer, regular, expert, coin collector, distance cruiser, risk taker, optimizer, multiplier farmer, random swiper, hands-off, perfect bot) against the rules and prints score comparisons against `baseline.json`. The group definitions (skill limits, goals, trick policy, safety margin) are at the top of the script and described in the design document, part 3.
+
+Carry the groups over to C# as tests against `Game.Core`. Their purpose is regression: when a number changes, see which kind of player gained or lost. They are bots with assumed human limits and do not predict real scores.

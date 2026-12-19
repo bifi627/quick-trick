@@ -1,0 +1,123 @@
+{
+ "First-timer": {
+  "medianScore": 57949,
+  "p10": 13659,
+  "p90": 142626,
+  "medianTime": 64,
+  "pctTricks": 70,
+  "bails": 0.6,
+  "crashes": 3.2,
+  "neverEnded": 0,
+  "runs": 200
+ },
+ "Regular": {
+  "medianScore": 218687,
+  "p10": 73667,
+  "p90": 555817,
+  "medianTime": 129,
+  "pctTricks": 77,
+  "bails": 0.5,
+  "crashes": 4.5,
+  "neverEnded": 0,
+  "runs": 200
+ },
+ "Expert": {
+  "medianScore": 627887,
+  "p10": 188350,
+  "p90": 1720199,
+  "medianTime": 223,
+  "pctTricks": 89,
+  "bails": 0.2,
+  "crashes": 7.6,
+  "neverEnded": 3,
+  "runs": 200
+ },
+ "Coin collector": {
+  "medianScore": 55499,
+  "p10": 13369,
+  "p90": 136318,
+  "medianTime": 113,
+  "pctTricks": 28,
+  "bails": 0,
+  "crashes": 4.2,
+  "neverEnded": 0,
+  "runs": 200
+ },
+ "Distance cruiser": {
+  "medianScore": 24208,
+  "p10": 6821,
+  "p90": 60006,
+  "medianTime": 144,
+  "pctTricks": 30,
+  "bails": 0,
+  "crashes": 4.6,
+  "neverEnded": 0,
+  "runs": 200
+ },
+ "Risk taker": {
+  "medianScore": 116196,
+  "p10": 33602,
+  "p90": 330731,
+  "medianTime": 70,
+  "pctTricks": 84,
+  "bails": 2.1,
+  "crashes": 1.9,
+  "neverEnded": 0,
+  "runs": 200
+ },
+ "Optimizer": {
+  "medianScore": 131938,
+  "p10": 34044,
+  "p90": 370960,
+  "medianTime": 85,
+  "pctTricks": 80,
+  "bails": 1.6,
+  "crashes": 2.6,
+  "neverEnded": 0,
+  "runs": 200
+ },
+ "Multiplier farmer": {
+  "medianScore": 155671,
+  "p10": 57654,
+  "p90": 432462,
+  "medianTime": 142,
+  "pctTricks": 65,
+  "bails": 0,
+  "crashes": 5.1,
+  "neverEnded": 0,
+  "runs": 200
+ },
+ "Random swiper": {
+  "medianScore": 285,
+  "p10": 168,
+  "p90": 685,
+  "medianTime": 7,
+  "pctTricks": 1,
+  "bails": 3,
+  "crashes": 0,
+  "neverEnded": 0,
+  "runs": 200
+ },
+ "Hands-off": {
+  "medianScore": 1468,
+  "p10": 619,
+  "p90": 3998,
+  "medianTime": 22,
+  "pctTricks": 22,
+  "bails": 0,
+  "crashes": 3.1,
+  "neverEnded": 0,
+  "runs": 200
+ },
+ "Perfect bot": {
+  "medianScore": 3767434,
+  "p10": 648384,
+  "p90": 4752522,
+  "medianTime": 588,
+  "pctTricks": 88,
+  "bails": 0,
+  "crashes": 10.2,
+  "neverEnded": 19,
+  "runs": 40
+ }
+}
