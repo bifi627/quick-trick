@@ -1,0 +1,7 @@
+<Project>
+  <!-- Build output goes to /artifacts instead of bin/ and obj/ next to each project.
+       Unity loads Game.Core as a package and would otherwise compile the generated .cs files in obj/. -->
+  <PropertyGroup>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+  </PropertyGroup>
+</Project>

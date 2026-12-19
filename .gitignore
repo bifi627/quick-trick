@@ -42,6 +42,7 @@
 
 # ---- .NET (Game.Core, Game.Core.Tests) ----
 bin/
+artifacts/
 obj/
 TestResults/
 *.user

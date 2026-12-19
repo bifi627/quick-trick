@@ -1,0 +1,5 @@
+{
+  "name": "Game.Core",
+  "rootNamespace": "Game.Core",
+  "noEngineReferences": true
+}
