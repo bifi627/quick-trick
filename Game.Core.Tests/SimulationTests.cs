@@ -5,7 +5,7 @@ namespace Game.Core.Tests;
 
 public class SimulationTests
 {
-    [Fact]
+    [Test]
     public void Fixed_step_matches_the_golden_cases()
     {
         Simulation.FixedStepSeconds.Should().Be(1f / 120f);
