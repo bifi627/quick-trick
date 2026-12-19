@@ -95,7 +95,7 @@ Until stage 2 exists, building locally and uploading by hand is two minutes of w
 
 **Android signing**
 
-Debug builds are signed automatically with a debug key. Builds for testers and for the store need a keystore of our own: create it once, back it up outside the repository, and never lose it, because updates must be signed with the same key. Choose the package name (for example `com.<something>.quicktrick`) before the first distributed build; changing it later makes it a different app.
+Debug builds are signed automatically with a debug key. Builds for testers and for the store need a keystore of our own: create it once, back it up outside the repository, and never lose it, because updates must be signed with the same key. The Android application id is `dev.bifigames.quicktrick`. It must not change after the first distributed build: a different id is a different app, with no update path for existing installs.
 
 ## Assets
 
