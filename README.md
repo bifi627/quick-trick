@@ -1,6 +1,6 @@
-# Board runner
+# Quick Trick
 
-A free, casual mobile game: a downhill board runner where airtime is a budget and every jump is a bet. Working title; the theme is open.
+A free, casual mobile game: a downhill board runner where airtime is a budget and every jump is a bet. "Quick Trick" is the working title; the theme is open.
 
 This repository starts as a handover from the concept and prototype phase. The game itself has not been built yet.
 

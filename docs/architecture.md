@@ -23,7 +23,7 @@ For Dennis to make, with advice, when they come up:
 - **Render pipeline.** URP is the expected choice for mobile. **Verify** it is still the default recommendation.
 - **Leaderboard backend.** Candidates: Unity Gaming Services Leaderboards, Google Play Games Services, or a small own backend (Dennis could build one in ASP.NET in an afternoon, which is a real option here). Compare cost, sign-in friction for testers, and cheat resistance. **Verify** current free tiers.
 - **Time-based or degree-based landing rules.** See the physics variant in `docs/design/rules-spec.md`.
-- **Theme and title.** Snow is the placeholder. Options are in the design document, part 4.
+- **Theme and title.** "Quick Trick" is the working title, written `quicktrick` in identifiers. Snow is the placeholder theme. Options are in the design document, part 4.
 - **Where AI tooling plugs into the editor.** Unity announced official command-line and MCP tooling during 2026. **Verify** what is available for the chosen Unity version and whether it is worth setting up now.
 
 ## Repository layout
@@ -49,7 +49,7 @@ The underscore in `_Game` sorts our own content to the top of Unity's project wi
 The goal is one set of source files compiled twice: by the .NET SDK for tests, and by Unity for the game. The intended setup:
 
 - `Game.Core/` holds the `.cs` files, a `Game.Core.csproj` targeting `netstandard2.1`, plus a `package.json` and an assembly definition (`.asmdef`) so that Unity can load the same folder as a local package.
-- `Unity/Packages/manifest.json` references it with a relative path: `"com.boardrunner.core": "file:../../Game.Core"`.
+- `Unity/Packages/manifest.json` references it with a relative path: `"com.quicktrick.core": "file:../../Game.Core"`.
 - `Game.Core.Tests/` is an ordinary xUnit or NUnit project referencing `Game.Core.csproj`.
 
 Constraints that follow: stay within the C# language version and base library that the chosen Unity version supports (**verify**; set `LangVersion` in the `.csproj` to match so that the .NET build fails on anything Unity would reject), keep `bin/` and `obj/` out of Unity's sight (the `.gitignore` covers git; Unity ignores folders ending in `~` or starting with `.`, so the build output paths may need redirecting), and add no NuGet dependencies to `Game.Core`.
@@ -95,7 +95,7 @@ Until stage 2 exists, building locally and uploading by hand is two minutes of w
 
 **Android signing**
 
-Debug builds are signed automatically with a debug key. Builds for testers and for the store need a keystore of our own: create it once, back it up outside the repository, and never lose it, because updates must be signed with the same key. Choose the package name (for example `com.<something>.boardrunner`) before the first distributed build; changing it later makes it a different app.
+Debug builds are signed automatically with a debug key. Builds for testers and for the store need a keystore of our own: create it once, back it up outside the repository, and never lose it, because updates must be signed with the same key. Choose the package name (for example `com.<something>.quicktrick`) before the first distributed build; changing it later makes it a different app.
 
 ## Assets
 

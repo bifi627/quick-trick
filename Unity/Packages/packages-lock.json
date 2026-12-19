@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "com.boardrunner.core": {
+    "com.quicktrick.core": {
       "version": "file:../../Game.Core",
       "depth": 0,
       "source": "local",

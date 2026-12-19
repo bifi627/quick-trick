@@ -1,6 +1,6 @@
-# Board runner
+# Quick Trick
 
-A free, casual mobile game: a downhill board runner where airtime is a budget. The rider steers freely (no lanes), picks ramps, and spends the air on tricks. Landing mid-trick costs a heart. The working title and the theme are both open.
+A free, casual mobile game: a downhill board runner where airtime is a budget. The rider steers freely (no lanes), picks ramps, and spends the air on tricks. Landing mid-trick costs a heart. "Quick Trick" is the working title; the theme is open.
 
 A web prototype has validated the core loop with real players. This repository is where the real game gets built, in Unity, starting from an empty project. Nothing has been built here yet.
 

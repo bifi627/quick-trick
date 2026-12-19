@@ -1,4 +1,4 @@
-# Board runner: one-page concept
+# Quick Trick: one-page concept
 
 Dec 18, 2026 · @Dennis
 
