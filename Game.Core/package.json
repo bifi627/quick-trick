@@ -1,0 +1,6 @@
+{
+  "name": "com.boardrunner.core",
+  "version": "0.1.0",
+  "displayName": "Game.Core",
+  "description": "The game rules. Plain C#, no Unity references."
+}
