@@ -31,10 +31,12 @@ public sealed class SmoothnessTests
         var view = Object.FindAnyObjectByType<TrackView>().transform;
         Transform rider = GameObject.Find("Rider").transform;
         Transform cam = Camera.main.transform;
-        yield return null; // positions are read at the start of a frame: the camera was placed at the end of the one before
-
-        Vector3 offset = cam.position - rider.position;
-        float lastZ = rider.position.z;
+        // A test resumes after Update and before LateUpdate: the rider has moved this frame, the camera has not yet.
+        // So the camera is compared with where the rider was one frame earlier.
+        Vector3 riderBefore = rider.position;
+        yield return null;
+        Vector3 offset = cam.position - riderBefore;
+        riderBefore = rider.position;
         bool jumped = false;
 
         for (int frame = 0; frame < RunSeconds / FrameSeconds; frame++)
@@ -43,13 +45,13 @@ public sealed class SmoothnessTests
             jumped |= runner.Sim.State == RiderState.Air;
 
             // 1. The rider is drawn at the speed the rules say, on every frame.
-            float drawnSpeed = (rider.position.z - lastZ) / FrameSeconds;
-            lastZ = rider.position.z;
+            float drawnSpeed = (rider.position.z - riderBefore.z) / FrameSeconds;
             Assert.That(drawnSpeed, Is.EqualTo((float)runner.Sim.Speed).Within(0.2f),
                 $"frame {frame}: drawn speed differs from the rules' speed");
 
             // 2. The camera does not drift toward or away from the rider (it may lag sideways only).
-            Vector3 now = cam.position - rider.position;
+            Vector3 now = cam.position - riderBefore;
+            riderBefore = rider.position;
             Assert.That(now.z, Is.EqualTo(offset.z).Within(0.01f), $"frame {frame}: camera distance along the track changed");
             Assert.That(now.y, Is.EqualTo(offset.y).Within(0.01f), $"frame {frame}: camera height over the rider changed");
 
