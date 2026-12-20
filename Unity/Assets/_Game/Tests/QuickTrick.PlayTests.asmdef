@@ -1,0 +1,19 @@
+{
+    "name": "QuickTrick.PlayTests",
+    "rootNamespace": "",
+    "references": [
+        "QuickTrick.Game",
+        "Game.Core",
+        "UnityEngine.TestRunner"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

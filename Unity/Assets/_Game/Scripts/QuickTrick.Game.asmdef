@@ -1,0 +1,8 @@
+{
+    "name": "QuickTrick.Game",
+    "rootNamespace": "",
+    "references": [
+        "Game.Core",
+        "Unity.InputSystem"
+    ]
+}
