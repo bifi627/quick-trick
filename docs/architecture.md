@@ -79,6 +79,7 @@ Step the rules at a fixed rate (the prototype's golden cases use 1/120 s) and in
 
 - Rules: `dotnet test`. Seconds, no Unity.
 - Game: Unity play mode for most work. For the phone: enable developer mode and USB debugging on the device, connect by USB, then Build and Run from Unity. No store involved.
+- Without the phone: the `boardrunner` emulator (Pixel 9, Android 16) runs the same ARM64 build through its ARM translation. Start it, build to `Unity/Builds/quicktrick.apk`, then `adb install -r` and launch. Tried on 2026-12-20 with Unity 6000.7.1f1: a first build takes about five minutes. The emulator proves that a build starts and plays; it says nothing reliable about frame rate or touch feel.
 
 **Getting builds to friends**
 
