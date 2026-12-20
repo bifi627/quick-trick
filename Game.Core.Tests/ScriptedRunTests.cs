@@ -79,6 +79,16 @@ public class ScriptedRunTests
     }
 
     [Test]
+    public void A_flat_speed_config_runs_at_that_speed()
+    {
+        var sim = new Simulation(new GameConfig { MaxSpeed = 20, SpeedGain = 0, LateGain = 0 }, new FixedTrack());
+        for (int i = 0; i < 120; i++) sim.Step(0);
+
+        sim.Speed.Should().Be(20);
+        sim.Distance.Should().BeApproximately(20, 1e-9);
+    }
+
+    [Test]
     public void Changing_the_config_does_not_alter_a_run_that_has_started()
     {
         var config = new GameConfig();

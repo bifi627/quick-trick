@@ -75,7 +75,8 @@ namespace Game.Core
             Time += dt;
 
             // Speed never stops rising: fast up to MaxSpeed, then a slower climb with no ceiling, so every run ends.
-            double capDist = (cfg.MaxSpeed - cfg.BaseSpeed) / cfg.SpeedGain;
+            // A flat-speed config (MaxSpeed == BaseSpeed, SpeedGain 0) would divide 0 by 0 here.
+            double capDist = cfg.MaxSpeed == cfg.BaseSpeed ? 0 : (cfg.MaxSpeed - cfg.BaseSpeed) / cfg.SpeedGain;
             Cruise = Distance < capDist
                 ? cfg.BaseSpeed + Distance * cfg.SpeedGain
                 : cfg.MaxSpeed + (Distance - capDist) * cfg.LateGain;
@@ -102,7 +103,12 @@ namespace Game.Core
             for (int i = 0; i < objects.Count; i++)
             {
                 TrackObject o = objects[i];
-                if (o.Z <= Distance - cfg.DespawnBehind) { objects.RemoveAt(i--); continue; }
+                if (o.Z <= Distance - cfg.DespawnBehind)
+                {
+                    objects.RemoveAt(i--);
+                    if (o.Line != 0) { lineGot[o.Line] = LineBroken; ForgetLineIfGone(o.Line); } // a coin got away
+                    continue;
+                }
                 bool crossed = o.Z > before && o.Z <= Distance;
                 if (!crossed || Math.Abs(o.X - X) >= o.Half + cfg.RiderHalf) continue;
                 if (o.Type == ObjectType.Coin)
@@ -145,11 +151,26 @@ namespace Game.Core
             Events.Add(new GameEvent(EventType.Coin));
             if (coin.Line == 0) return;
             lineGot.TryGetValue(coin.Line, out int got);
-            if (++got < coin.LineSize) { lineGot[coin.Line] = got; return; }
-            lineGot.Remove(coin.Line); // ponytail: a line missed by one coin keeps its entry for the rest of the run, a few bytes each
-            int bonus = cfg.LineBonus * Multiplier;
-            Score += bonus;
-            Events.Add(new GameEvent(EventType.Line, score: bonus));
+            lineGot[coin.Line] = ++got; // a broken line stays far below any LineSize
+            if (got == coin.LineSize)
+            {
+                int bonus = cfg.LineBonus * Multiplier;
+                Score += bonus;
+                Events.Add(new GameEvent(EventType.Line, score: bonus));
+            }
+            ForgetLineIfGone(coin.Line);
+        }
+
+        private const int LineBroken = int.MinValue / 2;
+
+        /// <summary>
+        /// Drops a line's count once none of its coins is left on the track, so a track source may use
+        /// the same line id again later in the run (a repeated lap, a reused chunk).
+        /// </summary>
+        private void ForgetLineIfGone(int line)
+        {
+            for (int i = 0; i < objects.Count; i++) if (objects[i].Line == line) return;
+            lineGot.Remove(line);
         }
 
         private void Launch(TrackObject ramp)

@@ -47,9 +47,9 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 
 | Trick | Duration | Points | Prototype input |
 | --- | --- | --- | --- |
-| Grab | 0.30 s | 100 | swipe down |
+| Grab | 0.30 s | 100 | swipe up |
 | Spin | 0.55 s | 250 | swipe left or right |
-| Flip | 0.90 s | 600 | swipe up |
+| Flip | 0.90 s | 600 | swipe down |
 
 - A trick input in the air adds the trick to a queue (up to 6 waiting). Tricks run one after another; each takes its full duration.
 - A trick is a single action. There is no hold-and-release or rotation control.
@@ -88,7 +88,7 @@ Worked examples (medium ramp, multiplier 1), all confirmed in `reference/golden/
 
 ## Collectables (M1: coins; later: heart pickups if needed)
 
-- Coin: 40 points × multiplier. Coins come in lines of 4 to 10, spaced 2.4 m apart, straight, diagonal or in a wave. Collecting a whole line pays 200 × multiplier on top.
+- Coin: 40 points × multiplier. Coins come in lines of 4 to 10, spaced 2.4 m apart, straight, diagonal or in a wave. Collecting a whole line pays 200 × multiplier on top. A line is whole only if none of its coins got away. Once no coin of a line is left on the track its count is forgotten, so a track may use the same line id again later in the run (pinned by `A_line_id_used_again_later_in_the_run_counts_from_zero`).
 - Heart pickup: appears only while a heart is missing, at most once per 180 m, with a 30% chance per obstacle row, placed just behind an obstacle. Restores a heart, or pays 500 if the rider is already full.
 
 ## Obstacles (M1: rocks, trees, barriers; later: movers)
