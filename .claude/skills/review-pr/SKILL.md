@@ -22,8 +22,9 @@ the target. You fix nothing: your report is the whole output.
    Empty → say so and stop: nothing was reviewed.
 2. The spec: `CLAUDE.md`, and the step of `docs/milestone-1.md` the commits or the PR body
    name: its tasks, its "Done when" and what it says waits. A change that touches the
-   rules: the matching part of `docs/design/rules-spec.md`. No step named → the commit
-   messages are the spec; say so in the report.
+   rules: the matching part of `docs/design/rules-spec.md`. A change that says it is
+   part of a step is judged against the part it names, not the whole step. No step
+   named → the commit messages are the spec; say so in the report.
 
 ## 2. Review
 
@@ -49,13 +50,14 @@ confirm it → dropped (BLOCKER) or LOW (SPEC): a reported finding costs a fix r
     without its `.meta`.
 - **SPEC**:
   - A "Done when" of the step is not met, or not proven the way its proof kind says
-    (CLAUDE.md "Proof kinds").
+    (CLAUDE.md "Proof kinds"). A `manual` one runs after the review: it is met when
+    the diff does what it describes, and section 4 names its check.
   - Work the step says waits, or a drive-by fix, in the diff.
   - A balance number written into code where it belongs in configuration.
   - Docs the change made wrong left as they are (`docs/architecture.md`,
     `docs/design/rules-spec.md`, `docs/learning-log.md` for a new term).
   - A new NuGet or Unity package (`*.csproj`, `Unity/Packages/manifest.json`) without a
-    stated reason.
+    reason in a commit message.
   - A new or changed test that doesn't prove what it is there for:
     - *tautological*: the expected value is computed the way the code under test
       computes it (the same formula, the same helper, the production function called
@@ -77,7 +79,7 @@ behaviour? Name it. A unit test of a helper doesn't drive the code that calls it
 | Risk | When | Dennis |
 |---|---|---|
 | `ci` | a test in `dotnet test` drives the changed behaviour | merges |
-| `read` | tests drive it, but it changes the rules' order of operations, the golden cases, configuration defaults or CI | reads the diff |
+| `read` | tests drive it, but it changes the rules' order of operations, the golden cases, configuration defaults or CI; or nothing in it runs (docs, `CLAUDE.md`, a skill) | reads the diff |
 | `manual` | no test drives part of it: anything in `Unity/` (scenes, prefabs, project settings, MonoBehaviours), feel, frame rate, the phone | does the named check |
 
 For `manual`, name the check: what to open or run, on the editor or the phone, and
@@ -91,7 +93,7 @@ Your final message, in this order, nothing else. No praise, no summary of the ch
    BLOCKER or SPEC needs a judgement the spec doesn't settle; say which).
 2. Only on `ready`: `Merge risk: <ci|read|manual> — <the test that drives it, or the
    manual check>`.
-3. `Done when: met` or `Done when: not met — <which>`.
+3. `Done when: met`, `Done when: not met — <which>`, or `Done when: none stated`.
 4. Each BLOCKER and SPEC in full: `[blocker]` or `[spec]`, `path:line`, the defect,
    the one-sentence failure.
 5. The listed LOWs, one line each, or "no LOW worth listing" (a normal result), plus
