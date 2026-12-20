@@ -18,3 +18,10 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Determinism | Same seed and same inputs give exactly the same run, on every device. It needs the fixed timestep and a seeded random generator. | A pure function |
 | Golden test | A test that compares against results recorded from a trusted earlier version, here the web prototype. | Snapshot test |
 | Characterization test | A test that pins what inherited code does today, before anyone has decided it is right. It turns an accident into a visible decision. | The same term in legacy-code refactoring |
+| Build target | The platform the editor is currently set up to build for. Switching it (here from Windows to Android) re-imports every asset for that platform, so it takes minutes the first time. | The `--target` of a cross-platform build, but stateful: one target is active at a time |
+| APK | The installable Android package a build produces. `Unity/Builds/` holds it and is not committed. | The `dist/` folder zipped into one installable file |
+| adb (Android Debug Bridge) | Android's command-line link to a phone or emulator: install an APK, start an app, read its log (`adb logcat`). | Remote debugging a phone browser from desktop dev tools |
+| IL2CPP | Unity's build step that turns the compiled C# into C++ and then into native code. Required for 64-bit Android. Slower to build than the editor's Play mode, faster to run. | Ahead-of-time compilation, like .NET Native AOT |
+| ABI (arm64-v8a, x86_64) | The processor family a native build is made for. Phones are ARM64; the emulator on a PC is x86_64 but translates ARM64 apps, so one ARM64 build runs on both. | Building for `linux-arm64` versus `linux-x64` |
+| Scene | A saved tree of objects (camera, light, later the rider and the slope) that the engine loads and runs. Ours is `Assets/_Game/Scenes/Game.unity`. | A page or route, except that it stores live objects, not markup |
+| Scene list (in the build) | The scenes that go into a build, in order; the first one opens when the app starts. A scene that is not in the list does not exist in the built game. | The entry point and route table of a bundle |
