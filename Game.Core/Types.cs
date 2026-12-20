@@ -22,7 +22,10 @@ namespace Game.Core
         public readonly double Half;
         /// <summary>Ramps: airtime in seconds for a centred hit at cruise speed.</summary>
         public readonly double Air;
-        /// <summary>Coins: id of the line the coin belongs to, 0 for none.</summary>
+        /// <summary>
+        /// Coins: id of the line the coin belongs to, 0 for none. An id may be used again later in a run,
+        /// but not while a coin of the earlier line is still on the track.
+        /// </summary>
         public readonly int Line;
         /// <summary>Coins: number of coins in that line. Collecting all of them pays the line bonus.</summary>
         public readonly int LineSize;

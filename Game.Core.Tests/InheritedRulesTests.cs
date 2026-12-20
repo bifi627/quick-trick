@@ -162,6 +162,23 @@ public class InheritedRulesTests
     }
 
     [Test]
+    public void A_line_id_used_again_later_in_the_run_counts_from_zero()
+    {
+        // Three lines of three share id 1, as laps of a repeating track do. The rider at x = 0 misses
+        // the first coin of the first line and the last coin of the second, and takes the third whole.
+        TrackObject Off(double z) => new(ObjectType.Coin, 0.5, z, 0.085, line: 1, lineSize: 3);
+        var sim = new Simulation(new GameConfig(), new FixedTrack(
+            Off(10), Coin(12, 1, 3), Coin(14, 1, 3),
+            Coin(110, 1, 3), Coin(112, 1, 3), Off(114),
+            Coin(210, 1, 3), Coin(212, 1, 3), Coin(214, 1, 3)));
+        while (sim.Distance < 230) sim.Step(0);
+
+        sim.Events.Count(e => e.Type == EventType.Coin).Should().Be(7);
+        sim.Events.Should().ContainSingle(e => e.Type == EventType.Line);
+        sim.Events.FindIndex(e => e.Type == EventType.Line).Should().Be(sim.Events.Count - 1, "only the whole third line pays");
+    }
+
+    [Test]
     public void Coins_and_the_line_bonus_pay_the_multiplier_of_the_moment_and_metres_pay_none()
     {
         var sim = Sim(Ramp(30), Coin(100, 1, 2), Coin(102.4, 1, 2));

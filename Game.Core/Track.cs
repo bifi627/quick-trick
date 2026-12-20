@@ -34,8 +34,6 @@ namespace Game.Core
     /// </summary>
     public sealed class LoopTrack : ITrackSource
     {
-        private const int LineIdsPerLap = 1000; // keeps coin lines of different laps apart
-
         private readonly TrackObject[] pattern;
         private readonly double length;
         private int next; // counts across laps: lap = next / pattern.Length
@@ -60,8 +58,7 @@ namespace Game.Core
                 TrackObject o = pattern[next % pattern.Length];
                 double z = o.Z + lap * length;
                 if (!(z <= upTo)) return; // written this way so a NaN distance ends the loop too
-                into.Add(new TrackObject(o.Type, o.X, z, o.Half, o.Air,
-                    o.Line == 0 ? 0 : o.Line + lap * LineIdsPerLap, o.LineSize));
+                into.Add(new TrackObject(o.Type, o.X, z, o.Half, o.Air, o.Line, o.LineSize));
                 next++;
             }
         }

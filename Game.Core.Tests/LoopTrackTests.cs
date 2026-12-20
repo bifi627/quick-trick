@@ -6,7 +6,7 @@ namespace Game.Core.Tests;
 public class LoopTrackTests
 {
     [Test]
-    public void The_pattern_repeats_every_lap_with_its_own_coin_lines()
+    public void The_pattern_repeats_every_lap()
     {
         var track = new LoopTrack(100,
             new TrackObject(ObjectType.Coin, 0, 60, 0.085, line: 1, lineSize: 1),
@@ -18,7 +18,7 @@ public class LoopTrackTests
 
         objects.Select(o => o.Z).Should().Equal(10, 60, 110, 160, 210, 260);
         objects[4].Air.Should().Be(1.4);
-        objects.Where(o => o.Type == ObjectType.Coin).Select(o => o.Line).Should().OnlyHaveUniqueItems();
+        objects.Where(o => o.Type == ObjectType.Coin).Select(o => o.Line).Should().AllBeEquivalentTo(1);
     }
 
     [Test]
