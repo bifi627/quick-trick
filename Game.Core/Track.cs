@@ -47,6 +47,8 @@ namespace Game.Core
             this.length = length;
             this.pattern = (TrackObject[])pattern.Clone();
             Array.Sort(this.pattern, (a, b) => a.Z.CompareTo(b.Z));
+            foreach (TrackObject o in this.pattern)
+                if (o.Z < 0 || o.Z >= length) throw new ArgumentOutOfRangeException(nameof(pattern), "Z must lie within one lap.");
         }
 
         public void Extend(double upTo, List<TrackObject> into)

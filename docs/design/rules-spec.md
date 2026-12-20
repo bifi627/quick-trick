@@ -47,9 +47,9 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 
 | Trick | Duration | Points | Prototype input |
 | --- | --- | --- | --- |
-| Grab | 0.30 s | 100 | swipe up |
+| Grab | 0.30 s | 100 | swipe down |
 | Spin | 0.55 s | 250 | swipe left or right |
-| Flip | 0.90 s | 600 | swipe down |
+| Flip | 0.90 s | 600 | swipe up |
 
 - A trick input in the air adds the trick to a queue (up to 6 waiting). Tricks run one after another; each takes its full duration.
 - A trick is a single action. There is no hold-and-release or rotation control.
