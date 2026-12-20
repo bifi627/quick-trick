@@ -41,6 +41,7 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 - Hit quality: `off = |ramp.x - rider.x| / (ramp.half + 0.055)`. Within the centre 25% the jump gets full air ("Perfect"). From there air falls linearly to 60% at the edge. Up to 0.65 is "Good", beyond is "Edge".
 - Speed matters: `air = rampAir * (0.55 + 0.45 * min(1.1, speed / cruise)) * hit`. A rider who just crashed and is slow gets less air.
 - Large ramps are guarded by a rock on each side (0.32 either way).
+- **The ramp wins.** A rider who touches a ramp and a hazard in the same step is launched and does not crash. Clipping the ramp counts as taking it. The guard rocks overlap a large ramp's edge by a narrow strip (about 0.025), and this rule is what makes that strip an edge-quality jump. Pinned by a test in `Game.Core.Tests`.
 
 ## Tricks and the air budget (M1)
 

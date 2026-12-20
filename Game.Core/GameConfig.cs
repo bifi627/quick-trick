@@ -57,6 +57,16 @@ namespace Game.Core
         public double SpawnAhead = 70;      // metres ahead of the rider that the track is filled to
         public double DespawnBehind = 4;
 
+        /// <summary>A run takes its own copy, so changing a config never alters a run that has already started.</summary>
+        public GameConfig Clone()
+        {
+            var copy = (GameConfig)MemberwiseClone();
+            copy.Grab = new TrickDef(Grab.Duration, Grab.Points);
+            copy.Spin = new TrickDef(Spin.Duration, Spin.Points);
+            copy.Flip = new TrickDef(Flip.Duration, Flip.Points);
+            return copy;
+        }
+
         /// <summary>Spin left and spin right are the same trick for scoring.</summary>
         public TrickDef Def(Trick trick)
         {

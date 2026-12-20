@@ -26,7 +26,7 @@ namespace Game.Core
 
         public Simulation(GameConfig config, ITrackSource track)
         {
-            cfg = config;
+            cfg = config.Clone();
             this.track = track;
             Speed = Cruise = cfg.BaseSpeed;
             Hearts = cfg.Hearts;
@@ -118,6 +118,7 @@ namespace Game.Core
             }
             track.Extend(Distance + cfg.SpawnAhead, objects);
 
+            // Rule: touching a ramp and a hazard in the same step is a jump, not a crash (rules spec, "Ramps and airtime").
             if (hitRamp != null) { Launch(hitRamp); return; }
             if (hitHazard != null && Invulnerable <= 0) { Hurt(EventType.Crash, what: hitHazard.Value); return; }
 

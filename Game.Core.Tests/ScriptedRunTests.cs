@@ -62,4 +62,31 @@ public class ScriptedRunTests
         // seed 1: (1 * 1664525 + 1013904223) / 2^32
         new SeededRandom(1).NextDouble().Should().Be(1015568748 / 4294967296.0);
     }
+
+    [Test]
+    public void A_ramp_and_a_hazard_touched_in_the_same_step_launch_the_rider()
+    {
+        // A large ramp with its guard rock: at x = 0.19 the rider is inside both.
+        var sim = new Simulation(new GameConfig(), new FixedTrack(
+            new TrackObject(ObjectType.Rock, 0.32, 30, 0.085),
+            new TrackObject(ObjectType.Ramp, 0, 30, 0.15, air: 2.4)));
+        sim.Step(0.19);
+        while (sim.State == RiderState.Ground && sim.Distance < 40) sim.Step(0);
+
+        sim.State.Should().Be(RiderState.Air);
+        sim.Hearts.Should().Be(3);
+        sim.Events.Should().ContainSingle(e => e.Type == EventType.Launch).Which.Quality.Should().Be(HitQuality.Edge);
+    }
+
+    [Test]
+    public void Changing_the_config_does_not_alter_a_run_that_has_started()
+    {
+        var config = new GameConfig();
+        var sim = new Simulation(config, new FixedTrack());
+        config.BaseSpeed = 1000;
+        config.Flip.Points = 1;
+        sim.Step(0);
+
+        sim.Cruise.Should().Be(20);
+    }
 }
