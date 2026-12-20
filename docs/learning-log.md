@@ -17,3 +17,4 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Fixed timestep | The rules always advance by the same slice of time (1/120 s), however long a frame took. Rendering runs at its own rate and catches up by running zero, one or several rule steps per frame. | A reducer that only ever receives identical `tick` actions, decoupled from `requestAnimationFrame` |
 | Determinism | Same seed and same inputs give exactly the same run, on every device. It needs the fixed timestep and a seeded random generator. | A pure function |
 | Golden test | A test that compares against results recorded from a trusted earlier version, here the web prototype. | Snapshot test |
+| Characterization test | A test that pins what inherited code does today, before anyone has decided it is right. It turns an accident into a visible decision. | The same term in legacy-code refactoring |
