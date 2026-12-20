@@ -9,6 +9,7 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 ## Model
 
 - The slope is a strip. Sideways position `x` runs from -1 (left edge) to 1 (right edge). Distance ahead of the rider is `z`, in metres; the rider is at `z = 0` and objects move toward it.
+  `Game.Core` keeps the same strip but stores each object's distance from the start of the run and moves the rider forward, which is what a 3D scene needs. The outcomes are the same.
 - Rider half-width is 0.055. An object is touched when it crosses `z = 0` and `|object.x - rider.x| < object.half + 0.055`.
 - The rules advance in steps: `step(dt, input)`. Input is a sideways drag amount for this step. Tricks are queued by a separate call.
 - The rider is in one of four states: `ground`, `air`, `grind`, `over`.
@@ -40,6 +41,7 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 - Hit quality: `off = |ramp.x - rider.x| / (ramp.half + 0.055)`. Within the centre 25% the jump gets full air ("Perfect"). From there air falls linearly to 60% at the edge. Up to 0.65 is "Good", beyond is "Edge".
 - Speed matters: `air = rampAir * (0.55 + 0.45 * min(1.1, speed / cruise)) * hit`. A rider who just crashed and is slow gets less air.
 - Large ramps are guarded by a rock on each side (0.32 either way).
+- **The ramp wins.** A rider who touches a ramp and a hazard in the same step is launched and does not crash. Clipping the ramp counts as taking it. The guard rocks overlap a large ramp's edge by a narrow strip (about 0.025), and this rule is what makes that strip an edge-quality jump. Pinned by a test in `Game.Core.Tests`.
 
 ## Tricks and the air budget (M1)
 

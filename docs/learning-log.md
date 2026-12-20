@@ -14,3 +14,6 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Play mode | Running the game inside the editor. | `npm run dev` |
 | Build profile | A saved set of build settings for one target platform. | A build configuration |
 | AVD (Android Virtual Device) | An emulated phone, defined by a device profile and a system image. | A browser device preset, but a full virtual machine |
+| Fixed timestep | The rules always advance by the same slice of time (1/120 s), however long a frame took. Rendering runs at its own rate and catches up by running zero, one or several rule steps per frame. | A reducer that only ever receives identical `tick` actions, decoupled from `requestAnimationFrame` |
+| Determinism | Same seed and same inputs give exactly the same run, on every device. It needs the fixed timestep and a seeded random generator. | A pure function |
+| Golden test | A test that compares against results recorded from a trusted earlier version, here the web prototype. | Snapshot test |
