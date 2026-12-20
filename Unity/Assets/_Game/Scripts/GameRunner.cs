@@ -1,5 +1,6 @@
 using Game.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.EnhancedTouch;
 using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 
@@ -37,6 +38,7 @@ public sealed class GameRunner : MonoBehaviour
     private Vector3 previous, current;
     private int steerTouch = -1;
     private float steerLastX;
+    private bool simulatedTouch;
 
     private void Awake()
     {
@@ -60,12 +62,14 @@ public sealed class GameRunner : MonoBehaviour
     private void OnEnable()
     {
         EnhancedTouchSupport.Enable();
-        if (Application.isEditor) TouchSimulation.Enable(); // the mouse acts as a finger
+        // No touchscreen (editor, Windows build): the mouse acts as a finger.
+        simulatedTouch = Touchscreen.current == null;
+        if (simulatedTouch) TouchSimulation.Enable();
     }
 
     private void OnDisable()
     {
-        if (Application.isEditor) TouchSimulation.Disable();
+        if (simulatedTouch) TouchSimulation.Disable();
         EnhancedTouchSupport.Disable();
     }
 

@@ -70,9 +70,9 @@ How the grey-box run does it (step 2):
 - World mapping: one unit is one metre. The rules' sideways position (-1 to 1) times `slopeHalfWidth` is world x; distance is world z. `double` becomes `float` here and nowhere earlier.
 - The jump arc is cosmetic: a parabola over `AirElapsed / AirTotal`. The rules know airtime, not height.
 - Steering: a touch that starts in the bottom quarter of the screen steers. Touches that start above are left for trick swipes.
-- `TrackView` shows the rules' objects with pooled copies of five inactive template objects in the scene. Copies of scene objects, not `GameObject.CreatePrimitive` at run time, because a build can strip components that no scene uses.
+- `TrackView` shows the rules' objects with pooled copies of five inactive template objects in the scene. Copies of scene objects, not `GameObject.CreatePrimitive` at run time, because a build can strip components that no scene uses. A pooled copy is hidden through its renderer, not `SetActive`, and a passed object stays visible until it is behind the camera (the rules drop it 4 m behind the rider, which the camera still sees).
 - Frame rate: `Application.targetFrameRate` is set to the display's refresh rate at start. Without it Unity renders at 30 fps on Android (checked in the Unity 6000.6 scripting reference; no 6000.7 page was at hand).
-- The camera is a Cinemachine camera (`CinemachineFollow`, world-space offset, no lag along the track). Framing and all feel numbers are Inspector fields on the `Game` and `Follow Camera` objects.
+- The camera is a Cinemachine camera (`CinemachineFollow`, world-space offset). Only sideways damping is set: Cinemachine applies damping along the camera's own axes, so vertical damping on a tilted camera also makes it lag along the track, which showed as a lurch at every jump and crash. Framing and all feel numbers are Inspector fields on the `Game` and `Follow Camera` objects.
 
 ## Version control
 
@@ -89,6 +89,7 @@ How the grey-box run does it (step 2):
 
 - Rules: `dotnet test`. Seconds, no Unity.
 - Game: Unity play mode for most work. For the phone: enable developer mode and USB debugging on the device, connect by USB, then Build and Run from Unity. No store involved.
+- Quick look outside the editor: a Windows build runs the same scene, and the mouse acts as a finger wherever there is no touchscreen. `unity command build run --target StandaloneWindows64 --output-path Builds/win/QuickTrick.exe --confirm --project-path Unity`, then start it in a portrait window: `QuickTrick.exe -screen-fullscreen 0 -screen-width 450 -screen-height 1000`. The build leaves the editor on the Windows platform; switch back to Android afterwards. Editor Play mode has pauses of its own (the editor's windows share the frame), so judge smoothness in a build.
 - Without the phone: the `boardrunner` emulator (Pixel 9, Android 16) runs the same ARM64 build through its ARM translation. Steps: start it with `emulator -avd boardrunner`; in Unity, File, Build Profiles, select Android and press "Switch Platform" once per checkout (the active platform is stored in `Library/`, not in the repository), then Build to `Unity/Builds/quicktrick.apk`; then `adb install -r Unity/Builds/quicktrick.apk` and `adb shell monkey -p dev.bifigames.quicktrick -c android.intent.category.LAUNCHER 1` to start it. Neither tool is on the PATH: `emulator.exe` is in `%LOCALAPPDATA%\Android\Sdk\emulator`, `adb.exe` in `%LOCALAPPDATA%\Android\Sdk\platform-tools`. Tried on 2026-12-20 with Unity 6000.7.1f1: a first build takes about five minutes. The emulator proves that a build starts and plays; it says nothing reliable about frame rate or touch feel.
 
 **Getting builds to friends**

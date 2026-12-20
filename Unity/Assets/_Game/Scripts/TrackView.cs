@@ -12,19 +12,22 @@ public sealed class TrackView : MonoBehaviour
     [Tooltip("One inactive object per type, in the order Ramp, Coin, Rock, Tree, Barrier.")]
     [SerializeField] private GameObject[] templates;
 
+    [Tooltip("Metres behind the rider up to which a passed object stays visible. More than the camera's distance.")]
+    [SerializeField] private float keepBehind = 12f;
+
     [Header("Ramp look")]
     [SerializeField] private float rampLength = 3f;
     [SerializeField] private float rampHeightPerAirSecond = 0.7f;
 
-    private readonly Dictionary<TrackObject, GameObject> shown = new Dictionary<TrackObject, GameObject>();
+    private readonly Dictionary<TrackObject, Renderer> shown = new Dictionary<TrackObject, Renderer>();
     private readonly HashSet<TrackObject> alive = new HashSet<TrackObject>();
     private readonly List<TrackObject> gone = new List<TrackObject>();
-    private Stack<GameObject>[] free;
+    private Stack<Renderer>[] free;
 
     private void Awake()
     {
-        free = new Stack<GameObject>[templates.Length];
-        for (int i = 0; i < free.Length; i++) free[i] = new Stack<GameObject>();
+        free = new Stack<Renderer>[templates.Length];
+        for (int i = 0; i < free.Length; i++) free[i] = new Stack<Renderer>();
     }
 
     // LateUpdate: after GameRunner.Update has stepped the rules this frame.
@@ -38,21 +41,29 @@ public sealed class TrackView : MonoBehaviour
         }
 
         gone.Clear();
+        double riderZ = runner.Sim.Distance;
         foreach (TrackObject o in shown.Keys)
-            if (!alive.Contains(o)) gone.Add(o);
+        {
+            if (alive.Contains(o)) continue;
+            // The rules drop an object a few metres behind the rider, where the camera still sees it.
+            // Keep it until it is behind the camera. A collected coin goes at once.
+            bool passed = o.Type != ObjectType.Coin && o.Z < riderZ && o.Z > riderZ - keepBehind;
+            if (!passed) gone.Add(o);
+        }
         foreach (TrackObject o in gone)
         {
-            shown[o].SetActive(false);
+            // Hidden through the renderer, not SetActive: switching objects on and off stalls the editor for whole frames.
+            shown[o].enabled = false;
             free[(int)o.Type].Push(shown[o]);
             shown.Remove(o);
         }
     }
 
-    private GameObject Show(TrackObject o)
+    private Renderer Show(TrackObject o)
     {
-        Stack<GameObject> pool = free[(int)o.Type];
-        GameObject go = pool.Count > 0 ? pool.Pop() : Instantiate(templates[(int)o.Type], transform);
-        Transform t = go.transform;
+        Stack<Renderer> pool = free[(int)o.Type];
+        Renderer shape = pool.Count > 0 ? pool.Pop() : Create(o.Type);
+        Transform t = shape.transform;
         float x = (float)o.X * runner.SlopeHalfWidth;
         float z = (float)o.Z;
         float width = 2f * (float)o.Half * runner.SlopeHalfWidth;
@@ -83,7 +94,14 @@ public sealed class TrackView : MonoBehaviour
                 t.position = new Vector3(x, 0.5f, z);
                 break;
         }
-        go.SetActive(true);
-        return go;
+        shape.enabled = true;
+        return shape;
+    }
+
+    private Renderer Create(ObjectType type)
+    {
+        GameObject go = Instantiate(templates[(int)type], transform);
+        go.SetActive(true); // the templates are inactive
+        return go.GetComponent<Renderer>();
     }
 }
