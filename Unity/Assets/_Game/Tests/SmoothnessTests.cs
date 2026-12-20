@@ -31,7 +31,7 @@ public sealed class SmoothnessTests
         var view = Object.FindAnyObjectByType<TrackView>().transform;
         Transform rider = GameObject.Find("Rider").transform;
         Transform cam = Camera.main.transform;
-        yield return new WaitForEndOfFrame(); // the camera is placed after LateUpdate
+        yield return null; // positions are read at the start of a frame: the camera was placed at the end of the one before
 
         Vector3 offset = cam.position - rider.position;
         float lastZ = rider.position.z;
@@ -39,7 +39,7 @@ public sealed class SmoothnessTests
 
         for (int frame = 0; frame < RunSeconds / FrameSeconds; frame++)
         {
-            yield return new WaitForEndOfFrame();
+            yield return null;
             jumped |= runner.Sim.State == RiderState.Air;
 
             // 1. The rider is drawn at the speed the rules say, on every frame.
