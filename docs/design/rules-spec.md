@@ -126,6 +126,30 @@ Players found the result repetitive. Milestone 1 replaces this with hand-built c
 
 `reference/prototype-physics/index.html` is a copy with three changes: airtime grows with speed (`sqrt(speed / baseSpeed)`, capped at 2.2×); tricks have a rotation and landing is judged by degrees left (within 30° clean, turned 30° or less cancels the trick, within 120° sloppy, otherwise a bail); jump height follows airtime. Dennis found it not clearly different and not worse. Start `Game.Core` from the time-based rules above, which are the tested ones, and structure landing judgment so the degree-based version can be swapped in for comparison.
 
+## Inherited behaviours
+
+Things the rules do because the prototype's code happened to do them, found by reading the step function line by line. None of them was written down before. Each is pinned by a test of the same name in `Game.Core.Tests/InheritedRulesTests.cs` (the first one in `ScriptedRunTests.cs`), so changing one is a visible decision: change the test and this row together.
+
+Status: **decided** means Dennis has confirmed it as a rule. **Undecided** means it is only what the code does today. **Weakness** means it is already listed under known weaknesses.
+
+| Behaviour | Status | Note |
+| --- | --- | --- |
+| A ramp and a hazard touched in the same step launch the rider | Undecided | See "Ramps and airtime". Forgiving at the edge of a guarded ramp. |
+| A hazard crossed in the air does not hurt | Weakness | Known weakness 2. |
+| A coin is collected in the air | Undecided | Coins can be placed along a jump's flight path as a reward. |
+| A hazard passed while invulnerable is passed for good | Undecided | Objects are only checked at the moment they are crossed. A hit cannot be followed by a second hit from the same obstacle. |
+| Two hazards touched in the same step cost one heart | Undecided | |
+| A ramp still launches a stumbling rider, but with less air | Undecided | A crash just before a ramp gives a short jump, which makes a queued trick risky. The player gets no warning. |
+| A trick cannot be queued on the ground | Undecided | A swipe made a moment before the ramp is dropped. Buffering such an input would be kinder; players may read the drop as a missed input. |
+| The queue limit counts waiting tricks, not tricks per jump | Undecided | With a limit of 6, a long jump can hold more than 6 tricks in total. |
+| A trick finished by the grace window scores but fires no trick event | Undecided | Likely a bug for step 5: the presentation layer is never told the last trick finished. |
+| Tricks finished before a bail pay nothing | Undecided | All or nothing per jump. This is what makes overreaching expensive. |
+| A sloppy landing lowers the multiplier by one and does not reset it | Undecided | Stated in "Landing"; pinned here because the difference to a bail matters. |
+| A jump without tricks leaves the multiplier alone | Undecided | It neither raises nor resets it. |
+| Coins and the line bonus pay the multiplier of the moment; metres pay none | Undecided | The line bonus uses the multiplier at the last coin, so banking a combo halfway through a line raises the bonus. |
+
+Not pinned, because they are numeric detail and will move with tuning: the exact order of steering and collision inside a step, which of two ramps touched in the same step is taken (the first in track order), and that the step in which the rider launches spends no airtime.
+
 ## Known weaknesses
 
 These are understood and deliberately not fixed in the prototype. Do not copy them into the engine build as if they were design.
