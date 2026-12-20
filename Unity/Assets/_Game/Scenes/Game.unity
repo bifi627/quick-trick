@@ -926,6 +926,7 @@ MonoBehaviour:
   - {fileID: 541253321}
   - {fileID: 1431303221}
   - {fileID: 1063053284}
+  keepBehind: 12
   rampLength: 3
   rampHeightPerAirSecond: 0.7
 --- !u!114 &1211405893
