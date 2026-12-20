@@ -43,6 +43,26 @@ Dennis wants to come out of this understanding game development, not only owning
 - **Do not port the prototype feature for feature.** It is a reference for rules and feel. `docs/milestone-1.md` says what comes over now and what waits.
 - Numbers in the rules spec are placeholders that produced a fun prototype. They are a starting point, not a balance.
 
+## From change to pull request
+
+One milestone step (or part of one) is one branch and one pull request, sized so Dennis can review it. Dennis merges; agents never do.
+
+- **Done means:** `dotnet test` ran and its output was read; the changed behaviour was actually driven (test output, a simulated run, the editor or the phone) and the result is shown; docs the change made wrong are updated in the same diff. "It should work" is not evidence.
+- **Proof kinds.** Every "Done when" is proven by a named kind: `unit`, `golden` (the cases in `reference/golden/`), `sim` (the simulated player groups), `run` (a command's output) or `manual: <what Dennis does, in the editor or on the phone>`. Say before starting which criteria are `manual`: each one is a run Dennis has to do.
+- **Never satisfy a check by weakening it.** A diff that touches tests, the golden cases or CI says why in its commit message (the review reads it) and is called out in the pull request.
+- **A new dependency needs a stated reason** in its commit message and the pull request, for NuGet and Unity packages alike. Changes to `Unity/Packages/manifest.json` and `packages-lock.json` are pointed out.
+- **Inside the task, fix it. Outside it, say it.** No drive-by fixes: an unrelated improvement is proposed, not slipped into the diff. End every report and every pull request with what you noticed but did not touch. That includes this file, the docs and the skills: if one steered you wrong, propose the fix.
+- **Review before the pull request.** When the tests are green and everything is committed, start a fresh-context subagent (Agent tool, foreground) with exactly this prompt and nothing else, so it is not steered: "Run the `review-pr` skill (`.claude/skills/review-pr/SKILL.md`) on the current branch in <worktree path>. Return the verdict and all findings verbatim." No self-review in its place. Then, by verdict:
+  - `needs changes`: fix every `[blocker]` and `[spec]` finding, run `dotnet test` again, and review once more with a new subagent. At most two reviews. A finding you think is wrong is not fixed and not dropped: it goes into the pull request with your reason, for Dennis to decide. Never weaken a test to satisfy a finding.
+  - Still `needs changes` after the second review: fix what you can, and name in the pull request what is open and which commit no review has seen.
+  - `needs decision`: no more rounds. Open the pull request and ask Dennis.
+  - `ready`: open the pull request.
+  - LOW findings are your call: fix the listed ones that sit in code this change already touches and take a line or two, ignore the rest.
+- **Pull request body:** `## Summary` (the smallest view that makes the change clear: a call tree, a file list, a few lines of pseudocode; no retelling), `## Evidence` (what "Done means" asks for, before and after where there is a before), `## Review` (verdict and merge risk, findings per round and what you did about each, anything open) and `## Noticed` (at most three items by impact, or `none`).
+- **Needs the phone or the editor:** when the review's merge risk is `manual`, the pull request is opened as a draft with a `## Device test` checklist: what to open or run, where, and what Dennis should see. Dennis marks it ready after running it.
+- **Questions to Dennis go through `AskUserQuestion`** (two to four options, your pick first), with the context in chat before it.
+- **A correction made twice becomes a line in this file; a line that a test or CI step can enforce becomes that check** and shrinks here to one line naming it. Templates, example files and further skills wait until a second real case needs them.
+
 ## Things you cannot do from the command line
 
 Unity scenes, prefabs and project settings are edited in the Unity editor. You can write C# scripts, tests, workflow files and docs directly. For anything that needs the editor, either use Unity's command-line and MCP tooling if it is set up in this project (check, do not assume), or give Dennis exact steps. Never hand-edit `.meta` files or delete them, and be careful hand-editing scene and prefab files: they are text, but references between them are IDs that break silently.
