@@ -64,6 +64,16 @@ If this setup fights back, the fallback is simple: keep the source under `Unity/
 
 Step the rules at a fixed rate (the prototype's golden cases use 1/120 s) and interpolate visuals between steps, so the outcome does not depend on the device's frame rate.
 
+How the grey-box run does it (step 2):
+
+- `GameRunner` owns the `Simulation`. Each frame it adds the frame's duration (at most 0.1 s) to an accumulator, runs as many 1/120 s steps as fit, and places the rider between the last two steps. The finger's sideways travel of a frame is split evenly over that frame's steps.
+- World mapping: one unit is one metre. The rules' sideways position (-1 to 1) times `slopeHalfWidth` is world x; distance is world z. `double` becomes `float` here and nowhere earlier.
+- The jump arc is cosmetic: a parabola over `AirElapsed / AirTotal`. The rules know airtime, not height.
+- Steering: a touch that starts in the bottom quarter of the screen steers. Touches that start above are left for trick swipes.
+- `TrackView` shows the rules' objects with pooled copies of five inactive template objects in the scene. Copies of scene objects, not `GameObject.CreatePrimitive` at run time, because a build can strip components that no scene uses.
+- Frame rate: `Application.targetFrameRate` is set to the display's refresh rate at start. Without it Unity renders at 30 fps on Android (checked in the Unity 6000.6 scripting reference; no 6000.7 page was at hand).
+- The camera is a Cinemachine camera (`CinemachineFollow`, world-space offset, no lag along the track). Framing and all feel numbers are Inspector fields on the `Game` and `Follow Camera` objects.
+
 ## Version control
 
 - `.gitignore` and `.gitattributes` are provided at the repository root. Unity's generated folders (`Library`, `Temp`, `Obj`, `Logs`, `UserSettings`, builds) are ignored.
