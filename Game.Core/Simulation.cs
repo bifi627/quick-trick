@@ -75,7 +75,8 @@ namespace Game.Core
             Time += dt;
 
             // Speed never stops rising: fast up to MaxSpeed, then a slower climb with no ceiling, so every run ends.
-            double capDist = (cfg.MaxSpeed - cfg.BaseSpeed) / cfg.SpeedGain;
+            // A flat-speed config (MaxSpeed == BaseSpeed, SpeedGain 0) would divide 0 by 0 here.
+            double capDist = cfg.MaxSpeed == cfg.BaseSpeed ? 0 : (cfg.MaxSpeed - cfg.BaseSpeed) / cfg.SpeedGain;
             Cruise = Distance < capDist
                 ? cfg.BaseSpeed + Distance * cfg.SpeedGain
                 : cfg.MaxSpeed + (Distance - capDist) * cfg.LateGain;
