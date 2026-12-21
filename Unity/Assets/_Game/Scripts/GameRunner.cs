@@ -31,6 +31,8 @@ public sealed class GameRunner : MonoBehaviour
     [SerializeField] private float restartDelay = 0.8f;
     [Tooltip("Degrees the rider leans during a grab, at the middle of the trick.")]
     [SerializeField] private float grabLean = 40f;
+    [Tooltip("Degrees the rider turns toward the camera during a grab, at the middle of the trick, so the hand on the board shows.")]
+    [SerializeField] private float grabTurn = 60f;
 
     [Header("Ground")]
     [SerializeField] private float groundLength = 200f;
@@ -176,14 +178,14 @@ public sealed class GameRunner : MonoBehaviour
         return travel.y > 0 ? Trick.Grab : Trick.Flip;
     }
 
-    /// <summary>The body's turn for the running trick: a lean for Grab, a full turn for Spin and Flip.</summary>
+    /// <summary>The body's turn for the running trick: a lean and a part turn and back for Grab, a full turn for Spin and Flip.</summary>
     private Quaternion Pose()
     {
         if (Sim.CurrentTrick is not Trick trick) return Quaternion.identity;
         float p = (float)Sim.TrickProgress;
         switch (trick)
         {
-            case Trick.Grab: return Quaternion.Euler(0f, 0f, Mathf.Sin(p * Mathf.PI) * grabLean);
+            case Trick.Grab: return Quaternion.Euler(0f, Mathf.Sin(p * Mathf.PI) * grabTurn, Mathf.Sin(p * Mathf.PI) * grabLean);
             case Trick.SpinLeft: return Quaternion.Euler(0f, -360f * p, 0f);
             case Trick.SpinRight: return Quaternion.Euler(0f, 360f * p, 0f);
             default: return Quaternion.Euler(-360f * p, 0f, 0f);

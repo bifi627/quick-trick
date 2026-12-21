@@ -1,0 +1,192 @@
+using Game.Core;
+using UnityEngine;
+using EventType = Game.Core.EventType;
+
+/// <summary>
+/// Poses the rider figure: one clear shape per trick, and a reaction to each landing and hit.
+/// <see cref="GameRunner"/> places the rider and turns the body through the trick; this moves the limbs,
+/// and carries the turn on when a landing cuts a trick short.
+/// </summary>
+public sealed class RiderView : MonoBehaviour
+{
+    [SerializeField] private GameRunner runner;
+
+    [Header("Figure (all under Body)")]
+    [SerializeField] private Transform figure;
+    [SerializeField] private Transform hips, torso, armFront, armBack, legFront, legBack, shinFront, shinBack;
+
+    [Header("Timing")]
+    [Tooltip("How fast the limbs follow a new pose. Higher is snappier.")]
+    [SerializeField] private float poseSpeed = 18f;
+    [SerializeField] private float cheerSeconds = 0.5f;
+    [SerializeField] private float wobbleSeconds = 0.7f;
+    [SerializeField] private float fallSeconds = 0.7f;
+    [SerializeField] private float blinksPerSecond = 7f;
+
+    // Figure measures in metres; they match the parts in the scene.
+    private const float StandHeight = 0.76f, CrouchHeight = 0.36f; // hips above the feet
+    private const float Bone = 0.42f;                             // thigh and shin
+    private const float FootSpread = 0.19f;                       // how much wider the feet stand than the hips
+    private const float FeetY = -0.83f;                           // feet below the figure's centre
+    private const float LieDown = 0.62f;                          // how far the centre drops when lying
+
+    /// <summary>Crouch 0 to 1; the rest in degrees. An arm hangs at 0, points sideways at 90 and up at 180.</summary>
+    private struct Pose
+    {
+        public float Crouch, Lean, ArmFront, ArmBack, Reach;
+
+        public Pose(float crouch, float lean, float armFront, float armBack, float reach = 0f)
+        {
+            Crouch = crouch;
+            Lean = lean;
+            ArmFront = armFront;
+            ArmBack = armBack;
+            Reach = reach; // both arms forward, toward the knees
+        }
+
+        public static Pose Lerp(Pose a, Pose b, float t) => new Pose(Mathf.Lerp(a.Crouch, b.Crouch, t), Mathf.Lerp(a.Lean, b.Lean, t),
+            Mathf.Lerp(a.ArmFront, b.ArmFront, t), Mathf.Lerp(a.ArmBack, b.ArmBack, t), Mathf.Lerp(a.Reach, b.Reach, t));
+    }
+
+    private static readonly Pose Ride = new Pose(0.3f, 18f, 35f, 45f);
+    private static readonly Pose Float = new Pose(0.4f, 12f, 65f, 75f);
+    private static readonly Pose Grab = new Pose(1f, 60f, 10f, 150f, 60f);  // one hand on the board, the other up
+    private static readonly Pose Spin = new Pose(0f, 0f, 90f, 90f);         // tall, arms wide
+    private static readonly Pose Flip = new Pose(1f, 75f, 10f, 10f, 70f);   // tucked into a ball
+    private static readonly Pose Absorb = new Pose(0.9f, 35f, 70f, 70f);
+    private static readonly Pose Cheer = new Pose(0.1f, 0f, 160f, 160f);
+    private static readonly Pose Fall = new Pose(0.2f, -10f, 130f, 150f);
+
+    private enum Reaction { None, Cheer, Wobble, Fall }
+
+    private Simulation shownRun;
+    private Renderer[] parts;
+    private Transform body;
+    private Pose pose;
+    private float lift;             // in the air a crouch pulls the board up instead of the hips down
+    private Reaction reaction;
+    private float reactionTime;
+    private bool wasHit;
+    private Quaternion shownTurn;   // body and figure together, as last drawn
+    private Quaternion cutTurn;     // the turn a landing cut short
+
+    private void Awake()
+    {
+        body = figure.parent;
+        parts = figure.GetComponentsInChildren<Renderer>();
+    }
+
+    // LateUpdate: after GameRunner.Update has stepped the rules and turned the body.
+    private void LateUpdate()
+    {
+        Simulation sim = runner.Sim;
+        if (sim != shownRun)
+        {
+            shownRun = sim;
+            pose = Ride;
+            lift = 0f;
+            reaction = Reaction.None;
+            wasHit = false;
+            shownTurn = Quaternion.identity;
+        }
+        reactionTime += Time.deltaTime;
+        foreach (GameEvent e in sim.Events) React(e);
+
+        float follow = 1f - Mathf.Exp(-poseSpeed * Time.deltaTime);
+        pose = Pose.Lerp(pose, Target(sim), follow);
+        lift = Mathf.Lerp(lift, sim.State == RiderState.Air ? 1f : 0f, follow);
+        PlaceLimbs();
+        Turn();
+
+        if (sim.Invulnerable <= 0) wasHit = false;
+        bool hidden = wasHit && reaction != Reaction.Fall && sim.State == RiderState.Ground
+            && Mathf.Repeat(reactionTime * blinksPerSecond, 1f) > 0.5f;
+        foreach (Renderer part in parts) part.enabled = !hidden;
+    }
+
+    private void React(GameEvent e)
+    {
+        switch (e.Type)
+        {
+            case EventType.Launch: reaction = Reaction.None; return;
+            case EventType.Land when e.Count > 0: reaction = Reaction.Cheer; break;
+            case EventType.Sloppy: reaction = Reaction.Wobble; break;
+            case EventType.Bail:
+            case EventType.Crash: reaction = Reaction.Fall; wasHit = true; break;
+            default: return;
+        }
+        reactionTime = 0f;
+        cutTurn = shownTurn;
+    }
+
+    private Pose Target(Simulation sim)
+    {
+        if (sim.State == RiderState.Air)
+            return sim.CurrentTrick switch
+            {
+                Trick.Grab => Grab,
+                Trick.Flip => Flip,
+                null => Float,
+                _ => Spin,
+            };
+        return reaction switch
+        {
+            Reaction.Cheer when reactionTime < 0.12f => Absorb,
+            Reaction.Cheer when reactionTime < cheerSeconds => Cheer,
+            // the arms row in turn to catch the balance
+            Reaction.Wobble when reactionTime < wobbleSeconds => new Pose(0.6f, 25f,
+                100f + 50f * Mathf.Sin(reactionTime * 25f), 100f - 50f * Mathf.Sin(reactionTime * 25f)),
+            Reaction.Fall => Fall,
+            _ => Ride,
+        };
+    }
+
+    private void PlaceLimbs()
+    {
+        float height = Mathf.Lerp(StandHeight, CrouchHeight, pose.Crouch);
+        hips.localPosition = new Vector3(0f, FeetY + height, 0f);
+        torso.localRotation = Quaternion.Euler(pose.Lean, 0f, 0f);
+        armFront.localRotation = Quaternion.Euler(-pose.Reach, 0f, -pose.ArmFront);
+        armBack.localRotation = Quaternion.Euler(-pose.Reach, 0f, pose.ArmBack);
+
+        // The feet stay on the board: the knee bends by what is missing between hip height and leg length.
+        float leg = Mathf.Sqrt(height * height + FootSpread * FootSpread);
+        float bend = Mathf.Acos(Mathf.Clamp01(leg / (2f * Bone))) * Mathf.Rad2Deg;
+        float spread = Mathf.Atan2(FootSpread, height) * Mathf.Rad2Deg;
+        legFront.localRotation = Quaternion.Euler(0f, 0f, -spread) * Quaternion.Euler(-bend, 0f, 0f);
+        legBack.localRotation = Quaternion.Euler(0f, 0f, spread) * Quaternion.Euler(-bend, 0f, 0f);
+        shinFront.localRotation = shinBack.localRotation = Quaternion.Euler(2f * bend, 0f, 0f);
+        figure.localPosition = new Vector3(0f, (StandHeight - height) * lift, 0f);
+    }
+
+    /// <summary>Turns the whole figure for a fall or a wobble, starting from wherever the cut trick left it.</summary>
+    private void Turn()
+    {
+        float length = reaction == Reaction.Fall ? fallSeconds : wobbleSeconds;
+        bool over = shownRun.State == RiderState.Over;
+        if (reaction == Reaction.Fall || reaction == Reaction.Wobble)
+        {
+            float t = Mathf.Clamp01(reactionTime / length);
+            Quaternion turn;
+            if (reaction == Reaction.Fall)
+            {
+                // onto the back, where the camera sees the rider and not only the board; stay down, get up; after the last heart it stays down
+                float down = Mathf.SmoothStep(0f, 1f, t / 0.25f);
+                float up = over ? 0f : Mathf.SmoothStep(0f, 1f, (t - 0.65f) / 0.35f);
+                turn = Quaternion.Slerp(cutTurn, Quaternion.Euler(-80f, 0f, 0f), down);
+                turn = Quaternion.Slerp(turn, Quaternion.identity, up);
+                figure.localPosition += Vector3.down * (LieDown * (down - up));
+            }
+            else
+            {
+                turn = Quaternion.Slerp(cutTurn, Quaternion.identity, Mathf.SmoothStep(0f, 1f, t / 0.35f));
+                turn = Quaternion.Euler(0f, 0f, 22f * Mathf.Sin(t * 4f * Mathf.PI) * (1f - t)) * turn;
+            }
+            // The body may still be between two poses, so take its part out.
+            figure.localRotation = Quaternion.Inverse(body.localRotation) * turn;
+            if (t >= 1f && !over) reaction = Reaction.None;
+        }
+        else figure.localRotation = Quaternion.identity;
+        shownTurn = body.localRotation * figure.localRotation;
+    }
+}
