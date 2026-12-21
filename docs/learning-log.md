@@ -50,3 +50,5 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Picking mode | Whether an element can be hit by a pointer. HUD elements use `Ignore`, so touches go to the game. | `pointer-events: none` |
 | Procedural generation | Content built by code from rules and chance instead of by hand. `RowTrack` builds our track this way. | Generated test data (Bogus, Faker) |
 | Seed | The start number of a random generator. The same seed gives the same track, so a run can be replayed or shared. | A fixed Faker seed |
+| Rig | The tree of joints that moves a figure: turning the hip takes knee and foot along. Ours is plain nested GameObjects; an imported character brings bones. | Nested elements with CSS transforms: a parent's transform moves its children |
+| Procedural animation | Poses computed in code each frame instead of played from recorded clips. `RiderView` does this. | Driving `transform` from `requestAnimationFrame` instead of `@keyframes` |
