@@ -1,0 +1,103 @@
+using Game.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+/// <summary>The screen after a run: score, gap to the personal best, what ended the run, the run's numbers, and the buttons.</summary>
+[RequireComponent(typeof(UIDocument))]
+public sealed class EndScreen : MonoBehaviour
+{
+    private const string SoundKey = "sound";
+
+    [SerializeField] private GameRunner runner;
+
+    private VisualElement screen, stats;
+    private Label title, score, gap, why;
+    private Button retry, share, sound;
+    private RunRecord shown;
+
+    private void OnEnable()
+    {
+        VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+        screen = root.Q("over");
+        stats = root.Q("stats");
+        title = root.Q<Label>("over-title");
+        score = root.Q<Label>("final-score");
+        gap = root.Q<Label>("gap");
+        why = root.Q<Label>("why");
+        retry = root.Q<Button>("retry");
+        share = root.Q<Button>("share");
+        sound = root.Q<Button>("sound");
+        retry.clicked += runner.Restart;
+        share.clicked += ShareRuns;
+        sound.clicked += ToggleSound;
+        ApplySound();
+        shown = null;
+    }
+
+    private void OnDisable()
+    {
+        retry.clicked -= runner.Restart;
+        share.clicked -= ShareRuns;
+        sound.clicked -= ToggleSound;
+    }
+
+    private void LateUpdate()
+    {
+        bool over = runner.Sim.State == RiderState.Over;
+        screen.EnableInClassList("show", over);
+        retry.SetEnabled(runner.CanRestart);
+        if (over && shown != runner.Record) Fill(shown = runner.Record);
+    }
+
+    private void Fill(RunRecord run)
+    {
+        bool best = run.Score > runner.BestBefore;
+        title.text = best ? "NEW BEST" : "RUN OVER";
+        title.EnableInClassList("good", best);
+        score.text = run.Score.ToString();
+        gap.text = best ? "" : $"{runner.BestBefore - run.Score} short of your best";
+        why.text = run.EndedBy == "Bail" ? $"Bailed: the tricks needed {run.ShortBy:0.00} s more air" : $"Hit a {run.EndedBy.ToLowerInvariant()}";
+        share.text = "SHARE RESULTS";
+
+        stats.Clear();
+        Row("Distance", run.Metres + " m");
+        Row("Time", run.Seconds + " s");
+        Row("Points from tricks", run.TrickPoints);
+        Row("Points from coins", run.CoinPoints);
+        Row("Tricks landed", run.TricksLanded);
+        Row("Longest combo", run.LongestCombo);
+        Row("Best jump", run.BestJump);
+        Row("Perfect hits", $"{run.PerfectHits} of {run.Jumps}");
+        Row("Clean / sloppy / bails", $"{run.Clean} / {run.Sloppy} / {run.Bails}");
+        Row("Obstacles hit", run.Crashes);
+    }
+
+    private void Row(string name, object value)
+    {
+        var row = new VisualElement();
+        row.AddToClassList("row");
+        row.Add(new Label(name));
+        row.Add(new Label(value.ToString()));
+        stats.Add(row);
+    }
+
+    private void ShareRuns()
+    {
+        Share.Text(RunLog.Summary());
+        if (Application.platform != RuntimePlatform.Android) share.text = "COPIED";
+    }
+
+    private void ToggleSound()
+    {
+        PlayerPrefs.SetInt(SoundKey, 1 - PlayerPrefs.GetInt(SoundKey, 1));
+        PlayerPrefs.Save();
+        ApplySound();
+    }
+
+    private void ApplySound()
+    {
+        bool on = PlayerPrefs.GetInt(SoundKey, 1) == 1;
+        AudioListener.volume = on ? 1f : 0f;
+        sound.text = on ? "SOUND ON" : "SOUND OFF";
+    }
+}

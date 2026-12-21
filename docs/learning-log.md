@@ -56,3 +56,5 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Time scale | A global factor on game time: 0.3 makes everything that uses `Time.deltaTime` run at 30%. `unscaledDeltaTime` ignores it. | `playbackRate` of a video |
 | AudioSource / AudioListener | A source plays sound, the one listener (on the camera) hears it. | Web Audio source node and `destination` |
 | Field of view | How wide the camera sees, in degrees. Widening it makes things smaller and faster. | No real equivalent |
+| `persistentDataPath` | The folder where an app may keep files between starts and updates. Uninstalling deletes it on Android. | IndexedDB, but plain files |
+| PlayerPrefs | Unity's small key-value store for settings; the sound switch uses it. | `localStorage` |

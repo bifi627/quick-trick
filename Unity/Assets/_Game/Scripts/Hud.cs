@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 using EventType = Game.Core.EventType;
 
 /// <summary>
-/// Shows score, multiplier and hearts, a short word for each landing and the game over screen.
+/// Shows score, multiplier and hearts, and a short word for each landing.
 /// Reads the run after <see cref="GameRunner"/> has stepped it; never changes it.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
@@ -14,8 +14,8 @@ public sealed class Hud : MonoBehaviour
     [Tooltip("Seconds a pop-up word stays on screen.")]
     [SerializeField] private float popupSeconds = 0.9f;
 
-    private Label score, multiplier, popup, finalScore, retry;
-    private VisualElement hearts, over;
+    private Label score, multiplier, popup;
+    private VisualElement hearts;
     private Simulation shownRun;
     private float popupLeft;
 
@@ -25,10 +25,7 @@ public sealed class Hud : MonoBehaviour
         score = root.Q<Label>("score");
         multiplier = root.Q<Label>("multiplier");
         popup = root.Q<Label>("popup");
-        finalScore = root.Q<Label>("final-score");
-        retry = root.Q<Label>("retry");
         hearts = root.Q("hearts");
-        over = root.Q("over");
         shownRun = null;
     }
 
@@ -45,9 +42,6 @@ public sealed class Hud : MonoBehaviour
         foreach (GameEvent e in sim.Events) Show(e);
         popupLeft -= Time.deltaTime;
         if (popupLeft <= 0) popup.RemoveFromClassList("show");
-
-        over.EnableInClassList("show", sim.State == RiderState.Over);
-        retry.EnableInClassList("show", runner.CanRestart);
     }
 
     private void NewRun(Simulation sim)
@@ -75,7 +69,6 @@ public sealed class Hud : MonoBehaviour
             case EventType.Sloppy: Pop("SLOPPY", "bad"); break;
             case EventType.Bail: Pop("BAIL", "bad"); break;
             case EventType.Crash: Pop("CRASH", "bad"); break;
-            case EventType.Over: finalScore.text = ((long)shownRun.Score).ToString(); break;
         }
     }
 

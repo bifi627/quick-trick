@@ -14,9 +14,19 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #popup.good { color: rgb(120, 240, 140); }
 #popup.bad { color: rgb(255, 110, 100); }
 
-#over { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(0, 0, 0, 0.55); }
+#over { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.92); }
 #over.show { display: flex; }
-.over-title { font-size: 120px; }
-#final-score { font-size: 96px; margin: 40px 0; }
-#retry { font-size: 64px; opacity: 0; transition: opacity 0.3s; }
-#retry.show { opacity: 1; }
+#over-title { font-size: 96px; }
+#over-title.good { color: rgb(120, 240, 140); }
+#final-score { font-size: 160px; }
+#gap { font-size: 48px; color: rgb(255, 210, 70); }
+#why { font-size: 44px; margin-bottom: 40px; }
+#stats { width: 840px; margin-bottom: 48px; }
+.row { flex-direction: row; justify-content: space-between; border-bottom-width: 2px; border-bottom-color: rgba(255, 255, 255, 0.2); }
+.row Label { font-size: 44px; -unity-font-style: normal; }
+Button { font-size: 48px; -unity-font-style: bold; color: white; background-color: rgb(60, 80, 110); border-width: 0; border-radius: 24px; padding: 32px 40px; margin: 12px; }
+Button:active { background-color: rgb(90, 115, 150); }
+#retry { width: 840px; font-size: 80px; background-color: rgb(230, 110, 40); }
+#retry:active { background-color: rgb(255, 140, 70); }
+.buttons { flex-direction: row; width: 864px; }
+.buttons Button { flex-grow: 1; flex-basis: 0; font-size: 40px; padding: 32px 16px; }
