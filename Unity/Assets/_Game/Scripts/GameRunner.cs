@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Game.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -5,12 +6,14 @@ using UnityEngine.InputSystem.EnhancedTouch;
 using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 
 /// <summary>
-/// Owns the run. Each frame it turns touches into steering, advances the rules in fixed steps
+/// Owns the run. Each frame it turns touches into steering and tricks, advances the rules in fixed steps
 /// and places the rider between the last two steps. It never decides a game outcome.
 /// </summary>
 public sealed class GameRunner : MonoBehaviour
 {
     [SerializeField] private Transform rider;
+    [Tooltip("The rider's visible body. Turned to show the running trick.")]
+    [SerializeField] private Transform body;
     [SerializeField] private Transform ground;
 
     [Header("Feel")]
@@ -22,6 +25,12 @@ public sealed class GameRunner : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float steerZone = 0.25f;
     [Tooltip("Only for the look of a jump: height = jumpGravity * airtime squared / 8.")]
     [SerializeField] private float jumpGravity = 10f;
+    [Tooltip("Share of the screen width a finger must travel, above the steering zone, to count as a trick swipe.")]
+    [SerializeField, Range(0.01f, 0.5f)] private float swipeMin = 0.06f;
+    [Tooltip("Seconds after game over before a tap starts a new run, so a late tap does not skip the end.")]
+    [SerializeField] private float restartDelay = 0.8f;
+    [Tooltip("Degrees the rider leans during a grab, at the middle of the trick.")]
+    [SerializeField] private float grabLean = 40f;
 
     [Header("Ground")]
     [SerializeField] private float groundLength = 200f;
@@ -32,10 +41,15 @@ public sealed class GameRunner : MonoBehaviour
 
     public Simulation Sim { get; private set; }
     public float SlopeHalfWidth => slopeHalfWidth;
+    /// <summary>True once the run is over and a tap would start a new one.</summary>
+    public bool CanRestart => Sim.State == RiderState.Over && overSeconds >= restartDelay;
 
     private double accumulator;
     private double pendingDrag;
     private Vector3 previous, current;
+    private Quaternion previousPose, currentPose;
+    private float overSeconds;
+    private readonly HashSet<int> swiped = new HashSet<int>(); // touches that already queued their trick
     private int steerTouch = -1;
     private float steerLastX;
     private bool simulatedTouch;
@@ -79,12 +93,17 @@ public sealed class GameRunner : MonoBehaviour
         accumulator = 0;
         pendingDrag = 0;
         previous = current = Snapshot();
+        previousPose = currentPose = Quaternion.identity;
+        overSeconds = 0;
     }
 
     private void Update()
     {
+        // Events of the last frame stay readable until now, so the HUD can show them in LateUpdate.
+        Sim.Events.Clear();
         bool tapped = ReadTouches();
-        if (Sim.State == RiderState.Over && tapped) StartRun();
+        if (Sim.State == RiderState.Over) overSeconds += Time.deltaTime;
+        if (CanRestart && tapped) StartRun();
 
         accumulator += Mathf.Min(Time.deltaTime, MaxFrameSeconds);
         int steps = (int)(accumulator / Simulation.FixedStepSeconds);
@@ -95,15 +114,16 @@ public sealed class GameRunner : MonoBehaviour
             for (int i = 0; i < steps; i++)
             {
                 previous = current;
+                previousPose = currentPose;
                 Sim.Step(dragPerStep);
                 current = Snapshot();
+                currentPose = Pose();
             }
             accumulator -= steps * Simulation.FixedStepSeconds;
         }
-        Sim.Events.Clear(); // nothing shows events yet
-
         float alpha = (float)(accumulator / Simulation.FixedStepSeconds);
         rider.position = Vector3.Lerp(previous, current, alpha);
+        body.localRotation = Quaternion.Slerp(previousPose, currentPose, alpha);
 
         // The ground jumps ahead by whole checker pairs, so the pattern looks fixed to the world.
         float period = 2f * checkerSize;
@@ -111,7 +131,10 @@ public sealed class GameRunner : MonoBehaviour
         ground.position = new Vector3(0f, 0f, z + groundLength / 2f - groundBehind);
     }
 
-    /// <summary>Adds this frame's steering to <see cref="pendingDrag"/>. Returns true when a finger went down.</summary>
+    /// <summary>
+    /// Adds this frame's steering to <see cref="pendingDrag"/> and queues swiped tricks. Returns true when a finger went down.
+    /// A touch that starts in the steering zone steers; one that starts above it can swipe one trick.
+    /// </summary>
     private bool ReadTouches()
     {
         bool tapped = false;
@@ -119,7 +142,18 @@ public sealed class GameRunner : MonoBehaviour
         foreach (Touch touch in Touch.activeTouches)
         {
             tapped |= touch.began;
-            if (steering || touch.startScreenPosition.y > Screen.height * steerZone) continue;
+            if (touch.began) swiped.Remove(touch.touchId);
+            if (touch.startScreenPosition.y > Screen.height * steerZone)
+            {
+                // One trick per touch, as soon as the finger has travelled far enough. On the ground the rules drop it.
+                if (swiped.Contains(touch.touchId)) continue;
+                Trick? trick = SwipeToTrick(touch.screenPosition - touch.startScreenPosition, Screen.width * swipeMin);
+                if (trick == null) continue;
+                swiped.Add(touch.touchId);
+                Sim.QueueTrick(trick.Value);
+                continue;
+            }
+            if (steering) continue;
             steering = true;
             float x = touch.screenPosition.x;
             // Own bookkeeping instead of touch.delta: several touch events can arrive within one frame.
@@ -129,6 +163,28 @@ public sealed class GameRunner : MonoBehaviour
         }
         if (!steering) steerTouch = -1;
         return tapped;
+    }
+
+    /// <summary>Up is Grab, left and right spin that way, down is Flip. Null while the finger has moved less than <paramref name="min"/>.</summary>
+    public static Trick? SwipeToTrick(Vector2 travel, float min)
+    {
+        if (travel.magnitude < min) return null;
+        if (Mathf.Abs(travel.x) > Mathf.Abs(travel.y)) return travel.x < 0 ? Trick.SpinLeft : Trick.SpinRight;
+        return travel.y > 0 ? Trick.Grab : Trick.Flip;
+    }
+
+    /// <summary>The body's turn for the running trick: a lean for Grab, a full turn for Spin and Flip.</summary>
+    private Quaternion Pose()
+    {
+        if (Sim.CurrentTrick is not Trick trick) return Quaternion.identity;
+        float p = (float)Sim.TrickProgress;
+        switch (trick)
+        {
+            case Trick.Grab: return Quaternion.Euler(0f, 0f, Mathf.Sin(p * Mathf.PI) * grabLean);
+            case Trick.SpinLeft: return Quaternion.Euler(0f, -360f * p, 0f);
+            case Trick.SpinRight: return Quaternion.Euler(0f, 360f * p, 0f);
+            default: return Quaternion.Euler(-360f * p, 0f, 0f);
+        }
     }
 
     // ponytail: world position as float from the run start. Precise to a few mm at 30 km; shift the origin if runs get longer.

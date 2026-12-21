@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Hud.uss" />
+    <ui:VisualElement name="hud" picking-mode="Ignore">
+        <ui:VisualElement class="top" picking-mode="Ignore">
+            <ui:VisualElement name="hearts" picking-mode="Ignore" />
+            <ui:Label name="score" text="0" picking-mode="Ignore" />
+            <ui:Label name="multiplier" text="x1" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:Label name="popup" picking-mode="Ignore" />
+        <ui:VisualElement name="over" picking-mode="Ignore">
+            <ui:Label text="GAME OVER" class="over-title" picking-mode="Ignore" />
+            <ui:Label name="final-score" picking-mode="Ignore" />
+            <ui:Label name="retry" text="Tap to retry" picking-mode="Ignore" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

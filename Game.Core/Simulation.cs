@@ -53,6 +53,11 @@ namespace Game.Core
         public double AirElapsed { get; private set; }
         public double AirTotal { get; private set; }
 
+        /// <summary>The trick being performed right now, or null. Read-only view for the presentation layer.</summary>
+        public Trick? CurrentTrick => State == RiderState.Air && queueIndex < queue.Count ? queue[queueIndex] : (Trick?)null;
+        /// <summary>How far <see cref="CurrentTrick"/> is done, 0 to 1. 0 when there is none.</summary>
+        public double TrickProgress => CurrentTrick is Trick t ? trickElapsed / cfg.Def(t).Duration : 0;
+
         /// <summary>Everything currently on the track near the rider.</summary>
         public IReadOnlyList<TrackObject> Objects => objects;
 
