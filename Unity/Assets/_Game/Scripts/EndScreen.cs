@@ -45,7 +45,10 @@ public sealed class EndScreen : MonoBehaviour
     {
         bool over = runner.Sim.State == RiderState.Over;
         screen.EnableInClassList("show", over);
+        // All of them wait: a late steering tap must not mute the game or open the share sheet either.
         retry.SetEnabled(runner.CanRestart);
+        share.SetEnabled(runner.CanRestart);
+        sound.SetEnabled(runner.CanRestart);
         if (over && shown != runner.Record) Fill(shown = runner.Record);
     }
 
@@ -55,7 +58,7 @@ public sealed class EndScreen : MonoBehaviour
         title.text = best ? "NEW BEST" : "RUN OVER";
         title.EnableInClassList("good", best);
         score.text = run.Score.ToString();
-        gap.text = best ? "" : $"{runner.BestBefore - run.Score} short of your best";
+        gap.text = best ? "" : run.Score == runner.BestBefore ? "Level with your best" : $"{runner.BestBefore - run.Score} short of your best";
         why.text = run.EndedBy == "Bail" ? $"Bailed: the tricks needed {run.ShortBy:0.00} s more air" : $"Hit a {run.EndedBy.ToLowerInvariant()}";
         share.text = "SHARE RESULTS";
 

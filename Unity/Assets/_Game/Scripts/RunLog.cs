@@ -36,7 +36,8 @@ public static class RunLog
     {
         runs ??= Load();
         runs.Add(run);
-        try { File.AppendAllText(FilePath, JsonUtility.ToJson(run) + "\n"); }
+        // The line break comes first: if the last write was cut off, this run still gets a line of its own.
+        try { File.AppendAllText(FilePath, "\n" + JsonUtility.ToJson(run)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Debug.LogWarning("Run not saved: " + e.Message); // a full disk must not stop the game
@@ -46,13 +47,13 @@ public static class RunLog
     /// <summary>The latest runs as text, for a playtester to send back.</summary>
     public static string Summary(int count = 10)
     {
-        var text = new StringBuilder($"Quick Trick {Application.version}\nRuns: {Runs.Count}, best: {Best}\n");
+        var text = new StringBuilder($"Quick Trick\nRuns: {Runs.Count}, best: {Best}\n");
         for (int i = Math.Max(0, Runs.Count - count); i < Runs.Count; i++)
         {
             RunRecord r = Runs[i];
             text.Append($"#{i + 1}: {r.Score} pts, {r.Seconds} s, {r.Metres} m, tricks {r.TricksLanded}, longest combo {r.LongestCombo}, ")
                 .Append($"clean {r.Clean}, sloppy {r.Sloppy}, bails {r.Bails}, crashes {r.Crashes}, coins {r.Coins}, ")
-                .Append($"ended by {r.EndedBy.ToLowerInvariant()}, controls {r.Controls}, seed {r.Seed}\n");
+                .Append($"ended by {r.EndedBy.ToLowerInvariant()}, controls {r.Controls}, unlocked {r.Tricks}, version {r.Version}, seed {r.Seed}\n");
         }
         return text.ToString();
     }

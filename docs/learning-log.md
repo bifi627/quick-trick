@@ -58,3 +58,4 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Field of view | How wide the camera sees, in degrees. Widening it makes things smaller and faster. | No real equivalent |
 | `persistentDataPath` | The folder where an app may keep files between starts and updates. Uninstalling deletes it on Android. | IndexedDB, but plain files |
 | PlayerPrefs | Unity's small key-value store for settings; the sound switch uses it. | `localStorage` |
+| Intent, share sheet | An Android message that asks the system for an action, such as sending a text. The share sheet lets the player pick the app that handles it. | `navigator.share()` |

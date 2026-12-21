@@ -22,7 +22,7 @@ public sealed class TrickAndHudTests
     public void UseOwnRunLog()
     {
         logFile = Path.Combine(Application.temporaryCachePath, "test-runs.jsonl");
-        File.WriteAllText(logFile, "{\"Score\":999999}\nbroken line\n"); // a best no hands-off run beats
+        File.WriteAllText(logFile, "{\"Score\":999999}\nbroken line"); // a best no hands-off run beats, and a write that was cut off
         RunLog.FilePath = logFile;
         soundBefore = PlayerPrefs.GetInt("sound", 1);
     }
