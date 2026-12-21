@@ -89,7 +89,7 @@ public sealed class TrickAndHudTests
         Assert.That(runner.Sim, Is.SameAs(ended), "a tap right after the crash does not skip the end screen");
         Assert.That(ui.Q("retry").ClassListContains("show"), Is.False);
 
-        for (float t = 0; t < 1f; t += Time.captureDeltaTime) yield return null;
+        for (float t = 0; t < 1f; t += Time.deltaTime) yield return null; // game time: slow motion runs after the last crash
         Assert.That(ui.Q("retry").ClassListContains("show"), "retry prompt is up after the delay");
         yield return Tap();
         Assert.That(runner.Sim, Is.Not.SameAs(ended), "the tap started a new run");

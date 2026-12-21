@@ -67,6 +67,8 @@ public sealed class Hud : MonoBehaviour
     {
         switch (e.Type)
         {
+            case EventType.Launch when e.Quality == HitQuality.Perfect: Pop("PERFECT", "good"); break;
+            case EventType.Faster: Pop("FASTER", null); break;
             case EventType.Trick: Pop(Name(e.Trick), null); break;
             case EventType.Land when e.Count > 0: Pop($"CLEAN +{e.Score}", "good"); break;
             case EventType.Line: Pop($"LINE +{e.Score}", "good"); break;
