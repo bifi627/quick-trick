@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using Game.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.EnhancedTouch;
+using Random = UnityEngine.Random;
 using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 
 /// <summary>
@@ -27,7 +29,7 @@ public sealed class GameRunner : MonoBehaviour
     [SerializeField] private float jumpGravity = 10f;
     [Tooltip("Share of the screen width a finger must travel, above the steering zone, to count as a trick swipe.")]
     [SerializeField, Range(0.01f, 0.5f)] private float swipeMin = 0.06f;
-    [Tooltip("Seconds after game over before a tap starts a new run, so a late tap does not skip the end.")]
+    [Tooltip("Seconds after game over before a new run can start, so a late tap does not skip the end.")]
     [SerializeField] private float restartDelay = 0.8f;
     [Tooltip("Degrees the rider leans during a grab, at the middle of the trick.")]
     [SerializeField] private float grabLean = 40f;
@@ -43,7 +45,11 @@ public sealed class GameRunner : MonoBehaviour
 
     public Simulation Sim { get; private set; }
     public float SlopeHalfWidth => slopeHalfWidth;
-    /// <summary>True once the run is over and a tap would start a new one.</summary>
+    /// <summary>The running count of this run. Complete and saved once the run is over.</summary>
+    public RunRecord Record { get; private set; }
+    /// <summary>The personal best when this run started.</summary>
+    public int BestBefore { get; private set; }
+    /// <summary>True once the run is over and <see cref="Restart"/> would start a new one.</summary>
     public bool CanRestart => Sim.State == RiderState.Over && overSeconds >= restartDelay;
 
     private double accumulator;
@@ -51,6 +57,7 @@ public sealed class GameRunner : MonoBehaviour
     private Vector3 previous, current;
     private Quaternion previousPose, currentPose;
     private float overSeconds;
+    private bool saved;
     private readonly HashSet<int> swiped = new HashSet<int>(); // touches that already queued their trick
     private int steerTouch = -1;
     private float steerLastX;
@@ -89,11 +96,19 @@ public sealed class GameRunner : MonoBehaviour
         EnhancedTouchSupport.Disable();
     }
 
+    public void Restart()
+    {
+        if (CanRestart) StartRun();
+    }
+
     private void StartRun()
     {
         var config = new GameConfig();
         var seed = (uint)Random.Range(int.MinValue, int.MaxValue); // a new track every run
         Debug.Log($"Track seed {seed}"); // rebuilds the same track when something looks wrong
+        Record = new RunRecord { Seed = seed, Version = Application.version };
+        BestBefore = RunLog.Best;
+        saved = false;
         Sim = new Simulation(config, new RowTrack(new SeededRandom(seed), config));
         accumulator = 0;
         pendingDrag = 0;
@@ -106,9 +121,8 @@ public sealed class GameRunner : MonoBehaviour
     {
         // Events of the last frame stay readable until now, so the HUD can show them in LateUpdate.
         Sim.Events.Clear();
-        bool tapped = ReadTouches();
+        ReadTouches();
         if (Sim.State == RiderState.Over) overSeconds += Time.deltaTime;
-        if (CanRestart && tapped) StartRun();
 
         accumulator += Mathf.Min(Time.deltaTime, MaxFrameSeconds);
         int steps = (int)(accumulator / Simulation.FixedStepSeconds);
@@ -126,6 +140,15 @@ public sealed class GameRunner : MonoBehaviour
             }
             accumulator -= steps * Simulation.FixedStepSeconds;
         }
+        Record.Add(Sim.Events); // all from this frame: the list was cleared above
+        if (Sim.State == RiderState.Over && !saved)
+        {
+            saved = true;
+            Record.Finish(Sim);
+            Record.Date = DateTime.UtcNow.ToString("s") + "Z";
+            RunLog.Add(Record);
+        }
+
         float alpha = (float)(accumulator / Simulation.FixedStepSeconds);
         rider.position = Vector3.Lerp(previous, current, alpha);
         body.localRotation = Quaternion.Slerp(previousPose, currentPose, alpha);
@@ -137,16 +160,14 @@ public sealed class GameRunner : MonoBehaviour
     }
 
     /// <summary>
-    /// Adds this frame's steering to <see cref="pendingDrag"/> and queues swiped tricks. Returns true when a finger went down.
+    /// Adds this frame's steering to <see cref="pendingDrag"/> and queues swiped tricks.
     /// A touch that starts in the steering zone steers; one that starts above it can swipe one trick.
     /// </summary>
-    private bool ReadTouches()
+    private void ReadTouches()
     {
-        bool tapped = false;
         bool steering = false;
         foreach (Touch touch in Touch.activeTouches)
         {
-            tapped |= touch.began;
             if (touch.began) swiped.Remove(touch.touchId);
             if (touch.startScreenPosition.y > Screen.height * steerZone)
             {
@@ -167,7 +188,6 @@ public sealed class GameRunner : MonoBehaviour
             steerLastX = x;
         }
         if (!steering) steerTouch = -1;
-        return tapped;
     }
 
     /// <summary>Up is Grab, left and right spin that way, down is Flip. Null while the finger has moved less than <paramref name="min"/>.</summary>

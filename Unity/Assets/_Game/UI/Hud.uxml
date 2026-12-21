@@ -8,9 +8,16 @@
         </ui:VisualElement>
         <ui:Label name="popup" picking-mode="Ignore" />
         <ui:VisualElement name="over" picking-mode="Ignore">
-            <ui:Label text="GAME OVER" class="over-title" picking-mode="Ignore" />
+            <ui:Label name="over-title" picking-mode="Ignore" />
             <ui:Label name="final-score" picking-mode="Ignore" />
-            <ui:Label name="retry" text="Tap to retry" picking-mode="Ignore" />
+            <ui:Label name="gap" picking-mode="Ignore" />
+            <ui:Label name="why" picking-mode="Ignore" />
+            <ui:VisualElement name="stats" picking-mode="Ignore" />
+            <ui:Button name="retry" text="RETRY" />
+            <ui:VisualElement class="buttons" picking-mode="Ignore">
+                <ui:Button name="share" text="SHARE RESULTS" />
+                <ui:Button name="sound" text="SOUND ON" />
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

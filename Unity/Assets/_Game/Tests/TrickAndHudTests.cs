@@ -1,4 +1,5 @@
 using System.Collections;
+using System.IO;
 using Game.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -9,11 +10,22 @@ using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
-/// <summary>Plays the real scene with a virtual finger: a swipe becomes a trick, the HUD shows it, game over waits before a tap restarts.</summary>
+/// <summary>Plays the real scene with a virtual finger: a swipe becomes a trick, the HUD shows it, the run is saved and shown, and only the button restarts.</summary>
 public sealed class TrickAndHudTests
 {
     private Touchscreen screen;
     private InputSettings savedSettings;
+    private string logFile;
+    private int soundBefore;
+
+    [SetUp]
+    public void UseOwnRunLog()
+    {
+        logFile = Path.Combine(Application.temporaryCachePath, "test-runs.jsonl");
+        File.WriteAllText(logFile, "{\"Score\":999999}\nbroken line"); // a best no hands-off run beats, and a write that was cut off
+        RunLog.FilePath = logFile;
+        soundBefore = PlayerPrefs.GetInt("sound", 1);
+    }
 
     [Test]
     public void Swipe_direction_picks_the_trick()
@@ -29,6 +41,9 @@ public sealed class TrickAndHudTests
     public void CleanUp()
     {
         Time.captureDeltaTime = 0f;
+        RunLog.FilePath = null; // back to the player's own
+        File.Delete(logFile);
+        PlayerPrefs.SetInt("sound", soundBefore);
         if (screen != null) InputSystem.RemoveDevice(screen);
         if (savedSettings != null)
         {
@@ -39,7 +54,7 @@ public sealed class TrickAndHudTests
     }
 
     [UnityTest]
-    public IEnumerator A_swipe_held_through_takeoff_does_a_trick_the_hud_shows_and_game_over_waits_for_a_late_tap()
+    public IEnumerator A_swipe_held_through_takeoff_does_a_trick_the_hud_shows_and_the_end_screen_saves_the_run_and_restarts()
     {
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         Time.captureDeltaTime = 1f / 60f;
@@ -83,21 +98,49 @@ public sealed class TrickAndHudTests
         yield return null;
         Assert.That(ui.Q("over").ClassListContains("show"), "game over screen is up");
         Assert.That(ui.Q<Label>("final-score").text, Is.EqualTo(((long)runner.Sim.Score).ToString()));
+        Assert.That(ui.Q<Label>("over-title").text, Is.EqualTo("RUN OVER"), "no new best");
+        Assert.That(ui.Q("stats").childCount, Is.GreaterThan(5));
+        Assert.That(File.ReadAllLines(logFile), Has.Length.EqualTo(3), "the run was saved, once");
+        RunLog.FilePath = logFile; // read it again from disk
+        Assert.That(RunLog.Runs, Has.Count.EqualTo(2), "the broken line is skipped");
+        Assert.That(RunLog.Runs[1].Metres, Is.EqualTo((int)runner.Sim.Distance));
+        Assert.That(RunLog.Runs[1].Crashes + RunLog.Runs[1].Bails, Is.EqualTo(new GameConfig().Hearts));
+        Assert.That(RunLog.Summary(), Does.Contain("seed " + RunLog.Runs[1].Seed));
         Simulation ended = runner.Sim;
 
-        yield return Tap();
+        yield return Press(ui.Q("retry"));
         Assert.That(runner.Sim, Is.SameAs(ended), "a tap right after the crash does not skip the end screen");
-        Assert.That(ui.Q("retry").ClassListContains("show"), Is.False);
 
         for (float t = 0; t < 1f; t += Time.deltaTime) yield return null; // game time: slow motion runs after the last crash
-        Assert.That(ui.Q("retry").ClassListContains("show"), "retry prompt is up after the delay");
+        float volume = AudioListener.volume;
+        yield return Press(ui.Q("sound"));
+        Assert.That(AudioListener.volume, Is.EqualTo(1f - volume), "the sound button switches");
+        yield return Press(ui.Q("sound"));
+        Assert.That(AudioListener.volume, Is.EqualTo(volume));
         yield return Tap();
+        Assert.That(runner.Sim, Is.SameAs(ended), "a tap beside the buttons does nothing");
+        yield return Press(ui.Q("retry"));
         Assert.That(runner.Sim, Is.Not.SameAs(ended), "the tap started a new run");
         yield return null;
         Assert.That(ui.Q("over").ClassListContains("show"), Is.False);
     }
 
-    /// <summary>A finger down for one frame and up the next, as the game sees it.</summary>
+    /// <summary>
+    /// Submits a button as a keyboard or gamepad would. Not a virtual touch: UI Toolkit drops touches while the editor
+    /// has no focus, so that would fail at random. A disabled button ignores it, as it ignores a finger.
+    /// </summary>
+    private static IEnumerator Press(VisualElement button)
+    {
+        using (NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled())
+        {
+            submit.target = button;
+            button.SendEvent(submit);
+        }
+        yield return null;
+        yield return null;
+    }
+
+    /// <summary>A finger down for one frame and up the next, in the middle of the screen, as the game sees it.</summary>
     private IEnumerator Tap()
     {
         var at = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
