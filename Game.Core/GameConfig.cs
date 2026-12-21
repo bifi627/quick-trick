@@ -57,6 +57,51 @@ namespace Game.Core
         public double SpawnAhead = 70;      // metres ahead of the rider that the track is filled to
         public double DespawnBehind = 4;
 
+        // Track rows (RowTrack). Shares and chances run from 0 to 1.
+        public double RowGapMin = 11;       // metres between rows at BaseSpeed; grows with the square root of speed
+        public double RowGapMax = 17;
+        public double RampRows = 36;        // the three row kinds are weights: 36 to 20 to 36
+        public double CoinRows = 20;
+        public double HazardRows = 36;
+        public RampDef SmallRamp = new RampDef(0.9, 0.20);
+        public RampDef MediumRamp = new RampDef(1.4, 0.19);
+        public RampDef LargeRamp = new RampDef(2.4, 0.15);
+        public double RampAirSpread = 0.2;  // each ramp gets its airtime plus or minus this share
+        public double RampPair = 0.35;      // chance of a small and a large ramp side by side
+        public double SmallShare = 0.4;     // of single ramps; the rest after small and medium are large
+        public double MediumShare = 0.35;
+        public double RampCoins = 0.4;      // chance of coins beside a small or medium ramp
+        public double RampRock = 0.5;       // chance of a rock beside it, if there are no coins
+        public double BarrierFrom = 250;    // metres
+        public double SideBarrier = 0.18;   // share of hazard rows, once barriers appear
+        public double GapBarrier = 0.12;
+        public double SideBarrierHalfMin = 0.4;
+        public double SideBarrierHalfMax = 0.55;
+        public double BarrierGapHalf = 0.25; // half the opening between two barriers
+        public double RockShare = 0.3;      // of hazard rows; trees get what is left
+        public double StraightCoins = 0.34; // share of coin rows; waves get what is left
+        public double DiagonalCoins = 0.33;
+        public double CoinHalf = 0.085;
+        public double RockHalf = 0.085;
+        public double TreeHalf = 0.06;
+        public double ThirdTree = 0.5;      // chances of one more than the least number
+        public double FourthTree = 0.4;
+        public double FourthTreeFrom = 600; // metres
+        public double SecondRock = 0.55;
+        public double ThirdRock = 0.3;
+        public double ThirdRockFrom = 400;  // metres
+
+        /// <summary>
+        /// The speed the rider eases toward at this distance. It never stops rising: fast up to MaxSpeed, then a slower
+        /// climb with no ceiling, so every run ends.
+        /// </summary>
+        public double CruiseAt(double distance)
+        {
+            // A flat-speed config (MaxSpeed == BaseSpeed, SpeedGain 0) would divide 0 by 0 here.
+            double capDist = MaxSpeed == BaseSpeed ? 0 : (MaxSpeed - BaseSpeed) / SpeedGain;
+            return distance < capDist ? BaseSpeed + distance * SpeedGain : MaxSpeed + (distance - capDist) * LateGain;
+        }
+
         /// <summary>A run takes its own copy, so changing a config never alters a run that has already started.</summary>
         public GameConfig Clone()
         {
@@ -64,6 +109,9 @@ namespace Game.Core
             copy.Grab = new TrickDef(Grab.Duration, Grab.Points);
             copy.Spin = new TrickDef(Spin.Duration, Spin.Points);
             copy.Flip = new TrickDef(Flip.Duration, Flip.Points);
+            copy.SmallRamp = new RampDef(SmallRamp.Air, SmallRamp.Half);
+            copy.MediumRamp = new RampDef(MediumRamp.Air, MediumRamp.Half);
+            copy.LargeRamp = new RampDef(LargeRamp.Air, LargeRamp.Half);
             return copy;
         }
 
@@ -76,6 +124,18 @@ namespace Game.Core
                 case Trick.Flip: return Flip;
                 default: return Spin;
             }
+        }
+    }
+
+    public sealed class RampDef
+    {
+        public double Air;
+        public double Half;
+
+        public RampDef(double air, double half)
+        {
+            Air = air;
+            Half = half;
         }
     }
 

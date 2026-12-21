@@ -1,0 +1,80 @@
+using AwesomeAssertions;
+using Game.Core;
+
+namespace Game.Core.Tests;
+
+public class RowTrackTests
+{
+    // Neighbouring seeds give nearly the same first draw, so spread them over the whole range.
+    private static IEnumerable<uint> Seeds(uint count)
+    {
+        for (uint i = 0; i < count; i++) yield return unchecked(i * 2654435769u);
+    }
+
+    private static List<TrackObject> Build(uint seed, double length, double piece)
+    {
+        var track = new RowTrack(new SeededRandom(seed), new GameConfig());
+        var objects = new List<TrackObject>();
+        for (double z = 0; z < length; z += piece) track.Extend(z, objects);
+        track.Extend(length, objects);
+        return objects;
+    }
+
+    private static IEnumerable<(ObjectType, double, double, double, double, int, int)> Values(List<TrackObject> objects) =>
+        objects.Select(o => (o.Type, o.X, o.Z, o.Half, o.Air, o.Line, o.LineSize));
+
+    [Test]
+    public void The_same_seed_gives_the_same_track_and_another_seed_a_different_one()
+    {
+        // Handed out in small and in large pieces: the player's speed must not change the track.
+        Values(Build(7, 3000, 0.2)).Should().Equal(Values(Build(7, 3000, 500)));
+        Values(Build(7, 3000, 500)).Should().NotEqual(Values(Build(8, 3000, 500)));
+    }
+
+    [Test]
+    public void Every_run_opens_with_a_ramp_coins_a_rock_and_a_ramp()
+    {
+        foreach (uint seed in Seeds(200))
+            Build(seed, 200, 200).Take(8).Select(o => o.Type).Should().Equal(
+                ObjectType.Ramp, ObjectType.Coin, ObjectType.Coin, ObjectType.Coin, ObjectType.Coin, ObjectType.Coin,
+                ObjectType.Rock, ObjectType.Ramp);
+    }
+
+    [Test]
+    public void Tracks_are_well_formed_and_never_closed_across_the_slope()
+    {
+        double rider = new GameConfig().RiderHalf;
+        foreach (uint seed in Seeds(500))
+        {
+            List<TrackObject> objects = Build(seed, 4000, 4000);
+            objects.Should().OnlyContain(o => Math.Abs(o.X) <= 1 && o.Half > 0);
+            objects.Select(o => o.Type).Distinct().Should().HaveCount(5, "seed {0} should use every object type", seed);
+            objects.Where(o => o.Type == ObjectType.Barrier).Should().OnlyContain(o => o.Z > 250);
+            foreach (var line in objects.Where(o => o.Line != 0).GroupBy(o => o.Line))
+                line.Should().OnlyContain(o => o.LineSize == line.Count());
+
+            // Hazards of one row lie within 3 m, rows at least 11 m apart.
+            List<TrackObject> hazards = objects.Where(o => o.Type is ObjectType.Rock or ObjectType.Tree or ObjectType.Barrier).ToList();
+            foreach (TrackObject first in hazards)
+            {
+                var row = hazards.Where(o => o.Z >= first.Z && o.Z <= first.Z + 3).ToList();
+                bool open = Enumerable.Range(-100, 201).Any(i => row.All(o => Math.Abs(o.X - i / 100.0) >= o.Half + rider));
+                open.Should().BeTrue("seed {0} must leave a way through at {1} m", seed, first.Z);
+            }
+        }
+    }
+
+    [Test]
+    public void Hands_off_runs_survive_the_opening_and_end()
+    {
+        foreach (uint seed in Seeds(500))
+        {
+            var config = new GameConfig();
+            var sim = new Simulation(config, new RowTrack(new SeededRandom(seed), config));
+            for (int i = 0; i < 120 * 4; i++) sim.Step(0);
+            sim.Hearts.Should().Be(config.Hearts, "the opening is harmless with seed {0}", seed);
+            for (int i = 0; i < 120 * 600 && sim.State != RiderState.Over; i++) sim.Step(0);
+            sim.State.Should().Be(RiderState.Over, "seed {0} must end", seed);
+        }
+    }
+}

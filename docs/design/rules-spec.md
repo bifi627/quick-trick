@@ -116,11 +116,13 @@ Worked examples (medium ramp, multiplier 1), all confirmed in `reference/golden/
 
 A player-defined chain fired with one tap for +50% on its tricks. Implemented in the prototype but switched off for playtests. Not planned for milestone 1.
 
-## World generation in the prototype (replaced in M1)
+## World generation in the prototype (ported to M1 for now)
 
 The prototype spawns one "row" every 11 to 17 m (scaled by the square root of speed over base speed) and picks its content at random: 36% a ramp set, 20% a coin line, 8% a lone rail, 36% obstacles. The first four rows are fixed: a medium ramp, a coin line, a rock, a medium ramp with a landing rail.
 
-Players found the result repetitive. Milestone 1 replaces this with hand-built chunks. The percentages above are still a useful starting ratio for what a chunk set should contain overall.
+`RowTrack` in `Game.Core` is a port of this and what the game uses for now, with chances, sizes and unlock distances in `GameConfig`. It leaves out rails (the other rows share their 8%; without landing rails, more single ramps get coins or a rock beside them), movers (their share goes to trees) and heart pickups. Two more differences: gaps follow the cruise speed at the row instead of the rider's current speed, and obstacles unlock by the row's own distance instead of the rider's, so a seed gives the same track however the run is played.
+
+Players found the result repetitive. Later in milestone 1 hand-built chunks join or replace it. The percentages above are still a useful starting ratio for what a chunk set should contain overall.
 
 ## Physics test variant (undecided)
 
