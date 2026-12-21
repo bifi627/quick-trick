@@ -57,6 +57,17 @@ namespace Game.Core
         public double SpawnAhead = 70;      // metres ahead of the rider that the track is filled to
         public double DespawnBehind = 4;
 
+        /// <summary>
+        /// The speed the rider eases toward at this distance. It never stops rising: fast up to MaxSpeed, then a slower
+        /// climb with no ceiling, so every run ends.
+        /// </summary>
+        public double CruiseAt(double distance)
+        {
+            // A flat-speed config (MaxSpeed == BaseSpeed, SpeedGain 0) would divide 0 by 0 here.
+            double capDist = MaxSpeed == BaseSpeed ? 0 : (MaxSpeed - BaseSpeed) / SpeedGain;
+            return distance < capDist ? BaseSpeed + distance * SpeedGain : MaxSpeed + (distance - capDist) * LateGain;
+        }
+
         /// <summary>A run takes its own copy, so changing a config never alters a run that has already started.</summary>
         public GameConfig Clone()
         {

@@ -78,7 +78,7 @@ public sealed class TrickAndHudTests
         Assert.That(ui.Q<Label>("multiplier").text, Is.EqualTo("x2"));
         Assert.That(body.localRotation, Is.EqualTo(Quaternion.identity), "back upright after landing");
 
-        // Hands off, the grey-box lap crashes the rider out.
+        // Hands off, every track crashes the rider out sooner or later.
         while (runner.Sim.State != RiderState.Over) yield return null;
         yield return null;
         Assert.That(ui.Q("over").ClassListContains("show"), "game over screen is up");

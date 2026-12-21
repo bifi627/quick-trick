@@ -53,6 +53,8 @@ Each step ends with something that runs. Follow `docs/learning-guide.md` through
 
 ### 3. Chunks
 
+**For now (Dennis, December 2026): the prototype's random row generator (`RowTrack`), so the first playable version comes sooner.** The chunks below come after that. The plan is then a mix: hand-made segments, procedural patterns and chance-based rows. It replaces the generator behind `ITrackSource`.
+
 - Define a chunk: a short authored stretch of track with ramps, coins and obstacles at set positions, a length and a difficulty rating.
 - Decide where chunks are authored (as data in `Game.Core`, or as Unity assets converted to data). The rules must stay runnable without Unity, so the rules consume plain data either way.
 - A generator that picks chunks by difficulty over distance, without repeating the last few, with mirrored variants.

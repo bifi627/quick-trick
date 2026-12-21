@@ -89,7 +89,9 @@ public sealed class GameRunner : MonoBehaviour
 
     private void StartRun()
     {
-        Sim = new Simulation(new GameConfig(), LoopTrack.GreyBox());
+        var config = new GameConfig();
+        var seed = (uint)Random.Range(int.MinValue, int.MaxValue); // a new track every run
+        Sim = new Simulation(config, new RowTrack(new SeededRandom(seed), config));
         accumulator = 0;
         pendingDrag = 0;
         previous = current = Snapshot();
