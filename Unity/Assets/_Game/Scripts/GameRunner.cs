@@ -146,10 +146,11 @@ public sealed class GameRunner : MonoBehaviour
             if (touch.startScreenPosition.y > Screen.height * steerZone)
             {
                 // One trick per touch, as soon as the finger has travelled far enough and the rules accept it.
-                // A swipe made on the ground stays pending and fires at takeoff, as in the prototype.
+                // A swipe made on the ground stays pending and fires at takeoff; in the air a refused one (full queue) is spent.
+                // Both as in the prototype.
                 if (swiped.Contains(touch.touchId)) continue;
                 Trick? trick = SwipeToTrick(touch.screenPosition - touch.startScreenPosition, Screen.width * swipeMin);
-                if (trick != null && Sim.QueueTrick(trick.Value)) swiped.Add(touch.touchId);
+                if (trick != null && (Sim.QueueTrick(trick.Value) || Sim.State == RiderState.Air)) swiped.Add(touch.touchId);
                 continue;
             }
             if (steering) continue;

@@ -13,6 +13,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 public sealed class TrickAndHudTests
 {
     private Touchscreen screen;
+    private InputSettings savedSettings;
 
     [Test]
     public void Swipe_direction_picks_the_trick()
@@ -29,6 +30,12 @@ public sealed class TrickAndHudTests
     {
         Time.captureDeltaTime = 0f;
         if (screen != null) InputSystem.RemoveDevice(screen);
+        if (savedSettings != null)
+        {
+            InputSettings copy = InputSystem.settings;
+            InputSystem.settings = savedSettings;
+            Object.Destroy(copy);
+        }
     }
 
     [UnityTest]
@@ -36,6 +43,14 @@ public sealed class TrickAndHudTests
     {
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         Time.captureDeltaTime = 1f / 60f;
+        // The virtual touchscreen is a pointer, and by default pointer input reaches the game only while the Game view
+        // has focus, so the test failed whenever the editor's focus was elsewhere. A copy of the settings, as Unity's own
+        // InputTestFixture does, so the project's settings asset is never changed.
+        savedSettings = InputSystem.settings;
+        InputSettings settings = Object.Instantiate(savedSettings);
+        settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        InputSystem.settings = settings;
         screen = InputSystem.AddDevice<Touchscreen>();
         var runner = Object.FindAnyObjectByType<GameRunner>();
         Transform body = GameObject.Find("Rider").transform.Find("Body");
