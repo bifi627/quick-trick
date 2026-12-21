@@ -7,6 +7,7 @@ Decisions taken before the repository existed, with the reasons. Add to this fil
 | Decision | Reason |
 | --- | --- |
 | **Unity, C#** | Dennis already knows C# and .NET. Unity has the most mature free-to-play tooling (ads, purchases, analytics) and the largest pool of examples. Godot was the alternative: lighter and friendlier to text-based tooling, weaker on ads and purchases. |
+| **URP as render pipeline** | The usual choice for mobile. The Unity version is pinned in `Unity/ProjectSettings/ProjectVersion.txt`. |
 | **3D, stylized low-poly** | In the direction of Subway Surfers: not realistic, not too cartoonish. Low-poly keeps asset work within reach of one person and of AI model generators. |
 | **Rules in a plain C# library (`Game.Core`)** | Testable with `dotnet test` without Unity, fast in CI, and it lets the simulated player groups run as tests. |
 | **Arcade (kinematic) movement** | The rules decide where the rider is. A physics engine would make jumps non-deterministic, which breaks fair leaderboards, daily runs and ghosts. Physics may be used for cosmetic effects. |
@@ -19,11 +20,8 @@ Decisions taken before the repository existed, with the reasons. Add to this fil
 
 For Dennis to make, with advice, when they come up:
 
-- **Unity version.** Use the current LTS release. **Verify** which that is.
-- **Render pipeline.** URP is the expected choice for mobile. **Verify** it is still the default recommendation.
 - **Time-based or degree-based landing rules.** See the physics variant in `docs/design/rules-spec.md`.
 - **Theme and title.** "Quick Trick" is the working title, written `quicktrick` in identifiers. Snow is the placeholder theme. Options are in the design document, part 4.
-- **Where AI tooling plugs into the editor.** Unity announced official command-line and MCP tooling during 2026. **Verify** what is available for the chosen Unity version and whether it is worth setting up now.
 
 ## Repository layout
 
@@ -103,12 +101,9 @@ How the grey-box run does it:
 - Testers must allow installing from that source on their phone. Expect to help the first time.
 - Google Play's internal testing track becomes necessary later, for anything tied to Google's services such as purchases. It needs a paid developer account.
 
-**CI, in two stages**
+**CI**
 
-1. *Stage 1, set up at the start:* a workflow that runs `dotnet test` on every push and pull request. No licence, no secrets.
-2. *Stage 2, set up once there is something worth sending out:* GameCI (`game-ci/unity-builder`, `game-ci/unity-test-runner`) to run Unity's own tests and build the Android APK on the main branch, then upload to Firebase App Distribution. Needs a Unity licence activation stored as secrets; activation for the free Personal licence has changed more than once and is the usual stumbling block. **Verify** the current procedure in GameCI's documentation before starting, and cache the `Library` folder between runs or builds will be very slow.
-
-Until stage 2 exists, building locally and uploading by hand is two minutes of work and perfectly fine.
+A workflow runs `dotnet test` on every pull request and every push to `main`. No licence, no secrets. Unity's own tests and the Android build run on the developer machine.
 
 **Android signing**
 
