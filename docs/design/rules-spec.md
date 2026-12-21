@@ -12,8 +12,8 @@ What is marked **prototype only** is not in `Game.Core`.
   `Game.Core` keeps the same strip but stores each object's distance from the start of the run and moves the rider forward, which is what a 3D scene needs. The outcomes are the same.
 - Rider half-width is 0.055. An object is touched when it crosses `z = 0` and `|object.x - rider.x| < object.half + 0.055`.
 - The rules advance in steps: `step(dt, input)`. Input is a sideways drag amount for this step. Tricks are queued by a separate call.
-- The rider is in one of four states: `ground`, `air`, `grind`, `over`.
-- Each step appends events (launch, trick, land, sloppy, bail, crash, coin, line, heart, heartBonus, rush, rushEnd, faster, grind, over). The presentation layer reads and clears them to drive animation, sound and UI. Keep this pattern in the port.
+- The rider is in one of four states: `ground`, `air`, `grind` (prototype only), `over`.
+- Each step appends events (launch, trick, land, sloppy, bail, crash, coin, line, faster, over; prototype only: heart, heartBonus, rush, rushEnd, grind). The presentation layer reads and clears them to drive animation, sound and UI. Keep this pattern in the port.
 - Randomness comes from a generator passed in at creation.
 
 ## Speed and distance
@@ -53,7 +53,7 @@ What is marked **prototype only** is not in `Game.Core`.
 
 - A trick input in the air adds the trick to a queue (up to 6 waiting). Tricks run one after another; each takes its full duration.
 - A trick is a single action. There is no hold-and-release or rotation control.
-- The air meter (remaining air against committed trick time) exists but is off by default. Players are meant to judge by the animation and the height of the jump. A quiet rising tone plays in the last 0.5 s before landing.
+- The air meter (remaining air against committed trick time) is prototype only and off by default there. Players are meant to judge by the animation and the height of the jump. A quiet rising tone plays in the last 0.5 s before landing.
 
 ## Landing
 

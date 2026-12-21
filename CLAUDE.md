@@ -4,7 +4,7 @@ A free, casual mobile game: a downhill board runner where airtime is a budget. T
 
 A web prototype has validated the core loop with real players. This repository is where the real game gets built, in Unity.
 
-Work items, their order and their status live in GitHub issues and milestones, never in the docs or this file.
+Work items and their status live in GitHub issues and milestones, never in the docs or this file.
 
 ## Read these first
 
