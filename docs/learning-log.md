@@ -41,3 +41,10 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Play Mode test | A test that starts the game inside the editor, loads a scene and runs real frames, checking live objects as it goes (`[UnityTest]`, written as a coroutine that yields once per frame). | A Playwright end-to-end test, except that it asserts on object state, not on a rendered page |
 | Coroutine | A method that runs a bit each frame and pauses at every `yield`. Unity resumes it on the next frame. | A generator function driven by `requestAnimationFrame` |
 | Capture frame time (`Time.captureDeltaTime`) | Tells the engine to count every frame as the same fixed duration, whatever it really took. Makes a frame-by-frame test give the same result on any machine. | Fake timers in a test (`jest.useFakeTimers`) |
+| UI Toolkit | Unity's newer UI system: elements are plain C# objects laid out with flexbox, not GameObjects. The HUD uses it. | The DOM |
+| UXML | The file that holds a UI's structure (`Assets/_Game/UI/Hud.uxml`). | HTML |
+| USS | Style sheets for UI Toolkit: selectors, flexbox, transitions. A subset of CSS: no grid, no media queries. | CSS |
+| UIDocument | The component that loads one UXML file into a panel and gives C# its root element to query with `Q<Label>("name")`. | `ReactDOM.createRoot` plus `querySelector` |
+| Panel Settings | The asset that says how a UI scales across screens. Ours scales from 1080 x 2400 by width. | Viewport meta tag and root font size |
+| Theme style sheet (TSS) | The base style sheet a panel applies first; ours just imports Unity's default runtime theme. | A CSS reset or base stylesheet |
+| Picking mode | Whether an element can be hit by a pointer. HUD elements use `Ignore`, so touches go to the game. | `pointer-events: none` |

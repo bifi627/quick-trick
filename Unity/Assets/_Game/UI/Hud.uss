@@ -1,0 +1,22 @@
+/* Sizes are in reference pixels: the panel scales from 1080 x 2400. */
+#hud { flex-grow: 1; }
+Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); }
+
+.top { flex-direction: row; justify-content: space-between; align-items: center; padding: 120px 48px 0 48px; }
+#hearts { flex-direction: row; width: 240px; }
+.heart { width: 56px; height: 56px; margin-right: 16px; border-radius: 28px; background-color: rgb(230, 60, 80); }
+.heart.lost { background-color: rgba(255, 255, 255, 0.25); }
+#score { font-size: 80px; }
+#multiplier { font-size: 64px; width: 240px; -unity-text-align: middle-right; color: rgb(255, 210, 70); }
+
+#popup { position: absolute; top: 32%; left: 0; right: 0; font-size: 96px; -unity-text-align: middle-center; opacity: 0; scale: 0.8 0.8; transition: opacity 0.12s, scale 0.12s; }
+#popup.show { opacity: 1; scale: 1 1; }
+#popup.good { color: rgb(120, 240, 140); }
+#popup.bad { color: rgb(255, 110, 100); }
+
+#over { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(0, 0, 0, 0.55); }
+#over.show { display: flex; }
+.over-title { font-size: 120px; }
+#final-score { font-size: 96px; margin: 40px 0; }
+#retry { font-size: 64px; opacity: 0; transition: opacity 0.3s; }
+#retry.show { opacity: 1; }

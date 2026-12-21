@@ -4,6 +4,7 @@
     "references": [
         "QuickTrick.Game",
         "Game.Core",
+        "Unity.InputSystem",
         "UnityEngine.TestRunner"
     ],
     "includePlatforms": [],
