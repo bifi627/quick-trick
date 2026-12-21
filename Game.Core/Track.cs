@@ -35,7 +35,7 @@ namespace Game.Core
     /// The prototype's endless track: rows of ramps, coins or obstacles picked by chance, wider apart as speed rises.
     /// Left out: rails, snowballs and heart pickups (not in milestone 1). One instance per run.
     /// The same seed gives the same track, however the run is played.
-    /// Chances, sizes and distances are in <see cref="GameConfig"/>; only the shapes of the rows are here.
+    /// Chances, sizes and distances are in <see cref="GameConfig"/>; how a row is laid out (sideways positions, coins per line) is here.
     /// </summary>
     public sealed class RowTrack : ITrackSource
     {
@@ -111,8 +111,8 @@ namespace Game.Core
         {
             double x = Between(-0.8, 0.8), shape = random.NextDouble();
             int count = 5 + (int)(random.NextDouble() * 4);
-            if (shape < 0.34) return CoinLine(x, x, z, count, 0, into);
-            if (shape < 0.67) return CoinLine(x, Clamp(x + Side() * Between(0.5, 1.1), 0.85), z, count, 0, into);
+            if (shape < cfg.StraightCoins) return CoinLine(x, x, z, count, 0, into);
+            if (shape < cfg.StraightCoins + cfg.DiagonalCoins) return CoinLine(x, Clamp(x + Side() * Between(0.5, 1.1), 0.85), z, count, 0, into);
             return CoinLine(x * 0.5, x * 0.5, z, count + 2, 0.4, into);
         }
 
@@ -122,13 +122,13 @@ namespace Game.Core
             if (z > cfg.BarrierFrom && r < cfg.SideBarrier)
             {
                 // closes one side
-                double half = Between(0.4, 0.55);
+                double half = Between(cfg.SideBarrierHalfMin, cfg.SideBarrierHalfMax);
                 into.Add(new TrackObject(ObjectType.Barrier, Side() * (1 - half), z, half));
             }
             else if (z > cfg.BarrierFrom && r < cfg.SideBarrier + cfg.GapBarrier)
             {
                 // two barriers with a gap to thread
-                const double gapHalf = 0.25;
+                double gapHalf = cfg.BarrierGapHalf;
                 double gap = Between(-0.5, 0.5);
                 double left = (gap - gapHalf + 1) / 2, right = (1 - gap - gapHalf) / 2;
                 into.Add(new TrackObject(ObjectType.Barrier, -1 + left, z, left));

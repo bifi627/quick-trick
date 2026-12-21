@@ -75,7 +75,12 @@ namespace Game.Core
         public double BarrierFrom = 250;    // metres
         public double SideBarrier = 0.18;   // share of hazard rows, once barriers appear
         public double GapBarrier = 0.12;
+        public double SideBarrierHalfMin = 0.4;
+        public double SideBarrierHalfMax = 0.55;
+        public double BarrierGapHalf = 0.25; // half the opening between two barriers
         public double RockShare = 0.3;      // of hazard rows; trees get what is left
+        public double StraightCoins = 0.34; // share of coin rows; waves get what is left
+        public double DiagonalCoins = 0.33;
         public double CoinHalf = 0.085;
         public double RockHalf = 0.085;
         public double TreeHalf = 0.06;
