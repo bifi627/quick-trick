@@ -35,13 +35,10 @@ namespace Game.Core
     /// The prototype's endless track: rows of ramps, coins or obstacles picked by chance, wider apart as speed rises.
     /// Left out: rails, snowballs and heart pickups (not in milestone 1). One instance per run.
     /// The same seed gives the same track, however the run is played.
-    /// The chances and sizes are the prototype's (rules spec, "World generation").
+    /// Chances, sizes and distances are in <see cref="GameConfig"/>; only the shapes of the rows are here.
     /// </summary>
     public sealed class RowTrack : ITrackSource
     {
-        private const double SmallAir = 0.9, MediumAir = 1.4, LargeAir = 2.4;
-        private const double SmallHalf = 0.20, MediumHalf = 0.19, LargeHalf = 0.15;
-        private const double CoinHalf = 0.085, RockHalf = 0.085, TreeHalf = 0.06;
         private const double CoinSpacing = 2.4;
         private const double CoinLead = 3; // coins beside a ramp start this far before it
 
@@ -62,7 +59,7 @@ namespace Game.Core
             while (nextRow - CoinLead <= upTo)
             {
                 double length = Row(nextRow, into);
-                double gap = (11 + random.NextDouble() * 6) * Math.Sqrt(cfg.CruiseAt(nextRow) / cfg.BaseSpeed);
+                double gap = Between(cfg.RowGapMin, cfg.RowGapMax) * Math.Sqrt(cfg.CruiseAt(nextRow) / cfg.BaseSpeed);
                 nextRow += Math.Max(gap, length);
             }
         }
@@ -74,41 +71,40 @@ namespace Game.Core
             switch (++rows)
             {
                 case 1:
-                case 4: into.Add(new TrackObject(ObjectType.Ramp, 0, z, MediumHalf, MediumAir)); return 0;
+                case 4: into.Add(new TrackObject(ObjectType.Ramp, 0, z, cfg.MediumRamp.Half, cfg.MediumRamp.Air)); return 0;
                 case 2: return CoinLine(-0.3, 0.3, z, 5, 0, into);
                 case 3: Rock(0, z, into); return 0;
             }
-            double r = random.NextDouble() * 0.92; // the prototype's last 8% were lone rails
-            if (r < 0.36) { RampRow(z, into); return 0; }
-            if (r < 0.56) return CoinRow(z, into);
+            double r = random.NextDouble() * (cfg.RampRows + cfg.CoinRows + cfg.HazardRows);
+            if (r < cfg.RampRows) { RampRow(z, into); return 0; }
+            if (r < cfg.RampRows + cfg.CoinRows) return CoinRow(z, into);
             HazardRow(z, into);
             return 0;
         }
 
         private void RampRow(double z, List<TrackObject> into)
         {
-            if (Chance(0.35))
+            if (Chance(cfg.RampPair))
             {
                 // a choice: small ramp on one side, large one on the other
                 double side = Side();
-                Ramp(SmallAir, SmallHalf, side * Between(0.35, 0.75), z, into);
+                Ramp(cfg.SmallRamp, side * Between(0.35, 0.75), z, into);
                 LargeRamp(-side * Between(0.35, 0.65), z, into);
                 return;
             }
             double size = random.NextDouble();
             double x = Between(-0.68, 0.68);
-            if (size >= 0.75) { LargeRamp(x, z, into); return; }
-            if (size < 0.4) Ramp(SmallAir, SmallHalf, x, z, into);
-            else Ramp(MediumAir, MediumHalf, x, z, into);
+            if (size >= cfg.SmallShare + cfg.MediumShare) { LargeRamp(x, z, into); return; }
+            Ramp(size < cfg.SmallShare ? cfg.SmallRamp : cfg.MediumRamp, x, z, into);
 
             double other = x > 0 ? -1 : 1;
-            if (Chance(0.4))
+            if (Chance(cfg.RampCoins))
             {
                 // coins on the far side: take the jump or take the line
                 double coins = other * Between(0.45, 0.8);
                 CoinLine(coins, coins, z - CoinLead, 4, 0, into);
             }
-            else if (Chance(0.5)) Rock(x + other * Between(0.5, 0.8), z, into);
+            else if (Chance(cfg.RampRock)) Rock(x + other * Between(0.5, 0.8), z, into);
         }
 
         private double CoinRow(double z, List<TrackObject> into)
@@ -123,13 +119,13 @@ namespace Game.Core
         private void HazardRow(double z, List<TrackObject> into)
         {
             double r = random.NextDouble();
-            if (z > 250 && r < 0.18)
+            if (z > cfg.BarrierFrom && r < cfg.SideBarrier)
             {
                 // closes one side
                 double half = Between(0.4, 0.55);
                 into.Add(new TrackObject(ObjectType.Barrier, Side() * (1 - half), z, half));
             }
-            else if (z > 250 && r < 0.3)
+            else if (z > cfg.BarrierFrom && r < cfg.SideBarrier + cfg.GapBarrier)
             {
                 // two barriers with a gap to thread
                 const double gapHalf = 0.25;
@@ -138,33 +134,33 @@ namespace Game.Core
                 into.Add(new TrackObject(ObjectType.Barrier, -1 + left, z, left));
                 into.Add(new TrackObject(ObjectType.Barrier, 1 - right, z, right));
             }
-            else if (r < 0.7)
+            else if (r < 1 - cfg.RockShare)
             {
-                int count = 2 + (Chance(0.5) ? 1 : 0) + (z > 600 && Chance(0.4) ? 1 : 0);
+                int count = 2 + (Chance(cfg.ThirdTree) ? 1 : 0) + (z > cfg.FourthTreeFrom && Chance(cfg.FourthTree) ? 1 : 0);
                 foreach (double x in Spread(count, 0.3))
-                    into.Add(new TrackObject(ObjectType.Tree, x, z + random.NextDouble() * 3, TreeHalf));
+                    into.Add(new TrackObject(ObjectType.Tree, x, z + random.NextDouble() * 3, cfg.TreeHalf));
             }
             else
             {
-                int count = 1 + (Chance(0.55) ? 1 : 0) + (z > 400 && Chance(0.3) ? 1 : 0);
+                int count = 1 + (Chance(cfg.SecondRock) ? 1 : 0) + (z > cfg.ThirdRockFrom && Chance(cfg.ThirdRock) ? 1 : 0);
                 foreach (double x in Spread(count, 0.34)) Rock(x, z, into);
             }
         }
 
-        // Every ramp gets 80% to 120% of its size's airtime. The view draws it taller the more air it gives.
-        private void Ramp(double air, double half, double x, double z, List<TrackObject> into) =>
-            into.Add(new TrackObject(ObjectType.Ramp, x, z, half, air * Between(0.8, 1.2)));
+        // Ramps of one size differ in airtime. The view draws a ramp taller the more air it gives.
+        private void Ramp(RampDef size, double x, double z, List<TrackObject> into) =>
+            into.Add(new TrackObject(ObjectType.Ramp, x, z, size.Half, size.Air * Between(1 - cfg.RampAirSpread, 1 + cfg.RampAirSpread)));
 
         private void LargeRamp(double x, double z, List<TrackObject> into)
         {
-            Ramp(LargeAir, LargeHalf, x, z, into);
+            Ramp(cfg.LargeRamp, x, z, into);
             Rock(x - 0.32, z, into);
             Rock(x + 0.32, z, into);
         }
 
-        private static void Rock(double x, double z, List<TrackObject> into)
+        private void Rock(double x, double z, List<TrackObject> into)
         {
-            if (Math.Abs(x) <= 1) into.Add(new TrackObject(ObjectType.Rock, x, z, RockHalf));
+            if (Math.Abs(x) <= 1) into.Add(new TrackObject(ObjectType.Rock, x, z, cfg.RockHalf));
         }
 
         /// <summary>Adds a line of coins and returns the least distance to the next row, which may overlap its end.</summary>
@@ -175,7 +171,7 @@ namespace Game.Core
             {
                 double u = i / (count - 1.0);
                 double x = Clamp(from + (to - from) * u + Math.Sin(u * Math.PI * 2) * wave, 0.92);
-                into.Add(new TrackObject(ObjectType.Coin, x, z + i * CoinSpacing, CoinHalf, line: lines, lineSize: count));
+                into.Add(new TrackObject(ObjectType.Coin, x, z + i * CoinSpacing, cfg.CoinHalf, line: lines, lineSize: count));
             }
             return (count - 1) * CoinSpacing * 0.6;
         }

@@ -5,6 +5,12 @@ namespace Game.Core.Tests;
 
 public class RowTrackTests
 {
+    // Neighbouring seeds give nearly the same first draw, so spread them over the whole range.
+    private static IEnumerable<uint> Seeds(uint count)
+    {
+        for (uint i = 0; i < count; i++) yield return unchecked(i * 2654435769u);
+    }
+
     private static List<TrackObject> Build(uint seed, double length, double piece)
     {
         var track = new RowTrack(new SeededRandom(seed), new GameConfig());
@@ -28,7 +34,7 @@ public class RowTrackTests
     [Test]
     public void Every_run_opens_with_a_ramp_coins_a_rock_and_a_ramp()
     {
-        for (uint seed = 0; seed < 200; seed++)
+        foreach (uint seed in Seeds(200))
             Build(seed, 200, 200).Take(8).Select(o => o.Type).Should().Equal(
                 ObjectType.Ramp, ObjectType.Coin, ObjectType.Coin, ObjectType.Coin, ObjectType.Coin, ObjectType.Coin,
                 ObjectType.Rock, ObjectType.Ramp);
@@ -38,7 +44,7 @@ public class RowTrackTests
     public void Tracks_are_well_formed_and_never_closed_across_the_slope()
     {
         double rider = new GameConfig().RiderHalf;
-        for (uint seed = 0; seed < 500; seed++)
+        foreach (uint seed in Seeds(500))
         {
             List<TrackObject> objects = Build(seed, 4000, 4000);
             objects.Should().OnlyContain(o => Math.Abs(o.X) <= 1 && o.Half > 0);
@@ -61,7 +67,7 @@ public class RowTrackTests
     [Test]
     public void Hands_off_runs_survive_the_opening_and_end()
     {
-        for (uint seed = 0; seed < 500; seed++)
+        foreach (uint seed in Seeds(500))
         {
             var config = new GameConfig();
             var sim = new Simulation(config, new RowTrack(new SeededRandom(seed), config));

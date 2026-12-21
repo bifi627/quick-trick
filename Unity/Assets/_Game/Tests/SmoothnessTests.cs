@@ -14,7 +14,7 @@ public sealed class SmoothnessTests
     // Not a multiple of the rules' 1/120 s, so frames run one step or two and interpolation is in play.
     private const float FrameSeconds = 1f / 90f;
     // Hands off, this covers the first ramp, the jump, the landing and the ramp leaving the picture. The track is random after
-    // its fixed opening. The opening's rock lies under the jump, and the run ends before the first random row matters.
+    // its fixed opening. The opening's rock lies under the jump or inside the safe moment after landing, and the run ends before the first random row matters.
     private const float RunSeconds = 4f;
 
     [TearDown]
