@@ -32,7 +32,7 @@ public sealed class TrickAndHudTests
     }
 
     [UnityTest]
-    public IEnumerator A_swipe_in_the_air_does_a_trick_the_hud_shows_and_game_over_waits_for_a_late_tap()
+    public IEnumerator A_swipe_held_through_takeoff_does_a_trick_the_hud_shows_and_game_over_waits_for_a_late_tap()
     {
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         Time.captureDeltaTime = 1f / 60f;
@@ -41,15 +41,18 @@ public sealed class TrickAndHudTests
         Transform body = GameObject.Find("Rider").transform.Find("Body");
         VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
 
-        while (runner.Sim.State != RiderState.Air) yield return null;
-
-        // Swipe up from the middle of the screen, above the steering zone.
+        // Swipe up from the middle of the screen, above the steering zone, while still on the ground before the first ramp.
         var start = new Vector2(Screen.width * 0.5f, Screen.height * 0.6f);
         Touch(TouchPhase.Began, start);
         yield return null;
         Touch(TouchPhase.Moved, start + new Vector2(0, Screen.width * 0.2f));
         yield return null;
-        Assert.That(runner.Sim.CurrentTrick, Is.EqualTo(Trick.Grab), "the swipe queued a grab");
+        Assert.That(runner.Sim.State, Is.EqualTo(RiderState.Ground), "the swipe was made on the ground");
+
+        // The held swipe fires at takeoff.
+        while (runner.Sim.State != RiderState.Air) yield return null;
+        yield return null;
+        Assert.That(runner.Sim.CurrentTrick, Is.EqualTo(Trick.Grab), "the swipe queued a grab at takeoff");
         yield return null;
         Assert.That(Quaternion.Angle(body.localRotation, Quaternion.identity), Is.GreaterThan(1f), "the body shows the grab");
         Touch(TouchPhase.Ended, start + new Vector2(0, Screen.width * 0.2f));
