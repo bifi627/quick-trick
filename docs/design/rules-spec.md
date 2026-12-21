@@ -4,7 +4,7 @@ The game rules as implemented in the web prototype (`reference/prototype/index.h
 
 All numbers are placeholders that produced a fun prototype. They are a starting point for `Game.Core`, not a finished balance. Known weaknesses are listed at the end.
 
-The last column of each section says whether it belongs in milestone 1 (**M1**) or comes **later**. See `docs/milestone-1.md`.
+What is marked **prototype only** is not in `Game.Core`.
 
 ## Model
 
@@ -16,20 +16,20 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 - Each step appends events (launch, trick, land, sloppy, bail, crash, coin, line, heart, heartBonus, rush, rushEnd, faster, grind, over). The presentation layer reads and clears them to drive animation, sound and UI. Keep this pattern in the port.
 - Randomness comes from a generator passed in at creation.
 
-## Speed and distance (M1)
+## Speed and distance
 
 - Cruise speed starts at 20 m/s and rises by 0.008 m/s per metre travelled until it reaches 44 m/s (at 3,000 m). After that it keeps rising by 0.005 m/s per metre with no ceiling, so every run ends eventually.
 - Actual speed eases toward cruise speed: `speed += (target - speed) * min(1, dt * 1.5)`. It does not recover while stumbling.
 - Score gains 1 point per metre travelled.
 - Every 500 m a "faster" event fires (used for a small on-screen notice).
 
-## Steering (M1)
+## Steering
 
 - On the ground the drag input moves the rider directly. The prototype scales finger travel by 1.3 (rider moves 1.3 slope-half-widths per screen-half-width of finger travel). While stumbling, steering works at 40%.
 - In the air steering works at 70%. Players considered air steering essential.
 - `x` is clamped to the slope.
 
-## Ramps and airtime (M1)
+## Ramps and airtime
 
 | Size | Base airtime | Half-width |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 - Large ramps are guarded by a rock on each side (0.32 either way).
 - **The ramp wins.** A rider who touches a ramp and a hazard in the same step is launched and does not crash. Clipping the ramp counts as taking it. The guard rocks overlap a large ramp's edge by a narrow strip (about 0.025), and this rule is what makes that strip an edge-quality jump. Pinned by a test in `Game.Core.Tests`.
 
-## Tricks and the air budget (M1)
+## Tricks and the air budget
 
 | Trick | Duration | Points | Prototype input |
 | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 - A trick is a single action. There is no hold-and-release or rotation control.
 - The air meter (remaining air against committed trick time) exists but is off by default. Players are meant to judge by the animation and the height of the jump. A quiet rising tone plays in the last 0.5 s before landing.
 
-## Landing (M1)
+## Landing
 
 Checked at touchdown, in this order:
 
@@ -66,63 +66,63 @@ Checked at touchdown, in this order:
 
 After any landing the rider cannot crash for 0.35 s.
 
-## Scoring a combo (M1)
+## Scoring a combo
 
-A combo is everything collected between leaving the ground and touching snow again. With rails (later) it can span several jumps.
+A combo is everything collected between leaving the ground and touching snow again. With rails (prototype only) it can span several jumps.
 
 - Each trick pays its points. A repeat of the same trick within one combo pays half of the one before (second 50%, third 25%, and so on).
 - Chain bonus: +25% for each trick beyond the first that differs from the trick directly before it.
 - `raw = sum(trick points with repeat decay) * (1 + 0.25 * (chainCount - 1)) + grind points`
-- `banked = round(raw * multiplier)` (doubled during a rush, later).
+- `banked = round(raw * multiplier)` (doubled during a rush, prototype only).
 - The run multiplier starts at 1 and rises by 1 after each banked combo with at least one trick or grind, up to 5. A bail or crash resets it to 1.
 
 Worked examples (medium ramp, multiplier 1), all confirmed in `reference/golden/jump-cases.json`: Flip + Grab = (600 + 100) × 1.25 = 875. Spin + Spin = 250 + 125 = 375, no chain bonus. Spin, Grab, Spin = (250 + 100 + 125) × 1.5 = 713. Four Grabs = 187.5, rounded to 188.
 
-## Health and failure (M1)
+## Health and failure
 
 - 3 hearts per run. A bail or a crash costs one. At zero the run ends.
 - On a hit: multiplier back to 1, open combo lost, speed halved, 0.6 s stumble (weak steering, no speed recovery), 1.5 s in which nothing can crash the rider.
 - Crashes only happen on the ground. Nothing can hurt the rider in the air (a known weakness).
-- **Soft start:** in a player's first ever run, the first 2 bails cost no heart. Milestone 1 replaces this with the guided start.
+- **Soft start:** in a player's first ever run, the first 2 bails cost no heart. Prototype only.
 - Hearts are not regained through tricks. That was tried and was too easy to farm.
 
-## Collectables (M1: coins; later: heart pickups if needed)
+## Collectables
 
 - Coin: 40 points × multiplier. Coins come in lines of 4 to 10, spaced 2.4 m apart, straight, diagonal or in a wave. Collecting a whole line pays 200 × multiplier on top. A line is whole only if none of its coins got away. Once no coin of a line is left on the track its count is forgotten, so a track may use the same line id again later in the run (pinned by `A_line_id_used_again_later_in_the_run_counts_from_zero`).
-- Heart pickup: appears only while a heart is missing, at most once per 180 m, with a 30% chance per obstacle row, placed just behind an obstacle. Restores a heart, or pays 500 if the rider is already full.
+- Heart pickup (prototype only): appears only while a heart is missing, at most once per 180 m, with a 30% chance per obstacle row, placed just behind an obstacle. Restores a heart, or pays 500 if the rider is already full.
 
-## Obstacles (M1: rocks, trees, barriers; later: movers)
+## Obstacles
 
 | Obstacle | Half-width | From | Notes |
 | --- | --- | --- | --- |
 | Rock | 0.085 | start | 1 to 3 per row |
 | Tree | 0.06 | start | 2 to 4 per row, slightly staggered |
 | Barrier | 0.4 to 0.55 | 250 m | closes one side, or two with a 0.5-wide gap to thread |
-| Mover (snowball) | 0.09 | 500 m | rolls across the slope at 0.45 to 0.85 per second, bounces at the edges |
+| Mover (snowball), prototype only | 0.09 | 500 m | rolls across the slope at 0.45 to 0.85 per second, bounces at the edges |
 
-## Rails (later)
+## Rails (prototype only)
 
 - Riding onto a rail (from the ground, or landing on one) starts a grind. The rider locks to the rail.
 - Grinding earns 12 points per metre into the open combo and **keeps the combo open**: tricks from the jump before and the jump after bank together.
 - The end of a rail pops the rider into a small jump of 0.8 s base air.
 - Some ramps spawn a landing rail where the jump comes down, so ramp, rail and pop can be linked.
 
-## Rush (later)
+## Rush (prototype only)
 
 - Banked combos fill a rush bar: `raw / 2500` per combo. The bar drains slowly when idle and halves on a hit.
 - When full: 7 s of rush. Speed ×1.25, airtime ×1.15, banked combos ×2. Banking during a rush extends it, up to 9 s. A hit ends it.
 
-## Signature combo (parked)
+## Signature combo (prototype only)
 
-A player-defined chain fired with one tap for +50% on its tricks. Implemented in the prototype but switched off for playtests. Not planned for milestone 1.
+A player-defined chain fired with one tap for +50% on its tricks. Implemented in the prototype but switched off for playtests.
 
-## World generation in the prototype (ported to M1 for now)
+## World generation
 
 The prototype spawns one "row" every 11 to 17 m (scaled by the square root of speed over base speed) and picks its content at random: 36% a ramp set, 20% a coin line, 8% a lone rail, 36% obstacles. The first four rows are fixed: a medium ramp, a coin line, a rock, a medium ramp with a landing rail.
 
-`RowTrack` in `Game.Core` is a port of this and what the game uses for now, with chances, sizes and unlock distances in `GameConfig`. It leaves out rails (the other rows share their 8%; without landing rails, more single ramps get coins or a rock beside them), movers (their share goes to trees) and heart pickups. Two more differences: gaps follow the cruise speed at the row instead of the rider's current speed, and obstacles unlock by the row's own distance instead of the rider's, so a seed gives the same track however the run is played.
+`RowTrack` in `Game.Core` is a port of this, with chances, sizes and unlock distances in `GameConfig`. It leaves out rails (the other rows share their 8%; without landing rails, more single ramps get coins or a rock beside them), movers (their share goes to trees) and heart pickups. Two more differences: gaps follow the cruise speed at the row instead of the rider's current speed, and obstacles unlock by the row's own distance instead of the rider's, so a seed gives the same track however the run is played.
 
-Players found the result repetitive. Later in milestone 1 hand-built chunks join or replace it. The percentages above are still a useful starting ratio for what a chunk set should contain overall.
+Players found the result repetitive. The percentages above are still a useful starting ratio for a set of hand-made segments.
 
 ## Physics test variant (undecided)
 
@@ -144,7 +144,7 @@ Status: **decided** means Dennis has confirmed it as a rule. **Undecided** means
 | A ramp still launches a stumbling rider, but with less air | Undecided | A crash just before a ramp gives a short jump, which makes a queued trick risky. The player gets no warning. |
 | A trick cannot be queued on the ground | Undecided | A swipe made a moment before the ramp is dropped. Buffering such an input would be kinder; players may read the drop as a missed input. |
 | The queue limit counts waiting tricks, not tricks per jump | Undecided | With a limit of 6, a long jump can hold more than 6 tricks in total. |
-| A trick finished by the grace window scores but fires no trick event | Undecided | Likely a bug for step 5: the presentation layer is never told the last trick finished. |
+| A trick finished by the grace window scores but fires no trick event | Undecided | Likely a bug: the presentation layer is never told the last trick finished. |
 | Tricks finished before a bail pay nothing | Undecided | All or nothing per jump. This is what makes overreaching expensive. |
 | A sloppy landing lowers the multiplier by one and does not reset it | Undecided | Stated in "Landing"; pinned here because the difference to a bail matters. |
 | A jump without tricks leaves the multiplier alone | Undecided | It neither raises nor resets it. |

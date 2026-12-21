@@ -2,21 +2,19 @@
 
 A free, casual mobile game: a downhill board runner where airtime is a budget and every jump is a bet. "Quick Trick" is the working title; the theme is open.
 
-This repository starts as a handover from the concept and prototype phase. The game itself has not been built yet.
+The game is built in Unity, after a web prototype validated the core loop. What is being worked on: [issues](https://github.com/bifi627/quick-trick/issues) and [milestones](https://github.com/bifi627/quick-trick/milestones).
 
 ## Start here
 
-1. Put these files into an empty repository. Note that `.gitignore` and `.gitattributes` are hidden files on most systems; make sure they came along.
-2. Install Git LFS and run `git lfs install` before committing any images, models or audio.
-3. Open the folder in Claude Code. `CLAUDE.md` is read automatically and points to everything else.
-4. A good first message: "Read docs/milestone-1.md and let's start with step 0."
+1. Install Git LFS and run `git lfs install` before committing any images, models or audio.
+2. Open the folder in Claude Code. `CLAUDE.md` is read automatically and points to everything else.
+3. Pick an issue.
 
 ## What is in here
 
 | Path | Content |
 | --- | --- |
 | `CLAUDE.md` | Project brief and working rules for AI agents, including how to teach along the way |
-| `docs/milestone-1.md` | The first milestone, as ordered steps |
 | `docs/architecture.md` | Decisions, repository layout, build, test and distribution setup |
 | `docs/design/rules-spec.md` | The game rules with all numbers, taken from the prototype |
 | `docs/design/game-design.md` | The full design document (concept, competitors, prototype status, future ideas) |

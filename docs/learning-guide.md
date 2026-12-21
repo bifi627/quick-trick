@@ -44,7 +44,7 @@ Use these as openers. Each is an approximation; say so when it matters.
 | Build (APK or AAB) | A production build | Slow, platform-specific, and behaves differently from play mode |
 | Draw calls, batching | Layout and paint cost | The main performance budget on mobile |
 | Unity Test Framework: Edit Mode / Play Mode | Unit tests / browser tests | Play Mode tests run the engine loop |
-| Addressables | Lazy-loaded chunks | Not needed for milestone 1 |
+| Addressables | Lazy-loaded chunks | Not used in this project so far |
 
 ## Topics worth a proper explanation when they first come up
 

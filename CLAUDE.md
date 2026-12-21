@@ -2,16 +2,17 @@
 
 A free, casual mobile game: a downhill board runner where airtime is a budget. The rider steers freely (no lanes), picks ramps, and spends the air on tricks. Landing mid-trick costs a heart. "Quick Trick" is the working title; the theme is open.
 
-A web prototype has validated the core loop with real players. This repository is where the real game gets built, in Unity, starting from an empty project. Nothing has been built here yet.
+A web prototype has validated the core loop with real players. This repository is where the real game gets built, in Unity.
+
+Work items, their order and their status live in GitHub issues and milestones, never in the docs or this file.
 
 ## Read these first
 
 | File | What it gives you |
 | --- | --- |
-| `docs/milestone-1.md` | What to build now, in order. Start here. |
 | `docs/architecture.md` | Decisions already made, repository layout, build and test setup. |
 | `docs/design/rules-spec.md` | The game rules as implemented in the prototype, with every number. |
-| `docs/playtest-feedback.md` | What real players said. The reason milestone 1 looks the way it does. |
+| `docs/playtest-feedback.md` | What real players said. The reason the first milestone looks the way it does. |
 | `docs/design/game-design.md` | The full design document. Part 4 is a brainstorm, not a plan. |
 | `docs/learning-guide.md` | How to work with Dennis so he learns the field while the game gets built. |
 | `reference/` | The prototype's source, the simulated playtest and golden test cases. Read-only reference. |
@@ -40,12 +41,12 @@ Dennis wants to come out of this understanding game development, not only owning
 - **Android first.** iOS comes later through a cloud build service, since there is no Mac.
 - **Tune by data, not by taste.** Numbers live in configuration, not scattered through code. When a balance number changes, run the simulated player groups and compare with the baseline.
 - **Verify version-specific facts.** Unity, its packages, GameCI and the store rules change often. Check the current documentation before relying on memory for versions, licence steps, package names or API details, and say what you checked.
-- **Do not port the prototype feature for feature.** It is a reference for rules and feel. `docs/milestone-1.md` says what comes over now and what waits.
+- **Do not port the prototype feature for feature.** It is a reference for rules and feel.
 - Numbers in the rules spec are placeholders that produced a fun prototype. They are a starting point, not a balance.
 
 ## From change to pull request
 
-One milestone step (or part of one) is one branch and one pull request, sized so Dennis can review it. Dennis merges; agents never do.
+One issue (or part of one) is one branch and one pull request, sized so Dennis can review it. Commit messages name the issue (`#12`); the pull request says `Closes #12`, or `Part of #12` when work remains. Dennis merges; agents never do.
 
 - **Done means:** `dotnet test` ran and its output was read; the changed behaviour was actually driven (test output, a simulated run, the editor or the phone) and the result is shown; docs the change made wrong are updated in the same diff. "It should work" is not evidence.
 - **Proof kinds.** Every "Done when" is proven by a named kind: `unit`, `golden` (the cases in `reference/golden/`), `sim` (the simulated player groups), `run` (a command's output) or `manual: <what Dennis does, in the editor or on the phone>`. Say before starting which criteria are `manual`: each one is a run Dennis has to do.

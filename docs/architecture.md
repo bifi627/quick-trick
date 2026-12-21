@@ -12,7 +12,7 @@ Decisions taken before the repository existed, with the reasons. Add to this fil
 | **Arcade (kinematic) movement** | The rules decide where the rider is. A physics engine would make jumps non-deterministic, which breaks fair leaderboards, daily runs and ghosts. Physics may be used for cosmetic effects. |
 | **Deterministic rules with a seeded generator** | Same seed and same inputs give the same run. Needed for tests, simulated playtests, and later for daily runs and replay validation. |
 | **Android first** | No Mac. iOS later through a cloud build service (Unity Build Automation was the candidate; **verify** current pricing and free tier). |
-| **Free game** | Monetization through ads and optional purchases, later. Nothing about it is built in milestone 1, but do not design anything that blocks it. |
+| **Free game** | Monetization through ads and optional purchases, later. Do not design anything that blocks it. |
 | **Portrait orientation** | All playtests were in portrait. The control layout question (one thumb, two fingers, split zones) is treated as an interface option that can offer several layouts. |
 
 ## Open decisions
@@ -21,7 +21,6 @@ For Dennis to make, with advice, when they come up:
 
 - **Unity version.** Use the current LTS release. **Verify** which that is.
 - **Render pipeline.** URP is the expected choice for mobile. **Verify** it is still the default recommendation.
-- **Leaderboard backend.** Candidates: Unity Gaming Services Leaderboards, Google Play Games Services, or a small own backend (Dennis could build one in ASP.NET in an afternoon, which is a real option here). Compare cost, sign-in friction for testers, and cheat resistance. **Verify** current free tiers. Note for the own-backend option: Dennis already hosts web apps on Railway and owns `bifigames.dev` (registered there), so an ASP.NET API with Postgres at a subdomain is familiar ground, needs no tester sign-in, and could also receive the run records. It costs usage-based hosting (**verify** current pricing) and its score endpoint must be defended by us, for example by replaying a run from its seed and inputs with `Game.Core` on the server.
 - **Time-based or degree-based landing rules.** See the physics variant in `docs/design/rules-spec.md`.
 - **Theme and title.** "Quick Trick" is the working title, written `quicktrick` in identifiers. Snow is the placeholder theme. Options are in the design document, part 4.
 - **Where AI tooling plugs into the editor.** Unity announced official command-line and MCP tooling during 2026. **Verify** what is available for the chosen Unity version and whether it is worth setting up now.
@@ -64,7 +63,7 @@ If this setup fights back, the fallback is simple: keep the source under `Unity/
 
 Step the rules at a fixed rate (the prototype's golden cases use 1/120 s) and interpolate visuals between steps, so the outcome does not depend on the device's frame rate.
 
-How the grey-box run does it (step 2):
+How the grey-box run does it:
 
 - `GameRunner` owns the `Simulation`. Each frame it adds the frame's duration (at most 0.1 s) to an accumulator, runs as many 1/120 s steps as fit, and places the rider between the last two steps. The finger's sideways travel of a frame is split evenly over that frame's steps.
 - World mapping: one unit is one metre. The rules' sideways position (-1 to 1) times `slopeHalfWidth` is world x; distance is world z. `double` becomes `float` here and nowhere earlier.
@@ -102,7 +101,7 @@ How the grey-box run does it (step 2):
 
 - Firebase App Distribution: upload an APK, testers get an invitation by email and install directly. It has a command-line tool that CI can call. **Verify** current limits and setup steps.
 - Testers must allow installing from that source on their phone. Expect to help the first time.
-- Google Play's internal testing track becomes necessary later, for anything tied to Google's services such as purchases. It needs a paid developer account. Not needed for milestone 1.
+- Google Play's internal testing track becomes necessary later, for anything tied to Google's services such as purchases. It needs a paid developer account.
 
 **CI, in two stages**
 
@@ -117,6 +116,6 @@ Debug builds are signed automatically with a debug key. Builds for testers and f
 
 ## Assets
 
-- Milestone 1 uses simple placeholder shapes and free or generated assets. Art direction comes after the first five minutes play well.
+- Simple placeholder shapes and free or generated assets until the theme is decided.
 - For AI-generated 3D models, the workable route found so far: fix a style with a few concept images first, then use image-to-3D tools for props (rocks, trees, ramps, rails), and clean up in Blender. Characters with animation are the hard part; a rigged base character with retargeted animations is the more reliable path. **Verify** tool options and licence terms at the time.
 - Record the source and licence of every third-party or generated asset in `docs/assets.md`.

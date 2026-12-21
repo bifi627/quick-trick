@@ -10,7 +10,7 @@ First playtest with friends, using the public web prototype (`reference/prototyp
 | Some were overwhelmed at the beginning. | Three tricks, ramps, coins, rails and a rush bar at once is too much. | Start with steering only. Unlock tricks one by one. This is also the first progression system. |
 | Some did not notice there are different tricks, or what the difference is. | In the prototype a spin and a flip are a flat shape turning. | Distinct 3D animations and sounds per trick; introduce each trick on its own. |
 | Late game is too fast and renders badly. | Speed is the only difficulty lever, and the browser canvas cannot keep up. | Difficulty from terrain density and variety, not speed alone. Rendering is solved by the engine. |
-| Airtime is a safe space late in the run. | Nothing threatens the player in the air. | Air hazards (design doc, part 4). Not in milestone 1, but leave room for them. |
+| Airtime is a safe space late in the run. | Nothing threatens the player in the air. | Air hazards (design doc, part 4). Leave room for them. |
 | The finger hides the character. | The steering zone overlaps where the rider is drawn. | Frame the rider higher on screen; keep steering in the bottom quarter. Test on a phone early. |
 | The map feels repetitive. | Objects are scattered at random with no authored shapes. | Hand-built chunks stitched together; zones later. |
 | It is fun. Several asked for leaderboards without being prompted. | The core loop works, and people want to compare. | Include a simple leaderboard in the first engine build. |
@@ -24,4 +24,4 @@ Dennis's own notes from earlier play:
 
 ## Not available yet
 
-The prototype's end screen has a "copy my results" button, but no result texts from this playtest have been gathered, so there are no real numbers yet on run length, bails or chosen control layout. If friends still have them, add them here. The engine build should record these from the start (see `docs/milestone-1.md`).
+The prototype's end screen has a "copy my results" button, but no result texts from this playtest have been gathered, so there are no real numbers yet on run length, bails or chosen control layout. If friends still have them, add them here. The engine build should record these from the start.

@@ -33,7 +33,7 @@ namespace Game.Core
 
     /// <summary>
     /// The prototype's endless track: rows of ramps, coins or obstacles picked by chance, wider apart as speed rises.
-    /// Left out: rails, snowballs and heart pickups (not in milestone 1). One instance per run.
+    /// Left out: rails, snowballs and heart pickups. One instance per run.
     /// The same seed gives the same track, however the run is played.
     /// Chances, sizes and distances are in <see cref="GameConfig"/>; how a row is laid out (sideways positions, coins per line) is here.
     /// </summary>
