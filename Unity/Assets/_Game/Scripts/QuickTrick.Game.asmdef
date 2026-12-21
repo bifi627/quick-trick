@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "Game.Core",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.Cinemachine"
     ]
 }

@@ -46,9 +46,9 @@ public sealed class RiderPoseTests
         Assert.That(runner.Sim.Hearts, Is.EqualTo(new GameConfig().Hearts - 1), "the second flip was cut short");
         Assert.That(Quaternion.Angle(before, figure.rotation), Is.LessThan(25f), "no snap at touchdown");
 
-        for (float t = 0; t < 0.35f; t += FrameSeconds) yield return new WaitForEndOfFrame();
+        for (float t = 0; t < 0.35f; t += Time.deltaTime) yield return new WaitForEndOfFrame();
         Assert.That(figure.up.y, Is.LessThan(0.3f), "lies on the slope");
-        for (float t = 0; t < 0.5f; t += FrameSeconds) yield return new WaitForEndOfFrame();
+        for (float t = 0; t < 0.5f; t += Time.deltaTime) yield return new WaitForEndOfFrame();
         Assert.That(figure.up.y, Is.GreaterThan(0.9f), "is up again");
     }
 

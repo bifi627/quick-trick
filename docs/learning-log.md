@@ -52,3 +52,7 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Seed | The start number of a random generator. The same seed gives the same track, so a run can be replayed or shared. | A fixed Faker seed |
 | Rig | The tree of joints that moves a figure: turning the hip takes knee and foot along. Ours is plain nested GameObjects; an imported character brings bones. | Nested elements with CSS transforms: a parent's transform moves its children |
 | Procedural animation | Poses computed in code each frame instead of played from recorded clips. `RiderView` does this. | Driving `transform` from `requestAnimationFrame` instead of `@keyframes` |
+| Particle system | One component that simulates and draws many small, short-lived pieces such as snow. Ours emits only when code asks. | A canvas confetti library |
+| Time scale | A global factor on game time: 0.3 makes everything that uses `Time.deltaTime` run at 30%. `unscaledDeltaTime` ignores it. | `playbackRate` of a video |
+| AudioSource / AudioListener | A source plays sound, the one listener (on the camera) hears it. | Web Audio source node and `destination` |
+| Field of view | How wide the camera sees, in degrees. Widening it makes things smaller and faster. | No real equivalent |

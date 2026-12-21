@@ -1,0 +1,118 @@
+using Game.Core;
+using Unity.Cinemachine;
+using UnityEngine;
+using EventType = Game.Core.EventType;
+
+/// <summary>
+/// Makes the run felt: camera lean, zoom and shake, slow motion after a hit, snow particles, vibration.
+/// Amounts are the prototype's, translated to 3D. Cosmetic only: the rules never see any of it.
+/// </summary>
+public sealed class FeelView : MonoBehaviour
+{
+    [SerializeField] private GameRunner runner;
+    [SerializeField] private Transform rider;
+    [SerializeField] private CinemachineCamera cam;
+    [SerializeField] private CinemachineFollow follow;
+    [SerializeField] private ParticleSystem snow;
+
+    [Header("Camera")]
+    [Tooltip("Degrees the camera rolls into the hardest turn.")]
+    [SerializeField] private float leanDegrees = 2.5f;
+    [Tooltip("Degrees the field of view widens in the air.")]
+    [SerializeField] private float airZoom = 5f;
+    [Tooltip("Metres and degrees the camera jumps at full shake.")]
+    [SerializeField] private float shakeMetres = 0.25f, shakeDegrees = 1.5f;
+
+    [Header("Slow motion after a bail or crash")]
+    [SerializeField] private float slowSeconds = 0.25f;
+    [SerializeField, Range(0.05f, 1f)] private float slowScale = 0.3f;
+
+    [Header("Snow")]
+    [SerializeField] private Color snowColor = new Color(0.55f, 0.72f, 0.86f);
+    [SerializeField] private Color hitColor = new Color(0.23f, 0.29f, 0.35f);
+    [SerializeField] private Color coinColor = new Color(1f, 0.82f, 0.1f);
+    [Tooltip("Particles per second while riding straight, and on top of it in the hardest turn.")]
+    [SerializeField] private float spray = 25f, carveSpray = 120f;
+
+    private Simulation shownRun;
+    private float fov, height, lean, zoom, shake, slowLeft, sprayDue;
+    private double lastX;
+
+    private void Awake()
+    {
+        fov = cam.Lens.FieldOfView;
+        height = follow.FollowOffset.y;
+    }
+
+    private void OnDisable() => Time.timeScale = 1f; // global: must not outlive this scene
+
+    // LateUpdate: after GameRunner.Update has stepped the rules this frame.
+    private void LateUpdate()
+    {
+        Simulation sim = runner.Sim;
+        if (sim != shownRun)
+        {
+            shownRun = sim;
+            lastX = sim.X;
+            shake = slowLeft = 0f;
+        }
+        foreach (GameEvent e in sim.Events) React(e);
+
+        // Slow motion and shake run on real time, or slow motion would stretch itself.
+        float real = Time.unscaledDeltaTime;
+        slowLeft -= real;
+        shake = Mathf.Max(0f, shake - real * 3f);
+        Time.timeScale = slowLeft > 0f ? slowScale : 1f;
+
+        float dt = Time.deltaTime;
+        float sideSpeed = dt > 0f ? (float)(sim.X - lastX) / dt : 0f; // slope half-widths per second
+        lastX = sim.X;
+        lean = Mathf.Lerp(lean, Mathf.Clamp(sideSpeed / 2f, -1f, 1f), 1f - Mathf.Exp(-10f * dt));
+        zoom = Mathf.Lerp(zoom, sim.State == RiderState.Air ? airZoom : 0f, 1f - Mathf.Exp(-5f * dt));
+
+        cam.Lens.Dutch = -lean * leanDegrees + Random.Range(-1f, 1f) * shake * shakeDegrees;
+        cam.Lens.FieldOfView = fov + zoom;
+        follow.FollowOffset.y = height + Random.Range(-1f, 1f) * shake * shakeMetres;
+
+        if (sim.State != RiderState.Ground || sim.Stumble > 0) return;
+        sprayDue += (spray + carveSpray * Mathf.Abs(lean)) * dt;
+        for (; sprayDue >= 1f; sprayDue--)
+            Emit(new Vector3(-lean * 3f + Random.Range(-0.6f, 0.6f), Random.Range(0.8f, 2f), 0f), snowColor);
+    }
+
+    private void React(GameEvent e)
+    {
+        switch (e.Type)
+        {
+            case EventType.Launch: Burst(8, 1.5f, snowColor); break;
+            case EventType.Land: Burst(e.Count > 0 ? 24 : 12, 3f, snowColor); Vibration.Play(12); break;
+            case EventType.Sloppy: Burst(16, 2.5f, snowColor); shake = 0.35f; Vibration.Play(25); break;
+            case EventType.Coin: Burst(4, 1.5f, coinColor); break;
+            case EventType.Bail:
+            case EventType.Crash: Burst(30, 4f, hitColor); shake = 1f; slowLeft = slowSeconds; Vibration.Play(70); break;
+        }
+    }
+
+    private void Burst(int count, float speed, Color color)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            Vector2 around = Random.insideUnitCircle * speed;
+            Emit(new Vector3(around.x, Random.Range(0.3f, 1f) * speed, around.y), color);
+        }
+    }
+
+    /// <summary>One flake at the board. It keeps most of the rider's speed, or it would be out of the picture at once.</summary>
+    private void Emit(Vector3 velocity, Color color)
+    {
+        velocity.z += (float)runner.Sim.Speed * 0.8f;
+        snow.Emit(new ParticleSystem.EmitParams
+        {
+            position = rider.position + new Vector3(Random.Range(-0.2f, 0.2f), 0.05f, Random.Range(-0.6f, 0.2f)),
+            velocity = velocity,
+            startColor = color,
+            startSize = Random.Range(0.06f, 0.16f),
+            startLifetime = Random.Range(0.3f, 0.6f),
+        }, 1);
+    }
+}
