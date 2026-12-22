@@ -237,7 +237,7 @@ namespace Game.Core
         }
 
         /// <summary>The rail a rider who touches down here lands on, or null.</summary>
-        private TrackObject? RailUnder()
+        public TrackObject? RailUnder()
         {
             foreach (TrackObject o in objects)
                 if (o.Type == ObjectType.Rail && o.Z <= Distance + cfg.RailLandEarly

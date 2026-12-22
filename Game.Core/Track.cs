@@ -107,7 +107,8 @@ namespace Game.Core
                 double off = Between(-0.25, 0.25);
                 if (ramp == null) return;
                 double jump = cfg.CruiseAt(z) * ramp.Air;
-                Rail(Clamp(x + off, 0.85), z + jump * 0.55, jump * 0.6 + 8, into);
+                Rail(Clamp(x + off, 0.85), z + jump * cfg.LandingRailStart,
+                    jump * cfg.LandingRailShare + cfg.LandingRailExtra, into);
                 return;
             }
 

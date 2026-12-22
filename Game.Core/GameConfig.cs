@@ -85,6 +85,9 @@ namespace Game.Core
         public double RailMin = 14;         // metres, a rail on its own
         public double RailMax = 30;
         public double LandingRail = 0.35;   // chance of a rail where the jump off a small or medium ramp comes down
+        public double LandingRailStart = 0.55; // share of the jump's distance after which that rail starts; an edge hit still reaches it
+        public double LandingRailShare = 0.6;  // its length: this share of the jump's distance
+        public double LandingRailExtra = 8;    // plus this many metres
         public double RailAirMin = 0.6;     // seconds of pop at the end of a rail of RailMin metres: a spin just fits
         public double RailAirMax = 1.2;     // of a rail of RailAirFull metres or more; the longer the rail, the more air
         public double RailAirFull = 40;

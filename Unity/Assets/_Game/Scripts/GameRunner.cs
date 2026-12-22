@@ -225,6 +225,8 @@ public sealed class GameRunner : MonoBehaviour
             float t = (float)(Sim.AirElapsed / Sim.AirTotal);
             float top = jumpGravity * (float)(Sim.AirTotal * Sim.AirTotal) / 8f;
             height = 4f * top * t * (1f - t) + takeoff * (1f - t);
+            // A jump onto a rail ends on the beam, not in the snow under it.
+            if (Sim.RailUnder() is TrackObject below) height = Mathf.Max(height, TrackView.RailTop(below, Sim.Distance));
         }
         else
         {

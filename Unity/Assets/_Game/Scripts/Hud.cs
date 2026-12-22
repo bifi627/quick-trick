@@ -19,6 +19,7 @@ public sealed class Hud : MonoBehaviour
     private Simulation shownRun;
     private float popupLeft;
     private int shownGrind;
+    private float holdLeft; // seconds the current word is safe from the grind count
 
     private void OnEnable()
     {
@@ -43,14 +44,17 @@ public sealed class Hud : MonoBehaviour
         foreach (GameEvent e in sim.Events) Show(e);
         if (sim.State == RiderState.Grind) ShowGrind((int)(sim.GrindPoints * sim.Multiplier));
         popupLeft -= Time.deltaTime;
+        holdLeft -= Time.deltaTime;
         if (popupLeft <= 0) popup.RemoveFromClassList("show");
     }
 
     /// <summary>What the rails of the open combo are worth so far. Counts up while riding one; nothing is banked until the landing.</summary>
     private void ShowGrind(int points)
     {
-        if (points != shownGrind) Pop($"GRIND +{points}", null);
+        if (points == shownGrind || holdLeft > 0) return;
+        Pop($"GRIND +{points}", null);
         shownGrind = points;
+        holdLeft = 0;
     }
 
     private void NewRun(Simulation sim)
@@ -63,7 +67,7 @@ public sealed class Hud : MonoBehaviour
             heart.AddToClassList("heart");
             hearts.Add(heart);
         }
-        popupLeft = 0;
+        popupLeft = holdLeft = 0;
     }
 
     private void Show(GameEvent e)
@@ -88,6 +92,7 @@ public sealed class Hud : MonoBehaviour
         popup.EnableInClassList("bad", tone == "bad");
         popup.AddToClassList("show");
         popupLeft = popupSeconds;
+        holdLeft = 0.4f;
     }
 
     private static string Name(Trick trick) => trick switch
