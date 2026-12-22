@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2caade6a668db54898b382ee7c2832e, type: 3}
+  m_Name: Snow
+  m_EditorClassIdentifier: QuickTrick.Game::TerrainLook
+  ground: {r: 0.93, g: 0.95, b: 0.98, a: 1}
+  lines: {r: 0.76, g: 0.83, b: 0.92, a: 1}
+  lineSpacing: 2
+  grooves: 0.35
+  pressed: {r: 0.55, g: 0.67, b: 0.82, a: 0.8}
+  rim: {r: 1, g: 1, b: 1, a: 0.8}
+  trackWidth: 0.5
+  turnWidth: 0.9
+  fallWidth: 1.1
+  landingMark: {x: 1, y: 2}
+  fallMark: {x: 1.8, y: 2.8}
+  spray: {r: 0.55, g: 0.72, b: 0.86, a: 1}

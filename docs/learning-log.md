@@ -64,3 +64,6 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Glancing and head-on hit | A hit splits the speed into a part along the surface, which is kept, and a part into it, which is lost or bounces back. The angle of the surface decides the split. | None |
 | Pitch, yaw, roll | The three ways to turn: nose up or down, left or right, tipping sideways. | `rotateX`, `rotateY`, `rotateZ` in CSS 3D transforms |
 | Input smoothing with inertia | The input moves a target, and the body chases it with limited speed-up and braking. It makes a body feel heavy without a physics engine; too much of it makes the controls feel late. | A spring animation (`react-spring`, Framer Motion) that follows the pointer |
+| ScriptableObject | A C# class whose instances are files in the project, edited in the Inspector and assigned to components by reference. Our terrain settings are one. | A typed `appsettings.json` section injected through `IOptions<T>` |
+| Mesh, vertex, UV | A mesh is a list of corner points (vertices) joined to triangles. A UV says which spot of a texture belongs to a corner. | An SVG path plus `background-position` |
+| Ring buffer of quads | A fixed number of rectangles where the oldest is overwritten by the newest. The board's track never grows in memory. | A capped log, or a virtualised list that reuses its rows |
