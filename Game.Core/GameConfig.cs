@@ -91,7 +91,7 @@ namespace Game.Core
         public double RailAirMin = 0.6;     // seconds of pop at the end of a rail of RailMin metres: a spin just fits
         public double RailAirMax = 1.2;     // of a rail of RailAirFull metres or more; the longer the rail, the more air
         public double RailAirFull = 40;
-        public double RailClear = 0.15;     // no ramp, obstacle or stray coin line closer to a rail's edge than this
+        public double RailClear = 0.25;     // no ramp, obstacle or stray coin line closer to a rail's edge than this
         public double RailClearBefore = 8;  // metres before the front end that are kept clear as well
         public double BarrierFrom = 250;    // metres
         public double SideBarrier = 0.18;   // share of hazard rows, once barriers appear

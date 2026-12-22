@@ -96,7 +96,7 @@ public sealed class FeelView : MonoBehaviour
             case EventType.Launch: Burst(8, 1.5f, snowColor); break;
             case EventType.Grind: Burst(10, 2f, sparkColor); shake = 0.25f; Vibration.Play(20); break;
             case EventType.Pop: Burst(8, 1.5f, sparkColor); break;
-            case EventType.Land: Burst(e.Count > 0 ? 24 : 12, 3f, snowColor); Vibration.Play(12); break;
+            case EventType.Land: Burst(e.Score > 0 ? 24 : 12, 3f, snowColor); Vibration.Play(12); break;
             case EventType.Sloppy: Burst(16, 2.5f, snowColor); shake = 0.35f; Vibration.Play(25); break;
             case EventType.Coin: Burst(4, 1.5f, coinColor); break;
             case EventType.Bail:

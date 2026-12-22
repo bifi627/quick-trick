@@ -97,7 +97,9 @@ public sealed class SoundView : MonoBehaviour
             case EventType.Grind: effects.PlayOneShot(clank); break;
             case EventType.Pop: effects.PlayOneShot(launch); break;
             case EventType.Trick: effects.PlayOneShot(e.Trick == Trick.Grab ? grab : e.Trick == Trick.Flip ? flip : spin); break;
-            case EventType.Land: effects.PlayOneShot(land[Mathf.Min(e.Count, land.Length - 1)]); break;
+            case EventType.Land: // a combo of rails alone sounds like one trick
+                effects.PlayOneShot(land[Mathf.Clamp(e.Count, e.Score > 0 ? 1 : 0, land.Length - 1)]);
+                break;
             case EventType.Sloppy: effects.PlayOneShot(sloppy); break;
             case EventType.Bail:
             case EventType.Crash: effects.PlayOneShot(hit); break;

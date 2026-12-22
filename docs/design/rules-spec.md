@@ -128,7 +128,7 @@ The prototype spawns one "row" every 11 to 17 m (scaled by the square root of sp
 
 `RowTrack` in `Game.Core` is a port of this and what the game uses for now, with chances, sizes and unlock distances in `GameConfig`. It leaves out movers (their share goes to trees) and heart pickups.
 
-Rails start at 250 m, not in the opening: 8 rows in 100 are a lone rail of 14 to 30 m with four coins on it, and 35% of the single small and medium ramps get a landing rail, which starts at 55% of the jump and is 60% of the jump plus 8 m long. Because the rider can neither cross nor leave a rail, nothing is placed within 0.15 of its edge, from 8 m before it to its end; a ramp, obstacle or coin line that would be is left out.
+Rails start at 250 m, not in the opening: 8 rows in 100 are a lone rail of 14 to 30 m with four coins on it, and 35% of the single small and medium ramps get a landing rail, which starts at 55% of the jump and is 60% of the jump plus 8 m long. Because the rider can neither cross nor leave a rail, nothing is placed within 0.25 of its edge, from 8 m before it to its end; a ramp, obstacle or coin line that would be is left out.
 
 Two more differences to the prototype: gaps follow the cruise speed at the row instead of the rider's current speed, and obstacles unlock by the row's own distance instead of the rider's, so a seed gives the same track however the run is played.
 
