@@ -32,6 +32,8 @@ namespace Game.Core
         // Steering
         public double RiderHalf = 0.055;
         public double AirSteer = 0.7;
+        public double SteerFollow = 30;     // how fast the board closes the gap to where the finger wants it; higher is more direct
+        public double EdgeGrip = 62.5;      // the hardest the board can speed up or brake sideways, in slope half-widths per second squared; lower is heavier
 
         // Ramps and airtime: air = ramp.Air * (AirSpeedBase + AirSpeedShare * min(AirSpeedCap, speed / cruise)) * hit
         public double Sweet = 0.25;         // centre share of a ramp that gives full air ("Perfect")

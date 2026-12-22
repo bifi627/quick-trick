@@ -6,7 +6,8 @@ namespace Game.Core.Tests;
 /// <summary>What the board does when it meets a ramp or an obstacle (docs/design/rules-spec.md, "Ramps and airtime" and "What a crash does").</summary>
 public class ContactTests
 {
-    private static readonly GameConfig Config = new() { MaxSpeed = 20, SpeedGain = 0, LateGain = 0 };
+    // A board without weight, which reaches the finger within the step, so a test can put it to the hundredth. SteeringTests has the real one.
+    private static readonly GameConfig Config = new() { MaxSpeed = 20, SpeedGain = 0, LateGain = 0, SteerFollow = 120, EdgeGrip = 1e9 };
 
     private static Simulation Sim(params TrackObject[] objects) => new(Config, new FixedTrack(objects));
     /// <summary>Lip at <paramref name="z"/>, 1 m high there, so the board gets onto its side on the first 0.9 of its 3 m.</summary>

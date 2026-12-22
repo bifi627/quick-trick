@@ -24,6 +24,8 @@ namespace Game.Core
         private double trickElapsed;  // seconds into that trick
         private double nextLevel;
         private double push;          // sideways speed left from a crash, in slope half-widths per second
+        private double steerTo;       // where the finger wants the board
+        private double side;          // sideways speed of the board on its way there, in slope half-widths per second
 
         public Simulation(GameConfig config, ITrackSource track)
         {
@@ -108,10 +110,8 @@ namespace Game.Core
             Score += dz;
 
             double xBefore = X;
-            if (State == RiderState.Ground) X += drag * (Stumble > 0 ? cfg.StumbleSteer : 1) + push * dt;
-            else if (State == RiderState.Air) X += drag * cfg.AirSteer;
-            else X += (Rail!.X - X) * Math.Min(1, dt * cfg.RailPull); // locked to the rail
-            X = Math.Max(-1, Math.Min(1, X));
+            if (State == RiderState.Grind) PlaceAt(X + (Rail!.X - X) * Math.Min(1, dt * cfg.RailPull)); // locked to the rail
+            else Steer(drag * (State == RiderState.Air ? cfg.AirSteer : Stumble > 0 ? cfg.StumbleSteer : 1), State == RiderState.Ground ? push * dt : 0);
             push -= push * Math.Min(1, dt * cfg.PushDrag);
             if (Ramp != null && !OnRamp(Ramp, cfg.RampSlack)) Ramp = null; // off its side, or thrown back down
 
@@ -183,6 +183,29 @@ namespace Game.Core
             PerformTricks(dt);
             AirElapsed += dt;
             if (AirElapsed >= AirTotal) Land();
+        }
+
+        /// <summary>
+        /// The board has weight: it chases the point the finger moves, speeding up and braking no harder than its edges grip.
+        /// It brakes in time for a point that stands still; when the finger turns back quickly, the board carries on outward for a moment.
+        /// </summary>
+        private void Steer(double drag, double shove)
+        {
+            steerTo = Math.Max(-1, Math.Min(1, steerTo + drag + shove));
+            X = Math.Max(-1, Math.Min(1, X + shove));
+            double gap = steerTo - X, far = Math.Abs(gap), most = cfg.EdgeGrip * FixedStepSeconds;
+            // Far away the speed is what the grip can still brake in time; the last bit eases in. The two meet where easing in takes all the grip.
+            double ease = cfg.EdgeGrip / (cfg.SteerFollow * cfg.SteerFollow);
+            double wanted = Math.Sign(gap) * (far < ease ? far * cfg.SteerFollow : Math.Sqrt(2 * cfg.EdgeGrip * (far - ease / 2)));
+            side += Math.Max(-most, Math.Min(most, wanted - side));
+            X = Math.Max(-1, Math.Min(1, X + side * FixedStepSeconds));
+        }
+
+        /// <summary>Puts the rider somewhere without any sideways speed, and the finger's target with them.</summary>
+        private void PlaceAt(double x)
+        {
+            X = steerTo = x;
+            side = 0;
         }
 
         private void PerformTricks(double seconds)
@@ -388,15 +411,16 @@ namespace Game.Core
             double reach = o.Half + cfg.RiderHalf;
             if (o.Type == ObjectType.Ramp || o.Type == ObjectType.Rail)
             {
-                double side = xBefore < o.X ? -1 : 1;
-                X = o.X + side * reach; // stopped by the side, however far the step would have gone
-                off = side * cfg.SideHit;
+                double from = xBefore < o.X ? -1 : 1;
+                X = o.X + from * reach; // stopped by the side, however far the step would have gone
+                off = from * cfg.SideHit;
             }
             else
             {
                 double flat = o.Type == ObjectType.Barrier ? o.Half : 0;
                 off = Math.Sign(X - o.X) * Math.Max(0, Math.Abs(X - o.X) - flat) / (reach - flat);
             }
+            PlaceAt(X); // the hit takes the sideways speed
             double along = off * off; // off is the sine of the angle, and the speed along the surface points partly sideways
             Speed = Speed * along - cfg.CrashBounce * (1 - along);
             push = cfg.CrashPush * cfg.PushDrag * 2 * off * Math.Sqrt(1 - along);

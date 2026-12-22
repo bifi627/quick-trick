@@ -66,12 +66,16 @@ public sealed class ContactTests
     public IEnumerator Sliding_off_the_side_of_a_ramp_drops_the_board_to_the_snow()
     {
         yield return Play(new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: 2));
-        while (runner.Sim.Distance < 19) yield return null;
-        float before = rider.position.y;
-        runner.Sim.Step(0.3);
-        for (int i = 0; i < 9; i++) yield return null;
+        while (runner.Sim.Distance < 17.3) yield return null;
+        runner.Sim.Step(0.9); // the board has weight, so getting off takes about 2 m
+        float before = 0f;
+        while (runner.Sim.Ramp != null) { before = rider.position.y; yield return null; }
+        yield return null;
         Assert.That(runner.Sim.State, Is.EqualTo(RiderState.Ground), "slid off before the lip");
-        Assert.That(rider.position.y, Is.LessThan(before).And.GreaterThan(0.3f), "falls, does not snap down");
+        Assert.That(before, Is.GreaterThan(0.5f));
+        Assert.That(rider.position.y, Is.GreaterThan(before - 0.25f), "falls, does not snap down");
+        for (int i = 0; i < 6; i++) yield return null;
+        Assert.That(rider.position.y, Is.LessThan(before).And.GreaterThan(0.3f), "still falling");
         for (int i = 0; i < 30; i++) yield return null;
         Assert.That(rider.position.y, Is.EqualTo(0f).Within(0.001f), "back on the snow");
     }
