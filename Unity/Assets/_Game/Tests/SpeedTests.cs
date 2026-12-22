@@ -124,6 +124,13 @@ public sealed class SpeedTests
         Assert.That(MenuShown, Is.False, "still hidden after a restart");
         yield return TapVersion(7);
         Assert.That(MenuShown, Is.True, "seven more bring it back");
+
+        Press(Root.Q<Button>("speed-open"));
+        Press(Root.Q("speed-menu").Query<Button>().ToList().First(b => b.text.StartsWith("Start speed")));
+        Press(Root.Q<Button>("speed-close"));
+        Simulation run = runner.Sim;
+        yield return TapVersion(7);
+        Assert.That(runner.Sim, Is.SameAs(run), "hiding the menu after a changed start speed starts no run");
     }
 
     private static VisualElement Root => Object.FindAnyObjectByType<UIDocument>().rootVisualElement;

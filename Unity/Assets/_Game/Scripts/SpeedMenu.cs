@@ -67,7 +67,7 @@ public sealed class SpeedMenu : MonoBehaviour
         if (taps < TapsToSwitch) return;
         taps = 0;
         Available = !Available;
-        Show(false);
+        open.style.display = Available ? DisplayStyle.Flex : DisplayStyle.None; // not Show: closing the menu can start a run
     }
 
     private void Show(bool shown)

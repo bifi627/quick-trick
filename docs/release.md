@@ -59,4 +59,4 @@ Until Google has reviewed the app once, Play accepts only **draft** releases fro
 
 ## Without CI
 
-If the build in CI fails (the Unity licence is the usual reason), build the AAB in the editor: Project Settings, Player, Publishing Settings, pick the keystore and enter its password; Build Profiles, Android, "Build App Bundle". Raise the "Bundle Version Code" above the last one in Play Console. Do not commit those settings.
+If the build in CI fails (the Unity licence is the usual reason), build the AAB in the editor: Project Settings, Player, Publishing Settings, pick the keystore and enter its password; Build Profiles, Android, "Build App Bundle". Raise the "Bundle Version Code" above the last one in Play Console. Afterwards start new runs of the workflow instead of re-running a failed one: a re-run keeps its number, which may now be taken. Do not commit those settings.
