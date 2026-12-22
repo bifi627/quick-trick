@@ -8,6 +8,8 @@ Checked against the documentation of Google Play, GameCI and `r0adkll/upload-goo
 
 `bundleVersion` in the project settings gives the first two numbers, the workflow's run number the third: `0.1.0` and run 12 become version `0.1.12`, version code `1012`. Play refuses a version code it has already seen. The end screen and the shared results show the version, so a tester can name the build. Local builds say `0.1.0`.
 
+To give one tester the test menu: seven quick taps on the version on the end screen.
+
 Raise the second number for a bigger update; never lower it.
 
 ## Secrets

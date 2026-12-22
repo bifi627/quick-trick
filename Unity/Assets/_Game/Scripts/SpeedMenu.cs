@@ -4,22 +4,29 @@ using UnityEngine.UIElements;
 
 /// <summary>
 /// A test menu to try the speed effects on the phone: one button per effect that steps through its strengths, and the speed a run starts at.
-/// The run stands still while it is open. Missing in copies installed from a store. Nothing is remembered after the app closes.
+/// The run stands still while it is open. Seven quick taps on the version on the end screen show or hide its button, and the phone
+/// remembers that; until then it is hidden in copies installed from a store. The settings are not remembered after the app closes.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
 public sealed class SpeedMenu : MonoBehaviour
 {
+    private const string ShownKey = "test-menu";
+    private const int TapsToSwitch = 7;
+
     [SerializeField] private GameRunner runner;
     [SerializeField] private SpeedFeel speed;
 
     private VisualElement panel;
-    private Button open;
+    private Button open, version;
+    private int taps;
+    private float lastTap;
     private float startBefore; // the start setting when the menu was opened
 
     private void OnEnable()
     {
-        if (Application.installMode == ApplicationInstallMode.Store) return;
         VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+        version = root.Q<Button>("version");
+        version.clicked += CountTap;
         open = new Button(() => Show(true)) { name = "speed-open", text = "TEST" };
         panel = new VisualElement { name = "speed-menu" };
         root.Add(open);
@@ -41,15 +48,32 @@ public sealed class SpeedMenu : MonoBehaviour
 
     private void OnDisable()
     {
-        open?.RemoveFromHierarchy();
-        panel?.RemoveFromHierarchy();
+        version.clicked -= CountTap;
+        open.RemoveFromHierarchy();
+        panel.RemoveFromHierarchy();
         runner.Paused = false;
+    }
+
+    private static bool Available
+    {
+        get => PlayerPrefs.GetInt(ShownKey, Application.installMode == ApplicationInstallMode.Store ? 0 : 1) == 1;
+        set { PlayerPrefs.SetInt(ShownKey, value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    private void CountTap()
+    {
+        taps = Time.unscaledTime - lastTap > 1f ? 1 : taps + 1;
+        lastTap = Time.unscaledTime;
+        if (taps < TapsToSwitch) return;
+        taps = 0;
+        Available = !Available;
+        Show(false);
     }
 
     private void Show(bool shown)
     {
         panel.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
-        open.style.display = shown ? DisplayStyle.None : DisplayStyle.Flex;
+        open.style.display = shown || !Available ? DisplayStyle.None : DisplayStyle.Flex;
         runner.Paused = shown;
         if (shown) startBefore = runner.StartMetres;
         else if (runner.StartMetres != startBefore) runner.StartRun();
