@@ -27,6 +27,7 @@ public sealed class EndScreen : MonoBehaviour
         retry = root.Q<Button>("retry");
         share = root.Q<Button>("share");
         sound = root.Q<Button>("sound");
+        root.Q<Button>("version").text = "Version " + Application.version;
         retry.clicked += runner.Restart;
         share.clicked += ShareRuns;
         sound.clicked += ToggleSound;

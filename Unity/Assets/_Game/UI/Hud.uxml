@@ -18,6 +18,7 @@
                 <ui:Button name="share" text="SHARE RESULTS" />
                 <ui:Button name="sound" text="SOUND ON" />
             </ui:VisualElement>
+            <ui:Button name="version" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

@@ -13,8 +13,22 @@ public sealed class SpeedTests
     private GameRunner runner;
     private SpeedFeel speed;
 
+    private int menuBefore; // the editor's own choice, -1 when never made
+
+    [SetUp]
+    public void ForgetMenuChoice()
+    {
+        menuBefore = PlayerPrefs.GetInt("test-menu", -1);
+        PlayerPrefs.DeleteKey("test-menu");
+    }
+
     [TearDown]
-    public void RestoreTime() => Time.captureDeltaTime = 0f;
+    public void Restore()
+    {
+        Time.captureDeltaTime = 0f;
+        if (menuBefore < 0) PlayerPrefs.DeleteKey("test-menu");
+        else PlayerPrefs.SetInt("test-menu", menuBefore);
+    }
 
     [UnityTest]
     public IEnumerator A_fast_run_widens_the_view_brings_the_camera_closer_and_passes_poles_on_both_sides()
@@ -92,6 +106,41 @@ public sealed class SpeedTests
         yield return Frames(5);
         Assert.That(runner.Sim.Speed, Is.EqualTo(28).Within(0.2), "the speed of 1,000 m");
         Assert.That(runner.Sim.Distance, Is.GreaterThan(0).And.LessThan(10), "a new run, and it moves");
+    }
+
+    [UnityTest]
+    public IEnumerator Seven_quick_taps_on_the_version_hide_and_show_the_test_menu_and_the_choice_is_kept()
+    {
+        yield return Load();
+        yield return TapVersion(6);
+        Assert.That(MenuShown, Is.True, "six taps do nothing");
+        yield return new WaitForSecondsRealtime(1.1f);
+        yield return TapVersion(6);
+        Assert.That(MenuShown, Is.True, "a pause starts the count again");
+        yield return TapVersion(1);
+        Assert.That(MenuShown, Is.False, "the seventh tap hides it");
+
+        yield return Load();
+        Assert.That(MenuShown, Is.False, "still hidden after a restart");
+        yield return TapVersion(7);
+        Assert.That(MenuShown, Is.True, "seven more bring it back");
+
+        Press(Root.Q<Button>("speed-open"));
+        Press(Root.Q("speed-menu").Query<Button>().ToList().First(b => b.text.StartsWith("Start speed")));
+        Press(Root.Q<Button>("speed-close"));
+        Simulation run = runner.Sim;
+        yield return TapVersion(7);
+        Assert.That(runner.Sim, Is.SameAs(run), "hiding the menu after a changed start speed starts no run");
+    }
+
+    private static VisualElement Root => Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+
+    private static bool MenuShown => Root.Q("speed-open").resolvedStyle.display == DisplayStyle.Flex;
+
+    private static IEnumerator TapVersion(int times)
+    {
+        for (int i = 0; i < times; i++) Press(Root.Q<Button>("version"));
+        yield return Frames(2);
     }
 
     private IEnumerator Load()

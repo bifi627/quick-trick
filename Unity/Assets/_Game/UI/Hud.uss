@@ -33,5 +33,6 @@ Button:active { background-color: rgb(90, 115, 150); }
 #speed-menu { position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
 #speed-menu Button { width: 840px; }
 #speed-close { font-size: 80px; background-color: rgb(230, 110, 40); }
+#version, #version:active { font-size: 32px; opacity: 0.6; background-color: rgba(0, 0, 0, 0); }
 .buttons { flex-direction: row; width: 864px; }
 .buttons Button { flex-grow: 1; flex-basis: 0; font-size: 40px; padding: 32px 16px; }
