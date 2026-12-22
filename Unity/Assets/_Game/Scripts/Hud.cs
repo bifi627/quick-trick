@@ -76,7 +76,6 @@ public sealed class Hud : MonoBehaviour
         {
             // Coming down on a ramp near its lip lands and launches in one step: how the landing went matters more.
             case EventType.Launch when e.Quality == HitQuality.Perfect && !shownRun.Events.Exists(IsLanding): Pop("PERFECT", "good"); break;
-            case EventType.Faster: Pop("FASTER", null); break;
             case EventType.Trick: Pop(Name(e.Trick), null); break;
             case EventType.Land when e.Score > 0: Pop($"CLEAN +{e.Score}", "good"); break;
             case EventType.Line: Pop($"LINE +{e.Score}", "good"); break;

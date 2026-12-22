@@ -10,6 +10,7 @@ using EventType = Game.Core.EventType;
 public sealed class SoundView : MonoBehaviour
 {
     [SerializeField] private GameRunner runner;
+    [SerializeField] private SpeedFeel feel;
     [SerializeField, Range(0f, 1f)] private float volume = 0.6f;
     [Tooltip("Seconds before a landing in which the warning tone rises.")]
     [SerializeField] private float cueSeconds = 0.5f;
@@ -17,7 +18,7 @@ public sealed class SoundView : MonoBehaviour
     private const int Rate = 44100;
     private const float CueLoopHertz = 441f; // a whole number of samples per wave, so the loop has no click
 
-    private AudioSource effects, coins, wind, cue, scrape;
+    private AudioSource effects, coins, wind, hiss, cue, scrape;
     private AudioLowPassFilter windFilter;
     private AudioClip launch, perfect, grab, spin, flip, sloppy, hit, coin, line, faster, clank;
     private readonly AudioClip[] land = new AudioClip[6]; // by number of tricks
@@ -63,6 +64,10 @@ public sealed class SoundView : MonoBehaviour
         var random = new System.Random(1);
         wind = Loop(windObject, Clip("wind", 2f, s => { for (int i = 0; i < s.Length; i++) s[i] = (float)random.NextDouble() * 2f - 1f; }));
         windFilter = windObject.AddComponent<AudioLowPassFilter>();
+        var hissObject = new GameObject("Hiss"); // the board on the ground: the wind's noise, high part only
+        hissObject.transform.SetParent(transform, false);
+        hiss = Loop(hissObject, wind.clip);
+        hissObject.AddComponent<AudioHighPassFilter>().cutoffFrequency = 3500f;
     }
 
     // LateUpdate: after GameRunner.Update has stepped the rules this frame.
@@ -79,11 +84,12 @@ public sealed class SoundView : MonoBehaviour
 
         scrape.volume = Mathf.Lerp(scrape.volume, sim.State == RiderState.Grind ? 0.35f * volume : 0f, 1f - Mathf.Exp(-30f * Time.unscaledDeltaTime));
 
-        float speed = Mathf.Clamp01((float)sim.Speed / 44f);
-        float target = sim.State == RiderState.Over ? 0f : (0.03f + speed * 0.1f) * volume;
+        float speed = Mathf.Clamp01((float)sim.Speed / 44f), rush = feel.Rush * feel.strength.sound;
+        float target = sim.State == RiderState.Over ? 0f : (0.03f + speed * 0.1f + rush * 0.12f) * volume;
         float follow = 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime);
         wind.volume = Mathf.Lerp(wind.volume, target, follow);
-        windFilter.cutoffFrequency = Mathf.Lerp(windFilter.cutoffFrequency, air ? 1100f : 350f + speed * 500f, follow);
+        windFilter.cutoffFrequency = Mathf.Lerp(windFilter.cutoffFrequency, (air ? 1100f : 350f + speed * 500f) + rush * 900f, follow);
+        hiss.volume = Mathf.Lerp(hiss.volume, sim.State == RiderState.Ground && sim.Stumble <= 0 ? rush * 0.05f * volume : 0f, follow);
     }
 
     private void React(GameEvent e)

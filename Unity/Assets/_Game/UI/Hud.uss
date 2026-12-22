@@ -28,5 +28,10 @@ Button { font-size: 48px; -unity-font-style: bold; color: white; background-colo
 Button:active { background-color: rgb(90, 115, 150); }
 #retry { width: 840px; font-size: 80px; background-color: rgb(230, 110, 40); }
 #retry:active { background-color: rgb(255, 140, 70); }
+
+#speed-open { position: absolute; top: 210px; left: 36px; font-size: 36px; padding: 20px 28px; opacity: 0.7; }
+#speed-menu { position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
+#speed-menu Button { width: 840px; }
+#speed-close { font-size: 80px; background-color: rgb(230, 110, 40); }
 .buttons { flex-direction: row; width: 864px; }
 .buttons Button { flex-grow: 1; flex-basis: 0; font-size: 40px; padding: 32px 16px; }

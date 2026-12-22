@@ -43,6 +43,12 @@ public sealed class GameRunner : MonoBehaviour
     /// <summary>The numbers of this run. To read only: the rules work on their own copy.</summary>
     public GameConfig Config { get; private set; }
     public float SlopeHalfWidth => slopeHalfWidth;
+    /// <summary>True while a menu is open: time stands still and touches do not steer.</summary>
+    public bool Paused { get; set; }
+    /// <summary>For trying things out: the next run starts at the speed a normal run has after this many metres. Such a run is not saved.</summary>
+    public float StartMetres { get; set; }
+    /// <summary>False for a run that started faster than normal.</summary>
+    public bool Counts { get; private set; }
     /// <summary>The running count of this run. Complete and saved once the run is over.</summary>
     public RunRecord Record { get; private set; }
     /// <summary>The personal best when this run started.</summary>
@@ -96,6 +102,14 @@ public sealed class GameRunner : MonoBehaviour
     public void StartRun(ITrackSource track = null)
     {
         Config = new GameConfig();
+        Counts = StartMetres <= 0f;
+        if (!Counts)
+        {
+            double start = Config.CruiseAt(StartMetres), wider = Math.Sqrt(start / Config.BaseSpeed);
+            Config.RowGapMin *= wider; // the gaps between rows as they are at that speed
+            Config.RowGapMax *= wider;
+            Config.BaseSpeed = start;
+        }
         var seed = (uint)Random.Range(int.MinValue, int.MaxValue); // a new track every run
         Debug.Log($"Track seed {seed}"); // rebuilds the same track when something looks wrong
         Record = new RunRecord { Seed = seed, Version = Application.version };
@@ -143,7 +157,7 @@ public sealed class GameRunner : MonoBehaviour
             saved = true;
             Record.Finish(Sim);
             Record.Date = DateTime.UtcNow.ToString("s") + "Z";
-            RunLog.Add(Record);
+            if (Counts) RunLog.Add(Record);
         }
 
         float alpha = (float)(accumulator / Simulation.FixedStepSeconds);
@@ -157,6 +171,7 @@ public sealed class GameRunner : MonoBehaviour
     /// </summary>
     private void ReadTouches()
     {
+        if (Paused) return;
         bool steering = false;
         foreach (Touch touch in Touch.activeTouches)
         {

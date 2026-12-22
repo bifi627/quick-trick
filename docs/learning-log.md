@@ -67,3 +67,6 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | ScriptableObject | A C# class whose instances are files in the project, edited in the Inspector and assigned to components by reference. Our terrain settings are one. | A typed `appsettings.json` section injected through `IOptions<T>` |
 | Mesh, vertex, UV | A mesh is a list of corner points (vertices) joined to triangles. A UV says which spot of a texture belongs to a corner. | An SVG path plus `background-position` |
 | Ring buffer of quads | A fixed number of rectangles where the oldest is overwritten by the newest. The board's track never grows in memory. | A capped log, or a virtualised list that reuses its rows |
+| Optical flow | How fast things move across the picture. Near things at the edge of the view move most, so poles beside the slope make the same speed feel faster. | Parallax scrolling |
+| Dolly zoom | Moving the camera closer while widening its view. The subject keeps its size and the surroundings stretch away. | None |
+| Time scale | A global factor on game time. 0 stands still, 0.3 is slow motion; code that must go on uses unscaled time. | Fake timers in Jest, but for the real app |
