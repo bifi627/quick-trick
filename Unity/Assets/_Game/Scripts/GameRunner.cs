@@ -42,9 +42,12 @@ public sealed class GameRunner : MonoBehaviour
     [SerializeField] private float checkerSize = 2f;
 
     private const float RailRise = 25f; // how fast the board climbs onto a rail; higher is quicker
+    private const float DropGravity = 30f; // m/s², for a rider who slides off the side of a ramp
     private const float MaxFrameSeconds = 0.1f; // a longer frame slows the game down instead of running a burst of steps
 
     public Simulation Sim { get; private set; }
+    /// <summary>The numbers of this run. To read only: the rules work on their own copy.</summary>
+    public GameConfig Config { get; private set; }
     public float SlopeHalfWidth => slopeHalfWidth;
     /// <summary>The running count of this run. Complete and saved once the run is over.</summary>
     public RunRecord Record { get; private set; }
@@ -56,7 +59,10 @@ public sealed class GameRunner : MonoBehaviour
     private double accumulator;
     private double pendingDrag;
     private Vector3 previous, current;
-    private float takeoff; // height the current jump started from: 0 on a ramp, the end of the rail after a rail
+    private float takeoff; // height the current jump started from: the ramp's lip or the end of the rail
+    private float dropSpeed;
+    private TrackObject ramp; // the one under the rider in the last step
+    private bool lifted;      // a ramp has held the rider above the arc of the jump
     private Quaternion previousPose, currentPose;
     private float overSeconds;
     private bool saved;
@@ -106,16 +112,19 @@ public sealed class GameRunner : MonoBehaviour
     /// <summary>Starts a run on a new random track, or on the given one, which is how a test gets a track it knows.</summary>
     public void StartRun(ITrackSource track = null)
     {
-        var config = new GameConfig();
+        Config = new GameConfig();
         var seed = (uint)Random.Range(int.MinValue, int.MaxValue); // a new track every run
         Debug.Log($"Track seed {seed}"); // rebuilds the same track when something looks wrong
         Record = new RunRecord { Seed = seed, Version = Application.version };
         BestBefore = RunLog.Best;
         saved = false;
-        Sim = new Simulation(config, track ?? new RowTrack(new SeededRandom(seed), config));
+        Sim = new Simulation(Config, track ?? new RowTrack(new SeededRandom(seed), Config));
         accumulator = 0;
         pendingDrag = 0;
         current = Vector3.zero;
+        dropSpeed = 0f;
+        ramp = null;
+        lifted = false;
         previous = current = Snapshot();
         previousPose = currentPose = Quaternion.identity;
         overSeconds = 0;
@@ -216,23 +225,46 @@ public sealed class GameRunner : MonoBehaviour
         }
     }
 
+    /// <summary>The height one step later of a rider who falls until this surface holds them.</summary>
+    private float Drop(float surface)
+    {
+        const float dt = (float)Simulation.FixedStepSeconds;
+        dropSpeed = current.y > surface ? dropSpeed + DropGravity * dt : 0f;
+        return Mathf.Max(surface, current.y - dropSpeed * dt);
+    }
+
     // ponytail: world position as float from the run start. Precise to a few mm at 30 km; shift the origin if runs get longer.
     private Vector3 Snapshot()
     {
         float height = 0f;
         if (Sim.State == RiderState.Air && Sim.AirTotal > 0)
         {
+            if (Sim.AirElapsed == 0) // just launched
+            {
+                lifted = false;
+                if (ramp != null) takeoff = (float)Config.RampTop(ramp, ramp.Z); // the rider has already passed the lip
+            }
             float t = (float)(Sim.AirElapsed / Sim.AirTotal);
             float top = jumpGravity * (float)(Sim.AirTotal * Sim.AirTotal) / 8f;
             height = 4f * top * t * (1f - t) + takeoff * (1f - t);
-            // A jump onto a rail ends on the beam, not in the snow under it.
+            // A jump onto a rail or a ramp ends on it, not in the snow under it.
             if (Sim.RailUnder() is TrackObject below) height = Mathf.Max(height, TrackView.RailTop(below, Sim.Distance));
+            // A low pass over a ramp is held up by it, and falls from its lip back to the arc.
+            ramp = Sim.RampUnder();
+            float surface = ramp == null ? 0f : (float)Config.RampTop(ramp, Sim.Distance);
+            float held = lifted ? Drop(surface) : surface;
+            lifted = held > height;
+            height = Mathf.Max(height, held);
         }
         else
         {
+            ramp = Sim.Ramp;
+            lifted = false;
             // Getting on takes a few hundredths of a second instead of a jump up within one step.
             if (Sim.Rail is TrackObject rail)
                 height = Mathf.Lerp(current.y, TrackView.RailTop(rail, Sim.Distance), RailRise * (float)Simulation.FixedStepSeconds);
+            else
+                height = Drop(ramp == null ? 0f : (float)Config.RampTop(ramp, Sim.Distance));
             takeoff = height;
         }
         return new Vector3((float)Sim.X * slopeHalfWidth, height, (float)Sim.Distance);

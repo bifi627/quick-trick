@@ -5,7 +5,7 @@ using EventType = Game.Core.EventType;
 /// <summary>
 /// Poses the rider figure: one clear shape per trick, and a reaction to each landing and hit.
 /// <see cref="GameRunner"/> places the rider and turns the body through the trick; this moves the limbs,
-/// and carries the turn on when a landing cuts a trick short.
+/// and carries the turn on when a landing cuts a trick short. It also tilts the whole rider with the ground and into turns.
 /// </summary>
 public sealed class RiderView : MonoBehaviour
 {
@@ -22,6 +22,11 @@ public sealed class RiderView : MonoBehaviour
     [SerializeField] private float wobbleSeconds = 0.7f;
     [SerializeField] private float fallSeconds = 0.7f;
     [SerializeField] private float blinksPerSecond = 7f;
+
+    [Header("Board")]
+    [Tooltip("Degrees the rider leans into a turn per metre per second of sideways speed.")]
+    [SerializeField] private float leanPerSpeed = 2.5f;
+    [SerializeField] private float maxLean = 25f, maxTurn = 35f;
 
     // Figure measures in metres; they match the parts in the scene.
     private const float StandHeight = 0.76f, CrouchHeight = 0.36f; // hips above the feet
@@ -62,18 +67,21 @@ public sealed class RiderView : MonoBehaviour
 
     private Simulation shownRun;
     private Renderer[] parts;
-    private Transform body;
+    private Transform rider, body;
     private Pose pose;
     private float lift;             // in the air a crouch pulls the board up instead of the hips down
     private Reaction reaction;
     private float reactionTime;
     private bool wasHit;
+    private Vector3 tilt;           // of the whole rider, in degrees: nose down, turn right, lean left
+    private Vector3 lastPosition;
     private Quaternion shownTurn;   // body and figure together, as last drawn
     private Quaternion cutTurn;     // the turn a landing cut short
 
     private void Awake()
     {
         body = figure.parent;
+        rider = body.parent;
         parts = figure.GetComponentsInChildren<Renderer>();
     }
 
@@ -89,6 +97,8 @@ public sealed class RiderView : MonoBehaviour
             reaction = Reaction.None;
             wasHit = false;
             shownTurn = Quaternion.identity;
+            tilt = Vector3.zero;
+            lastPosition = rider.position;
         }
         reactionTime += Time.deltaTime;
         foreach (GameEvent e in sim.Events) React(e);
@@ -98,6 +108,7 @@ public sealed class RiderView : MonoBehaviour
         lift = Mathf.Lerp(lift, sim.State == RiderState.Air ? 1f : 0f, follow);
         PlaceLimbs();
         Turn();
+        Tilt(sim);
 
         if (sim.Invulnerable <= 0) wasHit = false;
         bool hidden = wasHit && reaction != Reaction.Fall && sim.State == RiderState.Ground
@@ -161,6 +172,34 @@ public sealed class RiderView : MonoBehaviour
         legBack.localRotation = Quaternion.Euler(0f, 0f, spread) * Quaternion.Euler(-bend, 0f, 0f);
         shinFront.localRotation = shinBack.localRotation = Quaternion.Euler(2f * bend, 0f, 0f);
         figure.localPosition = new Vector3(0f, (StandHeight - height) * lift, 0f);
+    }
+
+    /// <summary>Lays the board on the ramp or rail under it, and turns it the way the rider is drawn moving.</summary>
+    private void Tilt(Simulation sim)
+    {
+        float dt = Time.deltaTime;
+        if (dt <= 0f) return;
+        Vector3 speed = (rider.position - lastPosition) / dt;
+        lastPosition = rider.position;
+
+        bool falling = reaction == Reaction.Fall, onSlope = sim.Ramp != null || sim.Rail != null;
+        float forward = Mathf.Max(speed.z, 5f); // a rider who hardly moves would spin on the spot
+        Vector3 target = Vector3.zero;
+        if (sim.Ramp is TrackObject ramp)
+            target.x = -Mathf.Atan2((float)runner.Config.RampTop(ramp, ramp.Z), (float)runner.Config.RampLength) * Mathf.Rad2Deg;
+        else if (sim.Rail is TrackObject rail)
+            target.x = -Mathf.Atan2(TrackView.RailTop(rail, rail.Z + rail.Length) - TrackView.RailTop(rail, rail.Z), (float)rail.Length) * Mathf.Rad2Deg;
+        if (sim.State == RiderState.Ground && !falling)
+        {
+            target.y = Mathf.Clamp(Mathf.Atan2(speed.x, forward) * Mathf.Rad2Deg, -maxTurn, maxTurn);
+            target.z = Mathf.Clamp(-speed.x * leanPerSpeed, -maxLean, maxLean);
+        }
+        // The nose follows a ramp at once and comes down slowly after the lip.
+        tilt.x = Mathf.Lerp(tilt.x, target.x, 1f - Mathf.Exp(-(onSlope ? 40f : 5f) * dt));
+        float turn = 1f - Mathf.Exp(-12f * dt); // slow enough to swallow the finger's jitter
+        tilt.y = Mathf.Lerp(tilt.y, target.y, turn);
+        tilt.z = Mathf.Lerp(tilt.z, target.z, turn);
+        rider.rotation = Quaternion.Euler(tilt);
     }
 
     /// <summary>Turns the whole figure for a fall or a wobble, starting from wherever the cut trick left it.</summary>

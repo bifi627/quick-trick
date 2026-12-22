@@ -40,8 +40,10 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 - Each ramp gets its own airtime, 80% to 120% of its size's base, and is drawn taller the more air it gives. The player reads the ramp's height.
 - Hit quality: `off = |ramp.x - rider.x| / (ramp.half + 0.055)`. Within the centre 25% the jump gets full air ("Perfect"). From there air falls linearly to 60% at the edge. Up to 0.65 is "Good", beyond is "Edge".
 - Speed matters: `air = rampAir * (0.55 + 0.45 * min(1.1, speed / cruise)) * hit`. A rider who just crashed and is slow gets less air.
+- **The ramp has a body** (Dennis, December 2026; the prototype only knows the lip). It is 3 m long and rises to 0.7 m per second of airtime at the lip. The rider gets on at its low front end, rides up and jumps at the lip. Airtime stays the number above, it does not follow from speed and angle: it is the budget the game is balanced around.
+- **From the side** the board gets onto the ramp where it is at most 0.3 m high. Above that the side is a wall: a crash, and no jump. A protected rider passes through it, also without a jump. Sliding off the side of a ramp ends in the snow, without a jump and without harm. A rider who comes down on a ramp rides it to its lip. A jump with 0.25 s or less left at a ramp's lip has come down on it too: it lands there and the ramp launches the rider again. The tricks of that jump still get the air it had left. With more left, the rider flies over.
 - Large ramps are guarded by a rock on each side (0.32 either way).
-- **The ramp wins.** A rider who touches a ramp and a hazard in the same step is launched and does not crash. Clipping the ramp counts as taking it. The guard rocks overlap a large ramp's edge by a narrow strip (about 0.025), and this rule is what makes that strip an edge-quality jump. Pinned by a test in `Game.Core.Tests`.
+- **The ramp wins.** A rider who is on a ramp and touches a hazard in the step that reaches the lip is launched and does not crash. A rider who only then steers in from the snow is not on the ramp and crashes. The guard rocks overlap a large ramp's edge by a narrow strip (about 0.025), and this rule is what makes that strip an edge-quality jump. Pinned by a test in `Game.Core.Tests`.
 
 ## Tricks and the air budget (M1)
 
@@ -81,10 +83,18 @@ Worked examples (medium ramp, multiplier 1), all confirmed in `reference/golden/
 ## Health and failure (M1)
 
 - 3 hearts per run. A bail or a crash costs one. At zero the run ends.
-- On a hit: multiplier back to 1, open combo lost, speed halved, 0.6 s stumble (weak steering, no speed recovery), 1.5 s in which nothing can crash the rider.
+- On a hit: multiplier back to 1, open combo lost, 0.6 s stumble (weak steering, no speed recovery), 1.5 s in which nothing can crash the rider: they pass through obstacles. A bail halves the speed; what a crash does to it is below.
 - Crashes only happen on the ground. Nothing can hurt the rider in the air (a known weakness).
 - **Soft start:** in a player's first ever run, the first 2 bails cost no heart. Milestone 1 replaces this with the guided start.
 - Hearts are not regained through tricks. That was tried and was too easy to farm.
+
+### What a crash does to the movement
+
+Decided by Dennis in December 2026; the prototype halves the speed and passes through the obstacle. It depends on where the obstacle is hit. `off` is 0 for a head-on hit and 1 for a mere touch at the edge:
+
+- `speed = speed * off² - 4 * (1 - off²)`: a rider keeps the speed that runs along the surface. Head-on they slide back about 1 m and start again from standing.
+- They are pushed to the side they hit on, by up to 0.25 of the slope's half-width (most at `off` = 0.7).
+- Rocks and trees are round: `off = |obstacle.x - rider.x| / (obstacle.half + 0.055)`. A barrier is flat, so everything but its two ends is head-on. The side of a ramp or rail always counts as 0.9 and stops the rider there.
 
 ## Collectables (M1: coins; later: heart pickups if needed)
 
@@ -105,13 +115,13 @@ Worked examples (medium ramp, multiplier 1), all confirmed in `reference/golden/
 Decided by Dennis in December 2026. The rules differ from the prototype where marked.
 
 - **Getting on:** riding over a rail's front end, or landing on it anywhere along its length. The rider locks to the rail and slides to its middle. A little beside the edge still counts (0.088 from the edge, against 0.055 for touching anything else). A stumbling rider does not get on and rides past unharmed.
-- **The side is an obstacle** (prototype: the side catches the rider too). Steering into it on the snow is a crash. Only the moment of touching counts, so one touch costs one heart, and a touch while invulnerable costs none.
+- **The side is an obstacle** (prototype: the side catches the rider too). Steering into it on the snow is a crash that pushes the rider off it. Only the moment of touching counts, so one touch costs one heart, and a touch while invulnerable costs none.
 - **On the rail** nothing can hurt the rider, steering does nothing and there is no way off before the end. Coins on the rail are collected. A trick cannot be queued; a swipe held on the rail fires at the pop.
 - Grinding earns 12 points per metre into the open combo and **keeps the combo open**: tricks from the jump before and the jump after bank together, and repeats count across the rail. The landing on the rail is judged like any other: sloppy and bail do not get on.
 - **The end pops the rider into a jump, longer for longer rails** (prototype: always 0.8 s): 0.6 s for a rail of 14 m, rising to 1.2 s from 40 m on, times the speed factor of ramps. A Flip fits from about 25 m. The rail climbs toward its end and ends higher the more air it gives, as ramps do.
 - **The risk is the open combo.** A sloppy landing or a bail after the pop loses all of it, rail points included. Grinding itself cannot fail.
 - A combo of rails alone pays its points times the multiplier but does not raise the multiplier (prototype: it does).
-- A ramp and a rail's front end touched in the same step launch the rider; a rail and a hazard touched in the same step mount the rail.
+- A ramp's lip, for a rider on that ramp, and a rail's front end touched in the same step launch the rider; a rail and a hazard touched in the same step mount the rail.
 
 ## Rush (later)
 
@@ -146,12 +156,12 @@ Status: **decided** means Dennis has confirmed it as a rule. **Undecided** means
 
 | Behaviour | Status | Note |
 | --- | --- | --- |
-| A ramp and a hazard touched in the same step launch the rider | Undecided | See "Ramps and airtime". Forgiving at the edge of a guarded ramp. |
+| A ramp and a hazard touched in the same step launch the rider | Undecided | Only a rider who is on the ramp, see "Ramps and airtime". Forgiving at the edge of a guarded ramp. |
 | A hazard crossed in the air does not hurt | Weakness | Known weakness 2. |
 | A coin is collected in the air | Undecided | Coins can be placed along a jump's flight path as a reward. |
 | A hazard passed while invulnerable is passed for good | Undecided | Objects are only checked at the moment they are crossed. A hit cannot be followed by a second hit from the same obstacle. |
 | Two hazards touched in the same step cost one heart | Undecided | |
-| A ramp still launches a stumbling rider, but with less air | Undecided | A crash just before a ramp gives a short jump, which makes a queued trick risky. The player gets no warning. |
+| A ramp still launches a stumbling rider, but with less air | Undecided | A glancing crash just before a ramp gives a short jump, which makes a queued trick risky. The player gets no warning. After a head-on crash the stumble is over before the rider moves on. |
 | A trick cannot be queued on the ground | Undecided | A swipe made a moment before the ramp is dropped. Buffering such an input would be kinder; players may read the drop as a missed input. |
 | The queue limit counts waiting tricks, not tricks per jump | Undecided | With a limit of 6, a long jump can hold more than 6 tricks in total. |
 | A trick finished by the grace window scores but fires no trick event | Undecided | Likely a bug for step 5: the presentation layer is never told the last trick finished. |
