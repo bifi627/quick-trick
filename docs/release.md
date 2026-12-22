@@ -2,6 +2,8 @@
 
 Every merge to `main` that changes the game builds a signed app bundle (AAB) and uploads it to Google Play's **internal testing** track (`.github/workflows/release.yml`). Testers get it as a normal Play Store update. The track takes up to 100 testers.
 
+The workflow has three jobs: `check` (secrets, keystore password, access to Play, `dotnet test`; about a minute), `build` (15 to 20 minutes without a cache) and `upload`. If only `upload` failed, "Re-run failed jobs" repeats it without a new build.
+
 Checked against the documentation of Google Play, GameCI and `r0adkll/upload-google-play` on 2026-12-22.
 
 ## Versions
@@ -51,6 +53,8 @@ gh secret set ANDROID_KEYSTORE_PASS
 3. Play Console, Users and permissions: "Invite new users" with the service account's email address. Under App permissions, add this app only, with "Release apps to testing tracks".
 4. In PowerShell: `Get-Content key.json -Raw | gh secret set PLAY_SERVICE_ACCOUNT_JSON`. Check it with `gh secret list`, then delete the file.
 
+If the `check` job says "Play refused", the key itself is fine: Google accepted the sign-in. "The caller does not have permission" means that the account's access from step 3 is missing, or is new and not active yet, which can take a day or more.
+
 ## Draft or completed
 
 Until Google has reviewed the app once, Play accepts only **draft** releases from CI: the build arrives, and someone presses the button in Play Console to send it out. To get rid of that step, finish the setup tasks on the app's dashboard and get one release reviewed, then:
@@ -59,4 +63,4 @@ Until Google has reviewed the app once, Play accepts only **draft** releases fro
 
 ## Without CI
 
-If the build in CI fails (the Unity licence is the usual reason), build the AAB in the editor: Project Settings, Player, Publishing Settings, pick the keystore and enter its password; Build Profiles, Android, "Build App Bundle". Raise the "Bundle Version Code" above the last one in Play Console. Afterwards start new runs of the workflow instead of re-running a failed one: a re-run keeps its number, which may now be taken. Do not commit those settings.
+If the build in CI fails (the Unity licence is the usual reason), build the AAB in the editor: Project Settings, Player, Publishing Settings, pick the keystore and enter its password; Build Profiles, Android, "Build App Bundle". Raise the "Bundle Version Code" above the last one in Play Console. Afterwards start new runs of the workflow instead of re-running an old one: a re-run keeps its number, which may now be taken. Do not commit those settings.
