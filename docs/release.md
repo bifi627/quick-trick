@@ -53,7 +53,7 @@ gh secret set ANDROID_KEYSTORE_PASS
 3. Play Console, Users and permissions: "Invite new users" with the service account's email address. Under App permissions, add this app only, with "Release apps to testing tracks".
 4. In PowerShell: `Get-Content key.json -Raw | gh secret set PLAY_SERVICE_ACCOUNT_JSON`. Check it with `gh secret list`, then delete the file.
 
-If the `check` job says "Play refused", the key itself is fine: Google accepted the sign-in. "The caller does not have permission" means that the account's access from step 3 is missing, or is new and not active yet, which can take a day or more.
+If the `check` job shows "The caller does not have permission", the key itself is fine: Google accepted the sign-in. The account's access from step 3 is missing, or is new and not active yet: on the first evening it took an hour or two, and it can take a day.
 
 ## Draft or completed
 

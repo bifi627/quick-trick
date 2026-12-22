@@ -27,6 +27,13 @@ jobs:
     outputs:
       has-play-key: ${{ steps.secrets.outputs.has-play-key }}
     steps:
+      # The tests come first, so that no test package runs next to the keys the later steps write to disk.
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test
+
       - name: Check that the secrets are set
         id: secrets
         env:
@@ -60,14 +67,8 @@ jobs:
           gcloud auth activate-service-account --quiet --key-file="$RUNNER_TEMP/play.json"
           token=$(gcloud auth print-access-token --scopes=https://www.googleapis.com/auth/androidpublisher)
           edits="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$PACKAGE/edits"
-          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $token" -H 'Content-Length: 0' -o edit.json "$edits" || { cat edit.json; echo "::error::Signed in, but Play refused: see docs/release.md, Uploads from CI"; exit 1; }
-          curl -sS --fail-with-body -X DELETE -H "Authorization: Bearer $token" "$edits/$(jq -r .id edit.json)"
-
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-      - run: dotnet test
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $token" -H 'Content-Length: 0' -o edit.json "$edits" || { cat edit.json || true; echo "::error::Signed in, but Play refused or did not answer: see docs/release.md, Uploads from CI"; exit 1; }
+          curl -sS --fail-with-body -X DELETE -H "Authorization: Bearer $token" "$edits/$(jq -r .id edit.json)" || echo "::warning::The test edit was not deleted; it expires by itself"
 
   build:
     needs: check
