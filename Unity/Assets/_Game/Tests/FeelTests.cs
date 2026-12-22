@@ -19,7 +19,7 @@ public sealed class FeelTests
         yield return new WaitForEndOfFrame();
         var runner = Object.FindAnyObjectByType<GameRunner>();
         var sound = Object.FindAnyObjectByType<SoundView>();
-        var snow = Object.FindAnyObjectByType<ParticleSystem>();
+        var snow = GameObject.Find("Snow").GetComponent<ParticleSystem>(); // by name: the streaks are particles too
         float view = Camera.main.fieldOfView;
 
         while (runner.Sim.State != RiderState.Air) yield return new WaitForEndOfFrame();

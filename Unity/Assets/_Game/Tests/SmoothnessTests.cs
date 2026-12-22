@@ -24,6 +24,7 @@ public sealed class SmoothnessTests
     public IEnumerator A_hands_off_run_moves_evenly_through_the_first_jump()
     {
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        Object.FindAnyObjectByType<SpeedFeel>().strength.view = 0f; // the camera comes closer with speed on purpose; this is about unwanted movement
         Time.captureDeltaTime = FrameSeconds; // every frame counts as the same time, however long it really took
         yield return null;
         yield return null;

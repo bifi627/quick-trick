@@ -10,6 +10,7 @@ using EventType = Game.Core.EventType;
 public sealed class RiderView : MonoBehaviour
 {
     [SerializeField] private GameRunner runner;
+    [SerializeField] private SpeedFeel speed;
 
     [Header("Figure (all under Body)")]
     [SerializeField] private Transform figure;
@@ -54,6 +55,7 @@ public sealed class RiderView : MonoBehaviour
     }
 
     private static readonly Pose Ride = new Pose(0.3f, 18f, 35f, 45f);
+    private static readonly Pose Tuck = new Pose(0.85f, 50f, 20f, 25f, 25f); // against the wind, at full speed
     private static readonly Pose Float = new Pose(0.4f, 12f, 65f, 75f);
     private static readonly Pose Grab = new Pose(1f, 60f, 10f, 150f, 60f);  // one hand on the board, the other up
     private static readonly Pose Spin = new Pose(0f, 0f, 90f, 90f);         // tall, arms wide
@@ -152,7 +154,7 @@ public sealed class RiderView : MonoBehaviour
             Reaction.Wobble when reactionTime < wobbleSeconds => new Pose(0.6f, 25f,
                 100f + 50f * Mathf.Sin(reactionTime * 25f), 100f - 50f * Mathf.Sin(reactionTime * 25f)),
             Reaction.Fall => Fall,
-            _ => Ride,
+            _ => Pose.Lerp(Ride, Tuck, speed.Rush * speed.strength.pose),
         };
     }
 

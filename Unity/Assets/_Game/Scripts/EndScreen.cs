@@ -54,11 +54,11 @@ public sealed class EndScreen : MonoBehaviour
 
     private void Fill(RunRecord run)
     {
-        bool best = run.Score > runner.BestBefore;
-        title.text = best ? "NEW BEST" : "RUN OVER";
+        bool best = runner.Counts && run.Score > runner.BestBefore;
+        title.text = best ? "NEW BEST" : runner.Counts ? "RUN OVER" : "TEST RUN";
         title.EnableInClassList("good", best);
         score.text = run.Score.ToString();
-        gap.text = best ? "" : run.Score == runner.BestBefore ? "Level with your best" : $"{runner.BestBefore - run.Score} short of your best";
+        gap.text = !runner.Counts ? "Not saved" : best ? "" : run.Score == runner.BestBefore ? "Level with your best" : $"{runner.BestBefore - run.Score} short of your best";
         why.text = run.EndedBy == "Bail" ? $"Bailed: the tricks needed {run.ShortBy:0.00} s more air" : $"Hit a {run.EndedBy.ToLowerInvariant()}";
         share.text = "SHARE RESULTS";
 

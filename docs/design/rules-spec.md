@@ -21,7 +21,7 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 - Cruise speed starts at 20 m/s and rises by 0.008 m/s per metre travelled until it reaches 44 m/s (at 3,000 m). After that it keeps rising by 0.005 m/s per metre with no ceiling, so every run ends eventually.
 - Actual speed eases toward cruise speed: `speed += (target - speed) * min(1, dt * 1.5)`. It does not recover while stumbling.
 - Score gains 1 point per metre travelled.
-- Every 500 m a "faster" event fires (used for a small on-screen notice).
+- Every 500 m a "faster" event fires (the prototype showed a small notice; our game plays a sound and a short speed effect instead).
 
 ## Steering (M1)
 

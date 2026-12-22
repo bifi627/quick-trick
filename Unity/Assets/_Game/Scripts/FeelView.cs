@@ -15,6 +15,7 @@ public sealed class FeelView : MonoBehaviour
     [SerializeField] private CinemachineFollow follow;
     [SerializeField] private ParticleSystem snow;
     [SerializeField] private GroundView ground;
+    [SerializeField] private SpeedFeel speed;
 
     [Header("Camera")]
     [Tooltip("Degrees the camera rolls into the hardest turn.")]
@@ -23,6 +24,8 @@ public sealed class FeelView : MonoBehaviour
     [SerializeField] private float airZoom = 5f;
     [Tooltip("Metres and degrees the camera jumps at full shake.")]
     [SerializeField] private float shakeMetres = 0.25f, shakeDegrees = 1.5f;
+    [Tooltip("At full rush: degrees the view widens, share of its distance the camera comes closer, and share of the full shake it trembles.")]
+    [SerializeField] private float rushZoom = 14f, rushCloser = 0.18f, rushTremble = 0.05f;
 
     [Header("Slow motion after a bail or crash")]
     [SerializeField] private float slowSeconds = 0.25f;
@@ -38,13 +41,14 @@ public sealed class FeelView : MonoBehaviour
     [SerializeField] private float spray = 25f, carveSpray = 120f;
 
     private Simulation shownRun;
-    private float fov, height, lean, zoom, shake, slowLeft, sprayDue;
+    private Vector3 offset;
+    private float fov, lean, zoom, shake, slowLeft, sprayDue;
     private double lastX;
 
     private void Awake()
     {
         fov = cam.Lens.FieldOfView;
-        height = follow.FollowOffset.y;
+        offset = follow.FollowOffset;
     }
 
     private void OnDisable() => Time.timeScale = 1f; // global: must not outlive this scene
@@ -65,7 +69,7 @@ public sealed class FeelView : MonoBehaviour
         float real = Time.unscaledDeltaTime;
         slowLeft -= real;
         shake = Mathf.Max(0f, shake - real * 3f);
-        Time.timeScale = slowLeft > 0f ? slowScale : 1f;
+        Time.timeScale = runner.Paused ? 0f : slowLeft > 0f ? slowScale : 1f;
 
         float dt = Time.deltaTime;
         float sideSpeed = dt > 0f ? (float)(sim.X - lastX) / dt : 0f; // slope half-widths per second
@@ -73,9 +77,12 @@ public sealed class FeelView : MonoBehaviour
         lean = Mathf.Lerp(lean, Mathf.Clamp(sideSpeed / 2f, -1f, 1f), 1f - Mathf.Exp(-10f * dt));
         zoom = Mathf.Lerp(zoom, sim.State == RiderState.Air ? airZoom : 0f, 1f - Mathf.Exp(-5f * dt));
 
-        cam.Lens.Dutch = -lean * leanDegrees + Random.Range(-1f, 1f) * shake * shakeDegrees;
-        cam.Lens.FieldOfView = fov + zoom;
-        follow.FollowOffset.y = height + Random.Range(-1f, 1f) * shake * shakeMetres;
+        float rush = Mathf.Min(speed.Rush * speed.strength.view, 2.5f);
+        float jolt = runner.Paused ? 0f : shake + Mathf.Max(0f, rush - 0.6f) * rushTremble;
+        cam.Lens.Dutch = -lean * leanDegrees + Random.Range(-1f, 1f) * jolt * shakeDegrees;
+        cam.Lens.FieldOfView = fov + zoom + rush * rushZoom;
+        // Closer along the same line, so the rider keeps their place in the picture.
+        follow.FollowOffset = offset * (1f - rush * rushCloser) + Vector3.up * (Random.Range(-1f, 1f) * jolt * shakeMetres);
 
         if (sim.State == RiderState.Grind)
         {
@@ -84,9 +91,10 @@ public sealed class FeelView : MonoBehaviour
                 Emit(new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(0.5f, 2.5f), -3f), sparkColor);
         }
         if (sim.State != RiderState.Ground || sim.Stumble > 0) return;
-        sprayDue += (spray + carveSpray * Mathf.Abs(lean)) * dt;
+        float plume = speed.Rush * speed.strength.plume;
+        sprayDue += (spray + carveSpray * Mathf.Abs(lean)) * (1f + 3f * plume) * dt;
         for (; sprayDue >= 1f; sprayDue--)
-            Emit(new Vector3(-lean * 3f + Random.Range(-0.6f, 0.6f), Random.Range(0.8f, 2f), 0f), ground.Look.spray);
+            Emit(new Vector3(-lean * 3f + Random.Range(-0.6f, 0.6f), Random.Range(0.8f, 2f) + plume, 0f), ground.Look.spray, 1f + plume);
     }
 
     private void React(GameEvent e)
@@ -114,7 +122,7 @@ public sealed class FeelView : MonoBehaviour
     }
 
     /// <summary>One flake at the board. It keeps most of the rider's speed, or it would be out of the picture at once.</summary>
-    private void Emit(Vector3 velocity, Color color)
+    private void Emit(Vector3 velocity, Color color, float longer = 1f)
     {
         velocity.z += (float)runner.Sim.Speed * 0.8f;
         snow.Emit(new ParticleSystem.EmitParams
@@ -123,7 +131,7 @@ public sealed class FeelView : MonoBehaviour
             velocity = velocity,
             startColor = color,
             startSize = Random.Range(0.06f, 0.16f),
-            startLifetime = Random.Range(0.3f, 0.6f),
+            startLifetime = Random.Range(0.3f, 0.6f) * longer,
         }, 1);
     }
 }
