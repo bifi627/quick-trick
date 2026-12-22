@@ -35,9 +35,13 @@ jobs:
         run: |
           echo "name=$(sed -nE 's/^  bundleVersion: ([0-9]+\.[0-9]+).*/\1/p' Unity/ProjectSettings/ProjectSettings.asset).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
+      # Without Bee: a signed build writes the keystore password there in plain text, and in a public
+      # repository any pull request can read the caches of main. The /* is needed for the exclusion to work.
       - uses: actions/cache@v6
         with:
-          path: Unity/Library
+          path: |
+            Unity/Library/*
+            !Unity/Library/Bee
           key: Library-Android-${{ hashFiles('Unity/ProjectSettings/ProjectVersion.txt', 'Unity/Packages/packages-lock.json', 'Unity/Assets/**', 'Game.Core/**') }}
           restore-keys: Library-Android-
 
@@ -60,6 +64,13 @@ jobs:
           androidKeyaliasName: upload
           androidKeyaliasPass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
 
+      # Fails the job, and a failed job saves no cache.
+      - name: Check that the cache holds no password
+        env:
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          if sudo grep -rlaF --exclude-dir=Bee -e "$PASS" Unity/Library; then exit 1; fi
+
       - uses: actions/upload-artifact@v7
         with:
           name: quicktrick-${{ steps.version.outputs.name }}
@@ -67,11 +78,11 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # Release notes: the subject of the merged commit. Play allows 500 characters.
-      - if: env.HAS_PLAY_KEY == 'true'
+      # Testers only get what is on main. Release notes: the subject of the merged commit; Play allows 500 characters.
+      - if: env.HAS_PLAY_KEY == 'true' && github.ref == 'refs/heads/main'
         run: mkdir whatsnew && git log -1 --format=%s | cut -c1-500 > whatsnew/whatsnew-en-US
 
-      - if: env.HAS_PLAY_KEY == 'true'
+      - if: env.HAS_PLAY_KEY == 'true' && github.ref == 'refs/heads/main'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

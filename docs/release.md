@@ -23,6 +23,17 @@ Repository settings, Secrets and variables, Actions; or `gh secret set NAME`, wh
 
 Play signs what testers install with a key Google keeps; ours only proves that an upload comes from us. If it is lost, request an upload key reset on the Play app signing page of Play Console; the app is not lost.
 
+### Creating the upload keystore
+
+In PowerShell; `keytool` asks for a new password. Back up the file and the password outside the repository.
+
+```powershell
+mkdir "$HOME\keys" -Force
+& "C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Data\PlaybackEngines\AndroidPlayer\OpenJDK\bin\keytool.exe" -genkeypair -keystore "$HOME\keys\quicktrick-upload.jks" -alias upload -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=BiFi Games"
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\keys\quicktrick-upload.jks")) | gh secret set ANDROID_KEYSTORE_BASE64
+gh secret set ANDROID_KEYSTORE_PASS
+```
+
 ## Once: first release
 
 1. Set the first four secrets. In GitHub: Actions, Release, "Run workflow".
@@ -36,7 +47,7 @@ Play signs what testers install with a key Google keeps; ours only proves that a
 1. In [Google Cloud](https://console.cloud.google.com), create a project and enable the "Google Play Android Developer API".
 2. IAM and admin, Service accounts: create one without any roles. Under Keys, add a JSON key; the file downloads.
 3. Play Console, Users and permissions: "Invite new users" with the service account's email address. Under App permissions, add this app only, with "Release apps to testing tracks".
-4. `gh secret set PLAY_SERVICE_ACCOUNT_JSON < key.json`, then delete the file.
+4. In PowerShell: `Get-Content key.json -Raw | gh secret set PLAY_SERVICE_ACCOUNT_JSON`. Check it with `gh secret list`, then delete the file.
 
 ## Draft or completed
 

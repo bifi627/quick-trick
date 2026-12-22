@@ -94,7 +94,7 @@ Each step ends with something that runs. Follow `docs/learning-guide.md` through
 ### 8. Distribution
 
 - Package name, keystore, Google Play internal testing, first build sent to friends (`docs/release.md`).
-- CI builds and uploads every merge to `main`.
+- CI builds and uploads every merge to `main` that changes the game.
 
 *Milestone done when:* friends have the build, and their run records and comments are back.
 
