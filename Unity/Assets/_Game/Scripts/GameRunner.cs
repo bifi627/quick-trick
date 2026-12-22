@@ -171,7 +171,11 @@ public sealed class GameRunner : MonoBehaviour
     /// </summary>
     private void ReadTouches()
     {
-        if (Paused) return;
+        if (Paused)
+        {
+            steerTouch = -1; // a finger that stays down must not steer by what it moved meanwhile
+            return;
+        }
         bool steering = false;
         foreach (Touch touch in Touch.activeTouches)
         {

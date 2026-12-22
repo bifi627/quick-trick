@@ -14,7 +14,7 @@ public sealed class SpeedMenu : MonoBehaviour
 
     private VisualElement panel;
     private Button open;
-    private bool startChanged;
+    private float startBefore; // the start setting when the menu was opened
 
     private void OnEnable()
     {
@@ -34,7 +34,7 @@ public sealed class SpeedMenu : MonoBehaviour
         Effect("Rider pose", () => s.pose, v => s.pose = v);
         Effect("Kick every 500 m", () => s.kick, v => s.kick = v);
         Row("Start speed as at", new[] { 0f, 1000f, 2000f, 3000f }, m => $"{m:0} m", () => runner.StartMetres,
-            v => { runner.StartMetres = v; startChanged = true; });
+            v => runner.StartMetres = v);
         panel.Add(new Button(() => Show(false)) { name = "speed-close", text = "PLAY" });
         Show(false);
     }
@@ -51,9 +51,8 @@ public sealed class SpeedMenu : MonoBehaviour
         panel.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
         open.style.display = shown ? DisplayStyle.None : DisplayStyle.Flex;
         runner.Paused = shown;
-        if (shown || !startChanged) return;
-        startChanged = false;
-        runner.StartRun();
+        if (shown) startBefore = runner.StartMetres;
+        else if (runner.StartMetres != startBefore) runner.StartRun();
     }
 
     private void Effect(string label, Func<float> get, Action<float> set) =>

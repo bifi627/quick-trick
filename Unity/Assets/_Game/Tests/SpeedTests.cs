@@ -54,16 +54,17 @@ public sealed class SpeedTests
         Time.captureDeltaTime = 1f / 20f;
         while (runner.Sim.Distance < 495) yield return null;
         Time.captureDeltaTime = 1f / 60f;
-        float before = speed.Rush, most = 0f;
+        float before = speed.Rush, last = before, most = 0f;
         for (float s = 0f; s < 3f; s += Time.deltaTime)
         {
-            yield return null;
-            Assert.That(speed.Rush - most, Is.LessThan(0.6f), "eased, not a jump");
-            most = Mathf.Max(most, speed.Rush);
+            yield return new WaitForEndOfFrame();
+            Assert.That(speed.Rush - last, Is.LessThan(0.1f), "eased, not a jump");
+            Assert.That(popup.ClassListContains("show"), Is.False, "no word");
+            last = speed.Rush;
+            most = Mathf.Max(most, last);
         }
         Assert.That(most, Is.GreaterThan(before + 0.25f), "the kick");
         Assert.That(speed.Rush, Is.LessThan(before + 0.05f), "is over again");
-        Assert.That(popup.ClassListContains("show"), Is.False);
     }
 
     [UnityTest]

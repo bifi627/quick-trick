@@ -106,7 +106,7 @@ public sealed class SpeedFeel : MonoBehaviour
         for (; streakDue >= 1f; streakDue--)
             streaks.Emit(new ParticleSystem.EmitParams
             {
-                position = new Vector3(cam.x + Random.Range(1.5f, 5f) * (Random.value < 0.5f ? -1f : 1f), Random.Range(1f, 8f), cam.z + ahead),
+                position = new Vector3(cam.x + Random.Range(1.5f, 5f) * (Random.value < 0.5f ? -1f : 1f), cam.y + Random.Range(-5f, 2f), cam.z + ahead),
                 velocity = Vector3.back * against,
                 startColor = ground.Look.spray,
                 startSize = 0.03f,
