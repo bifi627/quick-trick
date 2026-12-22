@@ -32,7 +32,8 @@ jobs:
 
       # 0.1.0 in the project settings and run 12 become version 0.1.12. GameCI turns that into version code 1012.
       - id: version
-        run: echo "name=$(sed -nE 's/^  bundleVersion: ([0-9]+\.[0-9]+).*/\1/p' Unity/ProjectSettings/ProjectSettings.asset).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "name=$(sed -nE 's/^  bundleVersion: ([0-9]+\.[0-9]+).*/\1/p' Unity/ProjectSettings/ProjectSettings.asset).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@v6
         with:
