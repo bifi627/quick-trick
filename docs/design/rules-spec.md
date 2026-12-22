@@ -25,7 +25,8 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 
 ## Steering (M1)
 
-- On the ground the drag input moves the rider directly. The prototype scales finger travel by 1.3 (rider moves 1.3 slope-half-widths per screen-half-width of finger travel). While stumbling, steering works at 40%.
+- The drag input moves a point, and the board chases it (prototype: the drag moves the rider directly). The board has weight: it speeds up and brakes sideways by at most 62.5 slope half-widths per second squared (250 m/s²) and eases into the last bit of the way, `speed = 30 * gap`. So it starts late, glides on for a moment when the finger stops, arrives exactly where the finger wanted it and never swings past. A sideways glide carries on through a takeoff; a crash or a rail ends it.
+- The prototype scales finger travel by 1.3 (rider moves 1.3 slope-half-widths per screen-half-width of finger travel). While stumbling, steering works at 40%.
 - In the air steering works at 70%. Players considered air steering essential.
 - `x` is clamped to the slope.
 

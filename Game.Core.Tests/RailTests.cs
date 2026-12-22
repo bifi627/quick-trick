@@ -3,13 +3,13 @@ using Game.Core;
 
 namespace Game.Core.Tests;
 
-/// <summary>Rails (docs/design/rules-spec.md, "Rails"). At a flat 20 m/s, so distances and airtimes can be worked out by hand.</summary>
+/// <summary>Rails (docs/design/rules-spec.md, "Rails"). At a flat 20 m/s and with a board that has no weight, so distances, airtimes and positions can be worked out by hand.</summary>
 public class RailTests
 {
     private const double Second = 20; // metres
 
     private static Simulation Sim(params TrackObject[] objects) =>
-        new(new GameConfig { MaxSpeed = 20, SpeedGain = 0, LateGain = 0 }, new FixedTrack(objects));
+        new(new GameConfig { MaxSpeed = 20, SpeedGain = 0, LateGain = 0, SteerFollow = 120, EdgeGrip = 1e9 }, new FixedTrack(objects));
     private static TrackObject Rail(double z, double length = 20, double x = 0, double air = 0.8) =>
         new(ObjectType.Rail, x, z, 0.07, air: air, length: length);
     private static TrackObject Ramp(double z, double air = 1.4) => new(ObjectType.Ramp, 0, z, 0.19, air: air);
