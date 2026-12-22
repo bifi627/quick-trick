@@ -36,7 +36,7 @@ gh secret set ANDROID_KEYSTORE_PASS
 
 ## Once: first release
 
-1. Set the first four secrets. In GitHub: Actions, Release, "Run workflow".
+1. Set the first four secrets, before the workflow first reaches `main`: every run without them fails. Later runs by hand: GitHub, Actions, Release, "Run workflow".
 2. Download the artifact `quicktrick-0.1.N` from the finished run and unzip it.
 3. Play Console: Test and release, Testing, Internal testing, "Create new release". Upload `quicktrick.aab`, then Next, Save and publish.
 4. On the Testers tab, tick the email list and copy the join link for the testers. The first time, it can take a few hours to work.

@@ -10,7 +10,7 @@ on:
 
 # One release at a time, in order: Play refuses a version code lower than the last one.
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
 
 permissions:
   contents: read
@@ -45,7 +45,7 @@ jobs:
           key: Library-Android-${{ hashFiles('Unity/ProjectSettings/ProjectVersion.txt', 'Unity/Packages/packages-lock.json', 'Unity/Assets/**', 'Game.Core/**') }}
           restore-keys: Library-Android-
 
-      # Third-party actions that see secrets are pinned to a commit: a tag can be moved.
+      # Third-party actions that see secrets are pinned to a commit: a tag can be moved. GameCI still fetches its CLI by tag.
       - uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -69,7 +69,9 @@ jobs:
         env:
           PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
-          if sudo grep -rlaF --exclude-dir=Bee -e "$PASS" Unity/Library; then exit 1; fi
+          code=0
+          sudo grep -rlaF --exclude-dir=Bee -e "$PASS" Unity/Library || code=$?
+          [ "$code" -eq 1 ] # 1 is "not found"; 0 is a match and 2 an unreadable file
 
       - uses: actions/upload-artifact@v7
         with:
