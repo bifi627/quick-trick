@@ -73,7 +73,8 @@ public class InheritedRulesTests
     [Test]
     public void A_ramp_still_launches_a_stumbling_rider_but_with_less_air()
     {
-        var sim = Sim(Rock(50), Ramp(55));
+        // A glancing hit without the push aside: slow, still stumbling and still in the middle of the ramp.
+        var sim = new Simulation(new GameConfig { CrashPush = 0 }, new FixedTrack(Rock(50, 0.11), Ramp(55)));
         double stumbleAtLaunch = 0;
         var events = Ride(sim, 60, () => { if (Launched(sim)) stumbleAtLaunch = sim.Stumble; });
 

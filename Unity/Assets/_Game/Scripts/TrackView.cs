@@ -15,10 +15,10 @@ public sealed class TrackView : MonoBehaviour
     [Tooltip("Metres behind the rider up to which a passed object stays visible. More than the camera's distance.")]
     [SerializeField] private float keepBehind = 12f;
 
-    [Header("Ramp look")]
-    [SerializeField] private float rampLength = 3f;
-    [SerializeField] private float rampHeightPerAirSecond = 0.7f;
-
+    private const float RampThickness = 0.1f;
+    // The rules know the rider and an obstacle as points along the track. Drawn this much further on, plus half its own
+    // depth, an obstacle's front face meets the board's nose at the moment the rules call a crash.
+    private const float BoardNose = 0.75f;
     private const float RailStart = 0.2f, RailRisePerAirSecond = 0.7f, RailThickness = 0.12f;
 
     /// <summary>Metres above the snow at which the board rides this rail. It climbs to its end: the higher the end, the more air, as with ramps.</summary>
@@ -78,9 +78,9 @@ public sealed class TrackView : MonoBehaviour
         switch (o.Type)
         {
             case ObjectType.Ramp: // a plank from the ground up to the lip; the lip is where the rules launch the rider
-                float height = rampHeightPerAirSecond * (float)o.Air;
-                t.localScale = new Vector3(width, 0.1f, Mathf.Sqrt(rampLength * rampLength + height * height));
-                t.position = new Vector3(x, height / 2f, z - rampLength / 2f);
+                float height = (float)runner.Config.RampTop(o, o.Z), rampLength = (float)runner.Config.RampLength;
+                t.localScale = new Vector3(width, RampThickness, Mathf.Sqrt(rampLength * rampLength + height * height));
+                t.position = new Vector3(x, (height - RampThickness) / 2f, z - rampLength / 2f); // the rider rides on its top
                 t.rotation = Quaternion.Euler(-Mathf.Atan2(height, rampLength) * Mathf.Rad2Deg, 0f, 0f);
                 break;
             case ObjectType.Coin:
@@ -89,15 +89,15 @@ public sealed class TrackView : MonoBehaviour
                 break;
             case ObjectType.Rock:
                 t.localScale = new Vector3(width, width * 0.7f, width);
-                t.position = new Vector3(x, width * 0.35f, z);
+                t.position = new Vector3(x, width * 0.35f, z + BoardNose + width / 2f);
                 break;
             case ObjectType.Tree: // Unity's cylinder is 2 m tall at scale 1
                 t.localScale = new Vector3(width, 2f, width);
-                t.position = new Vector3(x, 2f, z);
+                t.position = new Vector3(x, 2f, z + BoardNose + width / 2f);
                 break;
             case ObjectType.Barrier:
                 t.localScale = new Vector3(width, 1f, 0.4f);
-                t.position = new Vector3(x, 0.5f, z);
+                t.position = new Vector3(x, 0.5f, z + BoardNose + 0.2f);
                 break;
             case ObjectType.Rail: // a beam from just above the snow up to its end
                 float length = (float)o.Length, from = RailTop(o, o.Z), to = RailTop(o, o.Z + o.Length);

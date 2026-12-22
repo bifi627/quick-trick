@@ -8,11 +8,18 @@ namespace Game.Core
     {
         // Health and failure
         public int Hearts = 3;
-        public double BailSpeed = 0.5;      // speed factor after a bail or crash
+        public double BailSpeed = 0.5;      // speed factor after a bail
         public double Stumble = 0.6;        // seconds of weak steering and no speed recovery after a hit
         public double StumbleSteer = 0.4;
         public double Invulnerable = 1.5;   // seconds after a hit in which nothing can crash the rider
         public double LandSafe = 0.35;      // seconds after any landing in which nothing can crash the rider
+
+        // Crashes (rules spec, "What a crash does to the movement")
+        public double CrashBounce = 4;      // m/s backwards after a head-on hit
+        public double BounceDrag = 4;       // how fast the snow stops a rider sliding backwards
+        public double CrashPush = 0.25;     // slope half-widths a hit at 45 degrees pushes the rider aside; the most there is
+        public double PushDrag = 8;         // how fast that push fades
+        public double SideHit = 0.9;        // the side of a ramp or rail counts as this glancing: 0 is head-on, 1 a mere touch
 
         // Speed and distance
         public double BaseSpeed = 20;
@@ -33,6 +40,10 @@ namespace Game.Core
         public double AirSpeedBase = 0.55;
         public double AirSpeedShare = 0.45;
         public double AirSpeedCap = 1.1;
+
+        public double RampLength = 3;       // metres from the front end up to the lip
+        public double RampRise = 0.7;       // metres of height at the lip per second of airtime
+        public double RampStep = 0.3;       // the board climbs onto a ramp's side up to this height; above it the side is a wall
 
         // Rails
         public double GrindPoints = 12;     // per metre, into the open combo
@@ -122,6 +133,10 @@ namespace Game.Core
             double capDist = MaxSpeed == BaseSpeed ? 0 : (MaxSpeed - BaseSpeed) / SpeedGain;
             return distance < capDist ? BaseSpeed + distance * SpeedGain : MaxSpeed + (distance - capDist) * LateGain;
         }
+
+        /// <summary>Metres from the snow to the ramp's surface at this distance: 0 at its front end, highest at the lip.</summary>
+        public double RampTop(TrackObject ramp, double distance) =>
+            RampRise * ramp.Air * System.Math.Max(0, System.Math.Min(1, 1 + (distance - ramp.Z) / RampLength));
 
         /// <summary>Airtime of the pop at the end of a rail of this length.</summary>
         public double RailAir(double length)

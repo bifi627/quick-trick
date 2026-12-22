@@ -181,7 +181,8 @@ public class RailTests
     [Test]
     public void A_stumbling_rider_rides_past_the_front_end_without_harm()
     {
-        var sim = Sim(new TrackObject(ObjectType.Rock, 0, 27, 0.085), Rail(30));
+        // A glancing hit without the push aside: still stumbling at the rail, and right in front of it.
+        var sim = new Simulation(new GameConfig { CrashPush = 0 }, new FixedTrack(new TrackObject(ObjectType.Rock, 0.11, 27, 0.085), Rail(30)));
         var events = Ride(sim, 60);
 
         events.Should().NotContain(e => e.Type == EventType.Grind);

@@ -59,3 +59,7 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | `persistentDataPath` | The folder where an app may keep files between starts and updates. Uninstalling deletes it on Android. | IndexedDB, but plain files |
 | PlayerPrefs | Unity's small key-value store for settings; the sound switch uses it. | `localStorage` |
 | Intent, share sheet | An Android message that asks the system for an action, such as sending a text. The share sheet lets the player pick the app that handles it. | `navigator.share()` |
+| Kinematic movement | Our code computes where a body is, from formulas. The same input always gives the same result. Our rider moves this way. | Positioning elements yourself with `transform` |
+| Dynamic movement (rigid body) | A physics engine (PhysX in Unity) applies forces and collisions and decides where a body ends up. | Handing elements to the browser's layout, except that every frame builds on the last one, so small differences grow |
+| Glancing and head-on hit | A hit splits the speed into a part along the surface, which is kept, and a part into it, which is lost or bounces back. The angle of the surface decides the split. | None |
+| Pitch, yaw, roll | The three ways to turn: nose up or down, left or right, tipping sideways. | `rotateX`, `rotateY`, `rotateZ` in CSS 3D transforms |

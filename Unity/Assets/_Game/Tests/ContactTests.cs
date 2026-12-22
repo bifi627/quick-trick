@@ -1,0 +1,88 @@
+using System.Collections;
+using Game.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+/// <summary>Plays the real scene and checks that the board is drawn on what it touches, and tilts with it.</summary>
+public sealed class ContactTests
+{
+    private GameRunner runner;
+    private Transform rider;
+
+    [TearDown]
+    public void RestoreTime() => Time.captureDeltaTime = 0f;
+
+    [UnityTest]
+    public IEnumerator The_board_rides_up_the_ramp_and_the_jump_starts_at_its_lip()
+    {
+        var ramp = new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: 2);
+        yield return Play(ramp);
+        while (runner.Sim.Distance < 19) yield return null;
+        yield return new WaitForEndOfFrame();
+
+        float top = (float)runner.Config.RampTop(ramp, rider.position.z);
+        Assert.That(top, Is.GreaterThan(0.8f));
+        Assert.That(rider.position.y, Is.EqualTo(top).Within(0.05f), "the board is on the ramp");
+        Assert.That(-rider.forward.y, Is.LessThan(-0.25f), "nose up");
+        // Asked of the drawn ramp itself, so the rider and the picture cannot drift apart.
+        Bounds drawn = GameObject.Find("Ramp(Clone)").GetComponent<Renderer>().bounds;
+        Assert.That(drawn.max.y, Is.EqualTo(1.4f).Within(0.1f));
+        Assert.That(drawn.min.z, Is.EqualTo(17f).Within(0.1f));
+
+        while (runner.Sim.State != RiderState.Air) yield return null;
+        Assert.That(rider.position.y, Is.GreaterThan(1.2f), "the jump starts at the lip, not in the snow");
+        float last = 0f;
+        while (runner.Sim.State == RiderState.Air) { last = rider.position.y; yield return null; }
+        Assert.That(last, Is.LessThan(0.4f), "and comes down to the snow");
+        Assert.That(rider.up.y, Is.GreaterThan(0.99f), "level again");
+    }
+
+    [UnityTest]
+    public IEnumerator Sliding_off_the_side_of_a_ramp_drops_the_board_to_the_snow()
+    {
+        yield return Play(new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: 2));
+        while (runner.Sim.Distance < 19) yield return null;
+        float before = rider.position.y;
+        runner.Sim.Step(0.3);
+        for (int i = 0; i < 9; i++) yield return null;
+        Assert.That(runner.Sim.State, Is.EqualTo(RiderState.Ground), "slid off before the lip");
+        Assert.That(rider.position.y, Is.LessThan(before).And.GreaterThan(0.3f), "falls, does not snap down");
+        for (int i = 0; i < 30; i++) yield return null;
+        Assert.That(rider.position.y, Is.EqualTo(0f).Within(0.001f), "back on the snow");
+    }
+
+    [UnityTest]
+    public IEnumerator The_board_turns_and_leans_into_a_curve()
+    {
+        yield return Play();
+        for (int i = 0; i < 20; i++) { runner.Sim.Step(0.02); yield return null; } // about 5 m/s to the right
+        yield return new WaitForEndOfFrame();
+        Assert.That(rider.forward.x, Is.GreaterThan(0.1f), "points to the right");
+        Assert.That(rider.up.x, Is.GreaterThan(0.1f), "leans to the right");
+        for (int i = 0; i < 40; i++) yield return null;
+        Assert.That(rider.up.y, Is.GreaterThan(0.999f), "level again when it rides straight");
+    }
+
+    [UnityTest]
+    public IEnumerator A_head_on_hit_stops_the_board_at_the_rock_and_throws_it_back()
+    {
+        yield return Play(new TrackObject(ObjectType.Rock, 0, 20, 0.085));
+        while (runner.Sim.Hearts == 3) yield return null;
+        yield return new WaitForEndOfFrame();
+        float front = GameObject.Find("Rock(Clone)").GetComponent<Renderer>().bounds.min.z, nose = rider.position.z + 0.75f;
+        Assert.That(nose, Is.EqualTo(front).Within(0.35f), "the nose touches the rock, give or take one step");
+        for (float s = 0; s < 0.5f; s += Time.deltaTime) yield return null; // not frames: a hit slows time
+        Assert.That(rider.position.z + 0.75f, Is.LessThan(front - 0.5f), "thrown back from it");
+    }
+
+    private IEnumerator Play(params TrackObject[] track)
+    {
+        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        Time.captureDeltaTime = 1f / 60f;
+        runner = Object.FindAnyObjectByType<GameRunner>();
+        rider = GameObject.Find("Rider").transform;
+        runner.StartRun(new FixedTrack(track));
+    }
+}

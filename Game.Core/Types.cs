@@ -18,11 +18,12 @@ namespace Game.Core
     {
         public readonly ObjectType Type;
         public readonly double X;
+        /// <summary>Ramps: the lip, their high end. Everything else: the front.</summary>
         public readonly double Z;
         public readonly double Half;
         /// <summary>Ramps: airtime in seconds for a centred hit at cruise speed. Rails: airtime of the pop at their end.</summary>
         public readonly double Air;
-        /// <summary>Rails: metres from the front end, which is at Z, to the far end. 0 for everything else.</summary>
+        /// <summary>Rails: metres from the front end, which is at Z, to the far end. 0 for everything else; a ramp's is in GameConfig.</summary>
         public readonly double Length;
         /// <summary>
         /// Coins: id of the line the coin belongs to, 0 for none. An id may be used again later in a run,
