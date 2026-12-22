@@ -187,7 +187,7 @@ namespace Game.Core
 
         /// <summary>
         /// The board has weight: it chases the point the finger moves, speeding up and braking no harder than its edges grip.
-        /// It brakes in time, so it never swings past that point.
+        /// It brakes in time for a point that stands still; when the finger turns back quickly, the board carries on outward for a moment.
         /// </summary>
         private void Steer(double drag, double shove)
         {

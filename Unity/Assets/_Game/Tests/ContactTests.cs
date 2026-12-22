@@ -74,6 +74,8 @@ public sealed class ContactTests
         Assert.That(runner.Sim.State, Is.EqualTo(RiderState.Ground), "slid off before the lip");
         Assert.That(before, Is.GreaterThan(0.5f));
         Assert.That(rider.position.y, Is.GreaterThan(before - 0.25f), "falls, does not snap down");
+        for (int i = 0; i < 6; i++) yield return null;
+        Assert.That(rider.position.y, Is.LessThan(before).And.GreaterThan(0.3f), "still falling");
         for (int i = 0; i < 30; i++) yield return null;
         Assert.That(rider.position.y, Is.EqualTo(0f).Within(0.001f), "back on the snow");
     }
