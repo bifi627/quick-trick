@@ -109,6 +109,7 @@ public sealed class GameRunner : MonoBehaviour
         ramp = null;
         lifted = false;
         previous = current = Snapshot();
+        rider.position = current; // at once: a tap on retry comes after Update, and the views draw this frame
         previousPose = currentPose = Quaternion.identity;
         overSeconds = 0;
     }

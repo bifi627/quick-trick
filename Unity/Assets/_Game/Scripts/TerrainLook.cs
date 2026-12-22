@@ -10,7 +10,7 @@ public sealed class TerrainLook : ScriptableObject
     [Header("Ground")]
     public Color ground = new Color(0.93f, 0.95f, 0.98f);
     public Color lines = new Color(0.76f, 0.83f, 0.92f);
-    [Tooltip("Metres between two lines across the slope. They show the speed; closer than 1.5 m they seem to stand still or run backwards at high speed.")]
+    [Tooltip("Metres between two lines across the slope. They show the speed. Less than twice the way of one frame (0.75 m at top speed and 60 fps) and they seem to run backwards.")]
     [Min(0.1f)] public float lineSpacing = 2f;
     [Tooltip("Strength of the fine grooves along the slope.")]
     [Range(0f, 1f)] public float grooves = 0.35f;

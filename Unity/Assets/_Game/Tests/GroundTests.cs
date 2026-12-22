@@ -40,9 +40,14 @@ public sealed class GroundTests
         Assert.That(marks.Min(m => m.center.y), Is.EqualTo(landing).Within(0.7f), "a mark where the board came down");
         Assert.That(marks.Max(m => m.center.y), Is.EqualTo(rider.position.z).Within(0.7f), "a mark under the fallen rider");
 
+        yield return null; // now it is after Update and before LateUpdate, as when the retry button is tapped
         runner.StartRun(new FixedTrack());
+        while (runner.Sim.Distance < 10) yield return null;
         yield return new WaitForEndOfFrame();
         Assert.That(Pieces(mesh, mark: true), Is.Empty, "a new run starts on fresh ground");
+        track = Pieces(mesh, mark: false);
+        Assert.That(track.Any(p => p.yMin <= 5f && 5f <= p.yMax), "and draws its own track");
+        Assert.That(track.Max(p => p.yMax), Is.LessThan(12f), "with nothing left of the old one");
     }
 
     /// <summary>The drawn quads as seen from above, x across and y along the slope.</summary>

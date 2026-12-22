@@ -140,6 +140,7 @@ public sealed class GroundView : MonoBehaviour
         for (int i = 0; i < 4; i++)
         {
             corners[v + i].y = Above;
+            corners[v + i].x = Mathf.Clamp(corners[v + i].x, -runner.SlopeHalfWidth, runner.SlopeHalfWidth); // the ground ends there
             uvs[v + i] = new Vector2(u + i % 2 * 0.5f, i / 2);
         }
     }
