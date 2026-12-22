@@ -51,4 +51,20 @@ public class RunRecordTests
         record.ShortBy.Should().Be(0);
         record.Score.Should().BeCloseTo(record.TrickPoints + record.CoinPoints + record.Metres, 1);
     }
+
+    [Test]
+    public void Points_from_a_rail_without_a_trick_count_as_combo_points_not_as_coins()
+    {
+        var sim = new Simulation(new GameConfig(), new FixedTrack(new TrackObject(ObjectType.Rail, 0, 30, 0.07, air: 0.8, length: 20)));
+        var record = new RunRecord();
+        while (sim.Distance < 90) sim.Step(0);
+        record.Add(sim.Events);
+        record.Finish(sim);
+
+        record.Rails.Should().Be(1);
+        record.TrickPoints.Should().BeInRange(238, 243);
+        record.CoinPoints.Should().Be(0);
+        record.Clean.Should().Be(0, "no trick was landed");
+        record.Jumps.Should().Be(0, "a pop is not a ramp jump, or it would spoil the share of perfect hits");
+    }
 }

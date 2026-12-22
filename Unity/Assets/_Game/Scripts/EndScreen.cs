@@ -65,11 +65,12 @@ public sealed class EndScreen : MonoBehaviour
         stats.Clear();
         Row("Distance", run.Metres + " m");
         Row("Time", run.Seconds + " s");
-        Row("Points from tricks", run.TrickPoints);
+        Row("Points from combos", run.TrickPoints);
         Row("Points from coins", run.CoinPoints);
         Row("Tricks landed", run.TricksLanded);
         Row("Longest combo", run.LongestCombo);
-        Row("Best jump", run.BestJump);
+        Row("Best combo", run.BestJump);
+        Row("Rails ridden", run.Rails);
         Row("Perfect hits", $"{run.PerfectHits} of {run.Jumps}");
         Row("Clean / sloppy / bails", $"{run.Clean} / {run.Sloppy} / {run.Bails}");
         Row("Obstacles hit", run.Crashes);

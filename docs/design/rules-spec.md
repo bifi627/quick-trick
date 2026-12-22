@@ -13,7 +13,7 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 - Rider half-width is 0.055. An object is touched when it crosses `z = 0` and `|object.x - rider.x| < object.half + 0.055`.
 - The rules advance in steps: `step(dt, input)`. Input is a sideways drag amount for this step. Tricks are queued by a separate call.
 - The rider is in one of four states: `ground`, `air`, `grind`, `over`.
-- Each step appends events (launch, trick, land, sloppy, bail, crash, coin, line, heart, heartBonus, rush, rushEnd, faster, grind, over). The presentation layer reads and clears them to drive animation, sound and UI. Keep this pattern in the port.
+- Each step appends events (launch, trick, land, sloppy, bail, crash, coin, line, heart, heartBonus, rush, rushEnd, faster, grind, over; `Game.Core` adds pop for the jump off a rail). The presentation layer reads and clears them to drive animation, sound and UI. Keep this pattern in the port.
 - Randomness comes from a generator passed in at creation.
 
 ## Speed and distance (M1)
@@ -68,13 +68,13 @@ After any landing the rider cannot crash for 0.35 s.
 
 ## Scoring a combo (M1)
 
-A combo is everything collected between leaving the ground and touching snow again. With rails (later) it can span several jumps.
+A combo is everything collected between leaving the ground and touching snow again. With rails it can span several jumps.
 
 - Each trick pays its points. A repeat of the same trick within one combo pays half of the one before (second 50%, third 25%, and so on).
 - Chain bonus: +25% for each trick beyond the first that differs from the trick directly before it.
 - `raw = sum(trick points with repeat decay) * (1 + 0.25 * (chainCount - 1)) + grind points`
 - `banked = round(raw * multiplier)` (doubled during a rush, later).
-- The run multiplier starts at 1 and rises by 1 after each banked combo with at least one trick or grind, up to 5. A bail or crash resets it to 1.
+- The run multiplier starts at 1 and rises by 1 after each banked combo with at least one trick, up to 5. A bail or crash resets it to 1.
 
 Worked examples (medium ramp, multiplier 1), all confirmed in `reference/golden/jump-cases.json`: Flip + Grab = (600 + 100) × 1.25 = 875. Spin + Spin = 250 + 125 = 375, no chain bonus. Spin, Grab, Spin = (250 + 100 + 125) × 1.5 = 713. Four Grabs = 187.5, rounded to 188.
 
@@ -100,12 +100,18 @@ Worked examples (medium ramp, multiplier 1), all confirmed in `reference/golden/
 | Barrier | 0.4 to 0.55 | 250 m | closes one side, or two with a 0.5-wide gap to thread |
 | Mover (snowball) | 0.09 | 500 m | rolls across the slope at 0.45 to 0.85 per second, bounces at the edges |
 
-## Rails (later)
+## Rails
 
-- Riding onto a rail (from the ground, or landing on one) starts a grind. The rider locks to the rail.
-- Grinding earns 12 points per metre into the open combo and **keeps the combo open**: tricks from the jump before and the jump after bank together.
-- The end of a rail pops the rider into a small jump of 0.8 s base air.
-- Some ramps spawn a landing rail where the jump comes down, so ramp, rail and pop can be linked.
+Decided by Dennis in December 2026. The rules differ from the prototype where marked.
+
+- **Getting on:** riding over a rail's front end, or landing on it anywhere along its length. The rider locks to the rail and slides to its middle. A little beside the edge still counts (0.088 from the edge, against 0.055 for touching anything else). A stumbling rider does not get on and rides past unharmed.
+- **The side is an obstacle** (prototype: the side catches the rider too). Steering into it on the snow is a crash. Only the moment of touching counts, so one touch costs one heart, and a touch while invulnerable costs none.
+- **On the rail** nothing can hurt the rider, steering does nothing and there is no way off before the end. Coins on the rail are collected. A trick cannot be queued; a swipe held on the rail fires at the pop.
+- Grinding earns 12 points per metre into the open combo and **keeps the combo open**: tricks from the jump before and the jump after bank together, and repeats count across the rail. The landing on the rail is judged like any other: sloppy and bail do not get on.
+- **The end pops the rider into a jump, longer for longer rails** (prototype: always 0.8 s): 0.6 s for a rail of 14 m, rising to 1.2 s from 40 m on, times the speed factor of ramps. A Flip fits from about 25 m. The rail climbs toward its end and ends higher the more air it gives, as ramps do.
+- **The risk is the open combo.** A sloppy landing or a bail after the pop loses all of it, rail points included. Grinding itself cannot fail.
+- A combo of rails alone pays its points times the multiplier but does not raise the multiplier (prototype: it does).
+- A ramp and a rail's front end touched in the same step launch the rider; a rail and a hazard touched in the same step mount the rail.
 
 ## Rush (later)
 
@@ -120,7 +126,11 @@ A player-defined chain fired with one tap for +50% on its tricks. Implemented in
 
 The prototype spawns one "row" every 11 to 17 m (scaled by the square root of speed over base speed) and picks its content at random: 36% a ramp set, 20% a coin line, 8% a lone rail, 36% obstacles. The first four rows are fixed: a medium ramp, a coin line, a rock, a medium ramp with a landing rail.
 
-`RowTrack` in `Game.Core` is a port of this and what the game uses for now, with chances, sizes and unlock distances in `GameConfig`. It leaves out rails (the other rows share their 8%; without landing rails, more single ramps get coins or a rock beside them), movers (their share goes to trees) and heart pickups. Two more differences: gaps follow the cruise speed at the row instead of the rider's current speed, and obstacles unlock by the row's own distance instead of the rider's, so a seed gives the same track however the run is played.
+`RowTrack` in `Game.Core` is a port of this and what the game uses for now, with chances, sizes and unlock distances in `GameConfig`. It leaves out movers (their share goes to trees) and heart pickups.
+
+Rails start at 250 m, not in the opening: 8 rows in 100 are a lone rail of 14 to 30 m with four coins on it, and 35% of the single small and medium ramps get a landing rail, which starts at 55% of the jump and is 60% of the jump plus 8 m long. Because the rider can neither cross nor leave a rail, nothing is placed within 0.25 of its edge, from 8 m before it to its end; a ramp, obstacle or coin line that would be is left out.
+
+Two more differences to the prototype: gaps follow the cruise speed at the row instead of the rider's current speed, and obstacles unlock by the row's own distance instead of the rider's, so a seed gives the same track however the run is played.
 
 Players found the result repetitive. Later in milestone 1 hand-built chunks join or replace it. The percentages above are still a useful starting ratio for what a chunk set should contain overall.
 

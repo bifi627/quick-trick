@@ -32,8 +32,8 @@ namespace Game.Core
     }
 
     /// <summary>
-    /// The prototype's endless track: rows of ramps, coins or obstacles picked by chance, wider apart as speed rises.
-    /// Left out: rails, snowballs and heart pickups (not in milestone 1). One instance per run.
+    /// The prototype's endless track: rows of ramps, coins, rails or obstacles picked by chance, wider apart as speed rises.
+    /// Left out: snowballs and heart pickups (not in milestone 1). One instance per run.
     /// The same seed gives the same track, however the run is played.
     /// Chances, sizes and distances are in <see cref="GameConfig"/>; how a row is laid out (sideways positions, coins per line) is here.
     /// </summary>
@@ -47,6 +47,8 @@ namespace Game.Core
         private double nextRow = 30;
         private int rows;
         private int lines;
+        private double coinsUntil; // where the last coin line ends
+        private readonly List<TrackObject> rails = new List<TrackObject>(); // that later rows may still overlap
 
         public RowTrack(IRandom random, GameConfig config)
         {
@@ -75,9 +77,12 @@ namespace Game.Core
                 case 2: return CoinLine(-0.3, 0.3, z, 5, 0, into);
                 case 3: Rock(0, z, into); return 0;
             }
-            double r = random.NextDouble() * (cfg.RampRows + cfg.CoinRows + cfg.HazardRows);
+            rails.RemoveAll(o => o.Z + o.Length < z - CoinLead);
+            double railRows = z > cfg.RailsFrom ? cfg.RailRows : 0;
+            double r = random.NextDouble() * (cfg.RampRows + cfg.CoinRows + cfg.HazardRows + railRows);
             if (r < cfg.RampRows) { RampRow(z, into); return 0; }
             if (r < cfg.RampRows + cfg.CoinRows) return CoinRow(z, into);
+            if (r >= cfg.RampRows + cfg.CoinRows + cfg.HazardRows) return RailRow(z, into);
             HazardRow(z, into);
             return 0;
         }
@@ -95,7 +100,17 @@ namespace Game.Core
             double size = random.NextDouble();
             double x = Between(-0.68, 0.68);
             if (size >= cfg.SmallShare + cfg.MediumShare) { LargeRamp(x, z, into); return; }
-            Ramp(size < cfg.SmallShare ? cfg.SmallRamp : cfg.MediumRamp, x, z, into);
+            TrackObject? ramp = Ramp(size < cfg.SmallShare ? cfg.SmallRamp : cfg.MediumRamp, x, z, into);
+            if (z > cfg.RailsFrom && Chance(cfg.LandingRail))
+            {
+                // A rail where the jump comes down: it starts before the landing of a clipped ramp and ends well after a perfect one.
+                double off = Between(-0.25, 0.25);
+                if (ramp == null) return;
+                double jump = cfg.CruiseAt(z) * ramp.Air;
+                Rail(Clamp(x + off, 0.85), z + jump * cfg.LandingRailStart,
+                    jump * cfg.LandingRailShare + cfg.LandingRailExtra, into);
+                return;
+            }
 
             double other = x > 0 ? -1 : 1;
             if (Chance(cfg.RampCoins))
@@ -105,6 +120,42 @@ namespace Game.Core
                 CoinLine(coins, coins, z - CoinLead, 4, 0, into);
             }
             else if (Chance(cfg.RampRock)) Rock(x + other * Between(0.5, 0.8), z, into);
+        }
+
+        /// <summary>A rail on its own with a few coins on it.</summary>
+        private double RailRow(double z, List<TrackObject> into)
+        {
+            double x = Between(-0.8, 0.8), length = Between(cfg.RailMin, cfg.RailMax);
+            if (Rail(x, z, length, into)) CoinLine(x, x, z + 3, 4, 0, into, onRail: true);
+            return length * 0.5;
+        }
+
+        private bool Rail(double x, double z, double length, List<TrackObject> into)
+        {
+            var rail = new TrackObject(ObjectType.Rail, x, z, cfg.RailHalf, air: cfg.RailAir(length), length: length);
+            if (z < coinsUntil) return false; // the end of a coin line may lie in this row
+            if (!Place(rail, into)) return false;
+            rails.Add(rail);
+            return true;
+        }
+
+        /// <summary>
+        /// Adds the object unless it would stand on or right beside a rail of an earlier row: the rider can neither steer
+        /// off a rail nor cross it, so what is next to one must leave room.
+        /// </summary>
+        private bool Place(TrackObject o, List<TrackObject> into)
+        {
+            if (NearRail(o)) return false;
+            into.Add(o);
+            return true;
+        }
+
+        private bool NearRail(TrackObject o)
+        {
+            foreach (TrackObject rail in rails)
+                if (o.Z + o.Length > rail.Z - cfg.RailClearBefore && o.Z < rail.Z + rail.Length
+                    && Math.Abs(o.X - rail.X) < o.Half + rail.Half + cfg.RailClear) return true;
+            return false;
         }
 
         private double CoinRow(double z, List<TrackObject> into)
@@ -123,7 +174,7 @@ namespace Game.Core
             {
                 // closes one side
                 double half = Between(cfg.SideBarrierHalfMin, cfg.SideBarrierHalfMax);
-                into.Add(new TrackObject(ObjectType.Barrier, Side() * (1 - half), z, half));
+                Place(new TrackObject(ObjectType.Barrier, Side() * (1 - half), z, half), into);
             }
             else if (z > cfg.BarrierFrom && r < cfg.SideBarrier + cfg.GapBarrier)
             {
@@ -131,14 +182,14 @@ namespace Game.Core
                 double gapHalf = cfg.BarrierGapHalf;
                 double gap = Between(-0.5, 0.5);
                 double left = (gap - gapHalf + 1) / 2, right = (1 - gap - gapHalf) / 2;
-                into.Add(new TrackObject(ObjectType.Barrier, -1 + left, z, left));
-                into.Add(new TrackObject(ObjectType.Barrier, 1 - right, z, right));
+                Place(new TrackObject(ObjectType.Barrier, -1 + left, z, left), into);
+                Place(new TrackObject(ObjectType.Barrier, 1 - right, z, right), into);
             }
             else if (r < 1 - cfg.RockShare)
             {
                 int count = 2 + (Chance(cfg.ThirdTree) ? 1 : 0) + (z > cfg.FourthTreeFrom && Chance(cfg.FourthTree) ? 1 : 0);
                 foreach (double x in Spread(count, 0.3))
-                    into.Add(new TrackObject(ObjectType.Tree, x, z + random.NextDouble() * 3, cfg.TreeHalf));
+                    Place(new TrackObject(ObjectType.Tree, x, z + random.NextDouble() * 3, cfg.TreeHalf), into);
             }
             else
             {
@@ -148,31 +199,41 @@ namespace Game.Core
         }
 
         // Ramps of one size differ in airtime. The view draws a ramp taller the more air it gives.
-        private void Ramp(RampDef size, double x, double z, List<TrackObject> into) =>
-            into.Add(new TrackObject(ObjectType.Ramp, x, z, size.Half, size.Air * Between(1 - cfg.RampAirSpread, 1 + cfg.RampAirSpread)));
+        private TrackObject? Ramp(RampDef size, double x, double z, List<TrackObject> into)
+        {
+            var ramp = new TrackObject(ObjectType.Ramp, x, z, size.Half, size.Air * Between(1 - cfg.RampAirSpread, 1 + cfg.RampAirSpread));
+            return Place(ramp, into) ? ramp : null;
+        }
 
         private void LargeRamp(double x, double z, List<TrackObject> into)
         {
-            Ramp(cfg.LargeRamp, x, z, into);
+            if (Ramp(cfg.LargeRamp, x, z, into) == null) return;
             Rock(x - 0.32, z, into);
             Rock(x + 0.32, z, into);
         }
 
         private void Rock(double x, double z, List<TrackObject> into)
         {
-            if (Math.Abs(x) <= 1) into.Add(new TrackObject(ObjectType.Rock, x, z, cfg.RockHalf));
+            if (Math.Abs(x) <= 1) Place(new TrackObject(ObjectType.Rock, x, z, cfg.RockHalf), into);
         }
 
-        /// <summary>Adds a line of coins and returns the least distance to the next row, which may overlap its end.</summary>
-        private double CoinLine(double from, double to, double z, int count, double wave, List<TrackObject> into)
+        /// <summary>
+        /// Adds a line of coins and returns the least distance to the next row, which may overlap its end.
+        /// A line that would lead into a rail's side is left out whole, or its bonus could not be reached.
+        /// </summary>
+        private double CoinLine(double from, double to, double z, int count, double wave, List<TrackObject> into, bool onRail = false)
         {
+            int first = into.Count;
             lines++;
             for (int i = 0; i < count; i++)
             {
                 double u = i / (count - 1.0);
                 double x = Clamp(from + (to - from) * u + Math.Sin(u * Math.PI * 2) * wave, 0.92);
-                into.Add(new TrackObject(ObjectType.Coin, x, z + i * CoinSpacing, cfg.CoinHalf, line: lines, lineSize: count));
+                var coin = new TrackObject(ObjectType.Coin, x, z + i * CoinSpacing, cfg.CoinHalf, line: lines, lineSize: count);
+                if (onRail) into.Add(coin);
+                else if (!Place(coin, into)) { into.RemoveRange(first, into.Count - first); break; }
             }
+            coinsUntil = z + (count - 1) * CoinSpacing;
             return (count - 1) * CoinSpacing * 0.6;
         }
 

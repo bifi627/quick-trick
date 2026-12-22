@@ -19,6 +19,8 @@ This is not a port of the prototype. It is the first five minutes of the real ga
 
 Rails, rush, moving obstacles, heart pickups, signature combos, air hazards, zones, enemies and bosses, the roguelite and idle layers, multiplayer, ads, purchases, accounts, iOS, final art, translations. Most are described in the design document and several are already specified in `docs/design/rules-spec.md`. They come back once the first five minutes work.
 
+**For now (Dennis, December 2026): rails are in already**, ahead of the rest of this list (issue #22).
+
 ## Order of work
 
 Each step ends with something that runs. Follow `docs/learning-guide.md` throughout: several of these steps are Dennis's first contact with the topic.

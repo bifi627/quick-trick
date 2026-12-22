@@ -52,7 +52,7 @@ public static class RunLog
         {
             RunRecord r = Runs[i];
             text.Append($"#{i + 1}: {r.Score} pts, {r.Seconds} s, {r.Metres} m, tricks {r.TricksLanded}, longest combo {r.LongestCombo}, ")
-                .Append($"clean {r.Clean}, sloppy {r.Sloppy}, bails {r.Bails}, crashes {r.Crashes}, coins {r.Coins}, ")
+                .Append($"clean {r.Clean}, sloppy {r.Sloppy}, bails {r.Bails}, crashes {r.Crashes}, rails {r.Rails}, coins {r.Coins}, ")
                 .Append($"ended by {r.EndedBy.ToLowerInvariant()}, controls {r.Controls}, unlocked {r.Tricks}, version {r.Version}, seed {r.Seed}\n");
         }
         return text.ToString();

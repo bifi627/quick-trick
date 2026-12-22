@@ -53,6 +53,7 @@ public sealed class RiderView : MonoBehaviour
     private static readonly Pose Grab = new Pose(1f, 60f, 10f, 150f, 60f);  // one hand on the board, the other up
     private static readonly Pose Spin = new Pose(0f, 0f, 90f, 90f);         // tall, arms wide
     private static readonly Pose Flip = new Pose(1f, 75f, 10f, 10f, 70f);   // tucked into a ball
+    private static readonly Pose Grind = new Pose(0.6f, 15f, 95f, 95f);      // low, arms out for balance
     private static readonly Pose Absorb = new Pose(0.9f, 35f, 70f, 70f);
     private static readonly Pose Cheer = new Pose(0.1f, 0f, 160f, 160f);
     private static readonly Pose Fall = new Pose(0.2f, -10f, 130f, 150f);
@@ -108,8 +109,10 @@ public sealed class RiderView : MonoBehaviour
     {
         switch (e.Type)
         {
-            case EventType.Launch: reaction = Reaction.None; return;
-            case EventType.Land when e.Count > 0: reaction = Reaction.Cheer; break;
+            case EventType.Launch:
+            case EventType.Grind:
+            case EventType.Pop: reaction = Reaction.None; return;
+            case EventType.Land when e.Score > 0: reaction = Reaction.Cheer; break;
             case EventType.Sloppy: reaction = Reaction.Wobble; break;
             case EventType.Bail:
             case EventType.Crash: reaction = Reaction.Fall; wasHit = true; break;
@@ -129,6 +132,7 @@ public sealed class RiderView : MonoBehaviour
                 null => Float,
                 _ => Spin,
             };
+        if (sim.State == RiderState.Grind) return Grind;
         return reaction switch
         {
             Reaction.Cheer when reactionTime < 0.12f => Absorb,
