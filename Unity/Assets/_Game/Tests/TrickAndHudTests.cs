@@ -100,6 +100,7 @@ public sealed class TrickAndHudTests
         Assert.That(ui.Q<Label>("final-score").text, Is.EqualTo(((long)runner.Sim.Score).ToString()));
         Assert.That(ui.Q<Label>("over-title").text, Is.EqualTo("RUN OVER"), "no new best");
         Assert.That(ui.Q("stats").childCount, Is.GreaterThan(5));
+        Assert.That(ui.Q<Label>("version").text, Is.EqualTo("Version " + Application.version), "a tester can name the build");
         Assert.That(File.ReadAllLines(logFile), Has.Length.EqualTo(3), "the run was saved, once");
         RunLog.FilePath = logFile; // read it again from disk
         Assert.That(RunLog.Runs, Has.Count.EqualTo(2), "the broken line is skipped");

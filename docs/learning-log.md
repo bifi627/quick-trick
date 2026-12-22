@@ -69,3 +69,8 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Ring buffer of quads | A fixed number of rectangles where the oldest is overwritten by the newest. The board's track never grows in memory. | A capped log, or a virtualised list that reuses its rows |
 | Optical flow | How fast things move across the picture. Near things at the edge of the view move most, so poles beside the slope make the same speed feel faster. | Parallax scrolling |
 | Dolly zoom | Moving the camera closer while widening its view. The subject keeps its size and the surroundings stretch away. | None |
+| AAB (Android App Bundle) | The upload format for Play. Google builds a smaller APK from it for each phone, so it cannot be installed directly. | An npm package that the bundler turns into one build per browser |
+| Testing track | A channel in Play Console with its own testers and its own current version; ours is "internal". | A staging environment, or an npm dist-tag such as `next` |
+| Upload key and app signing key | We sign the upload; Google checks it and signs the installed app with a key it keeps. | A deploy token compared with the TLS certificate the host manages |
+| Version code | A whole number that must rise with every upload; Android uses it to tell newer from older. The version name is only for people. | A build number beside a semver version |
+| Adaptive icon | An icon in two layers, background and foreground, that the phone cuts to its own shape. | A maskable icon in a web app manifest |

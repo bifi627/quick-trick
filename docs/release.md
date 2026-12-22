@@ -1,0 +1,48 @@
+# Getting builds to testers
+
+Every merge to `main` that changes the game builds a signed app bundle (AAB) and uploads it to Google Play's **internal testing** track (`.github/workflows/release.yml`). Testers get it as a normal Play Store update. The track takes up to 100 testers.
+
+Checked against the documentation of Google Play, GameCI and `r0adkll/upload-google-play` on 2026-12-22.
+
+## Versions
+
+`bundleVersion` in the project settings gives the first two numbers, the workflow's run number the third: `0.1.0` and run 12 become version `0.1.12`, version code `1012`. Play refuses a version code it has already seen. The end screen and the shared results show the version, so a tester can name the build. Local builds say `0.1.0`.
+
+Raise the second number for a bigger update; never lower it.
+
+## Secrets
+
+Repository settings, Secrets and variables, Actions; or `gh secret set NAME`, which asks for the value.
+
+| Secret | Value |
+| --- | --- |
+| `UNITY_EMAIL`, `UNITY_PASSWORD` | The Unity account. Letters and digits only in the password. A free account needs no licence file: GameCI signs in and gives the seat back after the build. |
+| `ANDROID_KEYSTORE_BASE64` | The upload keystore, base64. The key's alias is `upload`. |
+| `ANDROID_KEYSTORE_PASS` | Its password, the same for the store and the key. |
+| `PLAY_SERVICE_ACCOUNT_JSON` | The service account's key file, whole. Without it the workflow builds but does not upload. |
+
+Play signs what testers install with a key Google keeps; ours only proves that an upload comes from us. If it is lost, request an upload key reset on the Play app signing page of Play Console; the app is not lost.
+
+## Once: first release
+
+1. Set the first four secrets. In GitHub: Actions, Release, "Run workflow".
+2. Download the artifact `quicktrick-0.1.N` from the finished run and unzip it.
+3. Play Console: Test and release, Testing, Internal testing, "Create new release". Upload `quicktrick.aab`, then Next, Save and publish.
+4. On the Testers tab, tick the email list and copy the join link for the testers. The first time, it can take a few hours to work.
+
+## Once: uploads from CI
+
+1. In [Google Cloud](https://console.cloud.google.com), create a project and enable the "Google Play Android Developer API".
+2. IAM and admin, Service accounts: create one without any roles. Under Keys, add a JSON key; the file downloads.
+3. Play Console, Users and permissions: "Invite new users" with the service account's email address. Under App permissions, add this app only, with "Release apps to testing tracks".
+4. `gh secret set PLAY_SERVICE_ACCOUNT_JSON < key.json`, then delete the file.
+
+## Draft or completed
+
+Until Google has reviewed the app once, Play accepts only **draft** releases from CI: the build arrives, and someone presses the button in Play Console to send it out. To get rid of that step, finish the setup tasks on the app's dashboard and get one release reviewed, then:
+
+`gh variable set PLAY_RELEASE_STATUS --body completed`
+
+## Without CI
+
+If the build in CI fails (the Unity licence is the usual reason), build the AAB in the editor: Project Settings, Player, Publishing Settings, pick the keystore and enter its password; Build Profiles, Android, "Build App Bundle". Raise the "Bundle Version Code" above the last one in Play Console. Do not commit those settings.

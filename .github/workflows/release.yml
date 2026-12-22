@@ -1,0 +1,82 @@
+name: Release
+
+# Builds the signed Android app bundle and uploads it to Google Play's internal testing track.
+# Setup, secrets and the first manual upload: docs/release.md
+on:
+  push:
+    branches: [main]
+    paths: [Unity/**, Game.Core/**, .github/workflows/release.yml]
+  workflow_dispatch:
+
+# One release at a time, in order: Play refuses a version code lower than the last one.
+concurrency:
+  group: release
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HAS_PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test
+
+      # 0.1.0 in the project settings and run 12 become version 0.1.12. GameCI turns that into version code 1012.
+      - id: version
+        run: echo "name=$(sed -nE 's/^  bundleVersion: ([0-9]+\.[0-9]+).*/\1/p' Unity/ProjectSettings/ProjectSettings.asset).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: Unity/Library
+          key: Library-Android-${{ hashFiles('Unity/ProjectSettings/ProjectVersion.txt', 'Unity/Packages/packages-lock.json', 'Unity/Assets/**', 'Game.Core/**') }}
+          restore-keys: Library-Android-
+
+      # Third-party actions that see secrets are pinned to a commit: a tag can be moved.
+      - uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.84
+          projectPath: Unity
+          targetPlatform: Android
+          buildName: quicktrick
+          versioning: Custom
+          version: ${{ steps.version.outputs.name }}
+          androidExportType: androidAppBundle
+          androidKeystoreName: upload.keystore
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: upload
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: quicktrick-${{ steps.version.outputs.name }}
+          path: build/Android/quicktrick.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      # Release notes: the subject of the merged commit. Play allows 500 characters.
+      - if: env.HAS_PLAY_KEY == 'true'
+        run: mkdir whatsnew && git log -1 --format=%s | cut -c1-500 > whatsnew/whatsnew-en-US
+
+      - if: env.HAS_PLAY_KEY == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: dev.bifigames.quicktrick
+          releaseFiles: build/Android/quicktrick.aab
+          track: internal
+          # "draft" until Play has reviewed the app once; then set the repository variable to "completed".
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+          whatsNewDirectory: whatsnew

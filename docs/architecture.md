@@ -96,7 +96,7 @@ How the grey-box run does it (step 2):
 **On the developer machine**
 
 - Rules: `dotnet test`. Seconds, no Unity.
-- Scene: Play Mode tests in `Unity/Assets/_Game/Tests` load the real scene and check it frame by frame. With the editor open: `unity command test run --mode playmode --async-tests true --project-path Unity`, then `unity command test status --detail failures --project-path Unity`; or in the editor, Window, General, Test Runner, tab PlayMode, Run All. Run them before a pull request that touches the scene or the scripts under `Assets/_Game`. They do not run in CI yet (CI has no Unity licence). `SmoothnessTests` checks that the picture moves evenly (drawn speed equals the rules' speed, the camera keeps its distance, no pooled object is switched off); it sets a fixed frame time, so the result does not depend on the machine. It does not measure frame time: that needs the phone.
+- Scene: Play Mode tests in `Unity/Assets/_Game/Tests` load the real scene and check it frame by frame. With the editor open: `unity command test run --mode playmode --async-tests true --project-path Unity`, then `unity command test status --detail failures --project-path Unity`; or in the editor, Window, General, Test Runner, tab PlayMode, Run All. Run them before a pull request that touches the scene or the scripts under `Assets/_Game`. They do not run in CI yet. `SmoothnessTests` checks that the picture moves evenly (drawn speed equals the rules' speed, the camera keeps its distance, no pooled object is switched off); it sets a fixed frame time, so the result does not depend on the machine. It does not measure frame time: that needs the phone.
 - The game scripts are their own assembly, `QuickTrick.Game` (`Assets/_Game/Scripts/QuickTrick.Game.asmdef`), because a test assembly can only reference code that has an assembly definition. A script that uses another package needs that package's assembly added to `references` there.
 - Game: Unity play mode for most work. For the phone: enable developer mode and USB debugging on the device, connect by USB, then Build and Run from Unity. No store involved.
 - Quick look outside the editor: a Windows build runs the same scene, and the mouse acts as a finger wherever there is no touchscreen. `unity command build run --target StandaloneWindows64 --output-path Builds/win/QuickTrick.exe --confirm --project-path Unity`, then start it in a portrait window: `QuickTrick.exe -screen-fullscreen 0 -screen-width 450 -screen-height 1000`. The build leaves the editor on the Windows platform; switch back to Android afterwards. Editor Play mode has pauses of its own (the editor's windows share the frame), so judge smoothness in a build.
@@ -104,20 +104,16 @@ How the grey-box run does it (step 2):
 
 **Getting builds to friends**
 
-- Firebase App Distribution: upload an APK, testers get an invitation by email and install directly. It has a command-line tool that CI can call. **Verify** current limits and setup steps.
-- Testers must allow installing from that source on their phone. Expect to help the first time.
-- Google Play's internal testing track becomes necessary later, for anything tied to Google's services such as purchases. It needs a paid developer account. Not needed for milestone 1.
+Google Play's internal testing track: testers join once through a link and then get updates like for any other app. Chosen on 2026-12-22 over Firebase App Distribution, which costs nothing and needs no store setup, but makes testers install every build by hand. Setup, versions and secrets: `docs/release.md`.
 
-**CI, in two stages**
+**CI**
 
-1. *Stage 1, set up at the start:* a workflow that runs `dotnet test` on every push and pull request. No licence, no secrets.
-2. *Stage 2, set up once there is something worth sending out:* GameCI (`game-ci/unity-builder`, `game-ci/unity-test-runner`) to run Unity's own tests and build the Android APK on the main branch, then upload to Firebase App Distribution. Needs a Unity licence activation stored as secrets; activation for the free Personal licence has changed more than once and is the usual stumbling block. **Verify** the current procedure in GameCI's documentation before starting, and cache the `Library` folder between runs or builds will be very slow.
-
-Until stage 2 exists, building locally and uploading by hand is two minutes of work and perfectly fine.
+1. `ci.yml` runs `dotnet test` on every push and pull request. No licence, no secrets.
+2. `release.yml` runs on `main` when the game changed: `dotnet test`, a signed Android build with GameCI (`game-ci/unity-builder`), upload to Play. Unity's own Play Mode tests do not run in CI yet.
 
 **Android signing**
 
-Debug builds are signed automatically with a debug key. Builds for testers and for the store need a keystore of our own: create it once, back it up outside the repository, and never lose it, because updates must be signed with the same key. The Android application id is `dev.bifigames.quicktrick`, after the domain `bifigames.dev`, which Dennis owns. The publisher name is "BiFi Games". The id must not change after the first distributed build: a different id is a different app, with no update path for existing installs.
+Debug builds are signed automatically with a debug key. Builds for testers and for the store are signed with our upload key; Google holds the key that signs what players install (`docs/release.md`). Back the upload key up outside the repository. The Android application id is `dev.bifigames.quicktrick`, after the domain `bifigames.dev`, which Dennis owns. The publisher name is "BiFi Games". The id must not change after the first distributed build: a different id is a different app, with no update path for existing installs.
 
 ## Assets
 
