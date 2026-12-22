@@ -174,7 +174,7 @@ public sealed class RiderView : MonoBehaviour
         figure.localPosition = new Vector3(0f, (StandHeight - height) * lift, 0f);
     }
 
-    /// <summary>Points the board along the way the rider is drawn moving: up a ramp or rail, and into a turn.</summary>
+    /// <summary>Lays the board on the ramp or rail under it, and turns it the way the rider is drawn moving.</summary>
     private void Tilt(Simulation sim)
     {
         float dt = Time.deltaTime;
@@ -185,14 +185,17 @@ public sealed class RiderView : MonoBehaviour
         bool falling = reaction == Reaction.Fall, onSlope = sim.Ramp != null || sim.Rail != null;
         float forward = Mathf.Max(speed.z, 5f); // a rider who hardly moves would spin on the spot
         Vector3 target = Vector3.zero;
-        if (onSlope) target.x = -Mathf.Atan2(speed.y, forward) * Mathf.Rad2Deg;
+        if (sim.Ramp is TrackObject ramp)
+            target.x = -Mathf.Atan2((float)runner.Config.RampTop(ramp, ramp.Z), (float)runner.Config.RampLength) * Mathf.Rad2Deg;
+        else if (sim.Rail is TrackObject rail)
+            target.x = -Mathf.Atan2(TrackView.RailTop(rail, rail.Z + rail.Length) - TrackView.RailTop(rail, rail.Z), (float)rail.Length) * Mathf.Rad2Deg;
         if (sim.State == RiderState.Ground && !falling)
         {
             target.y = Mathf.Clamp(Mathf.Atan2(speed.x, forward) * Mathf.Rad2Deg, -maxTurn, maxTurn);
             target.z = Mathf.Clamp(-speed.x * leanPerSpeed, -maxLean, maxLean);
         }
         // The nose follows a ramp at once and comes down slowly after the lip.
-        tilt.x = Mathf.Lerp(tilt.x, Mathf.Clamp(target.x, -45f, 45f), 1f - Mathf.Exp(-(onSlope ? 40f : 5f) * dt));
+        tilt.x = Mathf.Lerp(tilt.x, target.x, 1f - Mathf.Exp(-(onSlope ? 40f : 5f) * dt));
         float turn = 1f - Mathf.Exp(-12f * dt); // slow enough to swallow the finger's jitter
         tilt.y = Mathf.Lerp(tilt.y, target.y, turn);
         tilt.z = Mathf.Lerp(tilt.z, target.z, turn);

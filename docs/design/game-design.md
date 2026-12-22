@@ -62,7 +62,7 @@ The signature combo is built in the prototype but switched off for the first pla
 A failed combo is a penalty, not the end of the run. The run ends when health reaches zero.
 
 - **Three hearts per run.** A bail costs one, and so does hitting an obstacle.
-- **Immediate sting.** Speed is halved and the run multiplier resets. The stumble lasts under a second and speed rebuilds quickly.
+- **Immediate sting.** The run multiplier resets. A bail halves the speed; an obstacle stops the rider when hit head-on and costs little speed when grazed. The stumble lasts under a second and speed rebuilds quickly.
 - **Earn it back.** A heart pickup on the slope restores one heart. Healing through tricks was tried and removed, because it was too easy to farm.
 
 At full health the player gambles freely. On the last heart every ramp is a real decision between playing safe and going big for score.

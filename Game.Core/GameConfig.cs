@@ -44,6 +44,8 @@ namespace Game.Core
         public double RampLength = 3;       // metres from the front end up to the lip
         public double RampRise = 0.7;       // metres of height at the lip per second of airtime
         public double RampStep = 0.3;       // the board climbs onto a ramp's side up to this height; above it the side is a wall
+        public double RampSlack = 0.02;     // a rider on a ramp may drift this far past the edge before they slide off
+        public double RampCatch = 0.25;     // a jump with at most this many seconds left at a ramp's lip has come down on that ramp
 
         // Rails
         public double GrindPoints = 12;     // per metre, into the open combo

@@ -40,6 +40,26 @@ public sealed class ContactTests
     }
 
     [UnityTest]
+    public IEnumerator A_low_pass_over_a_ramp_never_snaps_down_at_its_lip()
+    {
+        // The jump lasts to about 48 m. The second lip is higher than its arc, once with 0.4 s left (flies on) and once with 0.1 s (caught).
+        foreach (var (lip, launches) in new[] { (40, 1), (46, 2) })
+        {
+            var ramp = new TrackObject(ObjectType.Ramp, 0, lip, 0.19, air: 4);
+            yield return Play(new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: 1.4), ramp);
+            while (runner.Sim.Distance < 21) yield return null;
+            float last = rider.position.y;
+            while (runner.Sim.Distance < 52)
+            {
+                yield return null;
+                Assert.That(last - rider.position.y, Is.LessThan(0.25f), $"at {rider.position.z} m");
+                last = rider.position.y;
+            }
+            Assert.That(runner.Record.Jumps, Is.EqualTo(launches));
+        }
+    }
+
+    [UnityTest]
     public IEnumerator Sliding_off_the_side_of_a_ramp_drops_the_board_to_the_snow()
     {
         yield return Play(new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: 2));

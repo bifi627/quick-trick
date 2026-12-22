@@ -87,6 +87,36 @@ public class ContactTests
     }
 
     [Test]
+    public void A_jump_that_would_end_just_past_a_lip_lands_on_that_ramp_and_keeps_its_air()
+    {
+        // The first jump lasts to 58 m. At 56 m 0.1 s are left, at 50 m 0.4 s.
+        foreach (var (lip, caught) in new[] { (56, true), (50, false) })
+        {
+            var sim = Sim(new TrackObject(ObjectType.Ramp, 0, 30, 0.19, air: 1.4), Ramp(lip));
+            Ride(sim, 30.1);
+            // 1.4 s of tricks: they only fit if the air left at the lip still counts.
+            foreach (Trick t in new[] { Trick.SpinLeft, Trick.SpinLeft, Trick.Grab }) sim.QueueTrick(t);
+            var events = Ride(sim, 60);
+
+            events.Select(e => e.Type).Where(t => t != EventType.Trick)
+                .Should().Equal(caught ? new[] { EventType.Land, EventType.Launch } : new[] { EventType.Land });
+            events.Single(e => e.Type == EventType.Land).Count.Should().Be(3);
+        }
+    }
+
+    [Test]
+    public void Drifting_over_the_edge_of_a_ramp_by_a_hair_and_back_is_no_crash()
+    {
+        var sim = Sim(Ramp(30));
+        sim.Step(0.244);
+        Ride(sim, 28.5);
+        sim.Step(0.002);
+        sim.Step(-0.003);
+        Ride(sim, 30.1).Should().ContainSingle(e => e.Type == EventType.Launch);
+        sim.Hearts.Should().Be(3);
+    }
+
+    [Test]
     public void A_head_on_hit_throws_the_rider_back_a_little_and_the_run_goes_on()
     {
         var sim = Sim(new TrackObject(ObjectType.Rock, 0, 30, 0.085));
