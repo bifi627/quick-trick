@@ -18,6 +18,7 @@ public sealed class Hud : MonoBehaviour
     private VisualElement hearts;
     private Simulation shownRun;
     private float popupLeft;
+    private int shownGrind;
 
     private void OnEnable()
     {
@@ -40,8 +41,16 @@ public sealed class Hud : MonoBehaviour
         for (int i = 0; i < hearts.childCount; i++) hearts[i].EnableInClassList("lost", i >= sim.Hearts);
 
         foreach (GameEvent e in sim.Events) Show(e);
+        if (sim.State == RiderState.Grind) ShowGrind((int)(sim.GrindPoints * sim.Multiplier));
         popupLeft -= Time.deltaTime;
         if (popupLeft <= 0) popup.RemoveFromClassList("show");
+    }
+
+    /// <summary>What the rails of the open combo are worth so far. Counts up while riding one; nothing is banked until the landing.</summary>
+    private void ShowGrind(int points)
+    {
+        if (points != shownGrind) Pop($"GRIND +{points}", null);
+        shownGrind = points;
     }
 
     private void NewRun(Simulation sim)
@@ -64,7 +73,7 @@ public sealed class Hud : MonoBehaviour
             case EventType.Launch when e.Quality == HitQuality.Perfect: Pop("PERFECT", "good"); break;
             case EventType.Faster: Pop("FASTER", null); break;
             case EventType.Trick: Pop(Name(e.Trick), null); break;
-            case EventType.Land when e.Count > 0: Pop($"CLEAN +{e.Score}", "good"); break;
+            case EventType.Land when e.Score > 0: Pop($"CLEAN +{e.Score}", "good"); break;
             case EventType.Line: Pop($"LINE +{e.Score}", "good"); break;
             case EventType.Sloppy: Pop("SLOPPY", "bad"); break;
             case EventType.Bail: Pop("BAIL", "bad"); break;

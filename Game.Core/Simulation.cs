@@ -18,7 +18,7 @@ namespace Game.Core
         private readonly GameConfig cfg;
         private readonly ITrackSource track;
         private readonly List<TrackObject> objects = new List<TrackObject>();
-        private readonly List<Trick> queue = new List<Trick>();
+        private readonly List<Trick> queue = new List<Trick>(); // every trick of the open combo, over all its jumps
         private readonly Dictionary<int, int> lineGot = new Dictionary<int, int>();
         private int queueIndex;       // the trick currently being performed
         private double trickElapsed;  // seconds into that trick
@@ -52,6 +52,11 @@ namespace Game.Core
         /// <summary>Seconds into the current jump, and its total airtime. Only meaningful in the air.</summary>
         public double AirElapsed { get; private set; }
         public double AirTotal { get; private set; }
+
+        /// <summary>The rail being ridden, or null.</summary>
+        public TrackObject? Rail { get; private set; }
+        /// <summary>Points the rails of the open combo have earned so far, before the multiplier.</summary>
+        public double GrindPoints { get; private set; }
 
         /// <summary>The trick being performed right now, or null. Read-only view for the presentation layer.</summary>
         public Trick? CurrentTrick => State == RiderState.Air && queueIndex < queue.Count ? queue[queueIndex] : (Trick?)null;
@@ -94,22 +99,32 @@ namespace Game.Core
             Distance += dz;
             Score += dz;
 
+            double xBefore = X;
             if (State == RiderState.Ground) X += drag * (Stumble > 0 ? cfg.StumbleSteer : 1);
-            else X += drag * cfg.AirSteer;
+            else if (State == RiderState.Air) X += drag * cfg.AirSteer;
+            else X += (Rail!.X - X) * Math.Min(1, dt * cfg.RailPull); // locked to the rail
             X = Math.Max(-1, Math.Min(1, X));
 
             TrackObject? hitRamp = null;
+            TrackObject? railFront = null;
             ObjectType? hitHazard = null;
             for (int i = 0; i < objects.Count; i++)
             {
                 TrackObject o = objects[i];
-                if (o.Z <= Distance - cfg.DespawnBehind)
+                if (o.Z + o.Length <= Distance - cfg.DespawnBehind)
                 {
                     objects.RemoveAt(i--);
                     if (o.Line != 0) { lineGot[o.Line] = LineBroken; ForgetLineIfGone(o.Line); } // a coin got away
                     continue;
                 }
                 bool crossed = o.Z > before && o.Z <= Distance;
+                if (o.Type == ObjectType.Rail)
+                {
+                    if (State != RiderState.Ground) continue;
+                    if (crossed) { if (Stumble <= 0 && OnRail(o)) railFront = o; }
+                    else if (o.Z <= before && o.Z + o.Length > Distance && RodeIntoSide(o, xBefore)) hitHazard = ObjectType.Rail;
+                    continue;
+                }
                 if (!crossed || Math.Abs(o.X - X) >= o.Half + cfg.RiderHalf) continue;
                 if (o.Type == ObjectType.Coin)
                 {
@@ -126,8 +141,15 @@ namespace Game.Core
 
             // Rule: touching a ramp and a hazard in the same step is a jump, not a crash (rules spec, "Ramps and airtime").
             if (hitRamp != null) { Launch(hitRamp); return; }
+            if (railFront != null) { OpenCombo(); Mount(railFront); return; }
             if (hitHazard != null && Invulnerable <= 0) { Hurt(EventType.Crash, what: hitHazard.Value); return; }
 
+            if (State == RiderState.Grind)
+            {
+                GrindPoints += dz * cfg.GrindPoints;
+                if (Distance >= Rail!.Z + Rail.Length) Pop();
+                return;
+            }
             if (State != RiderState.Air) return;
             if (queueIndex < queue.Count)
             {
@@ -179,16 +201,63 @@ namespace Game.Core
             double off = Math.Min(1, Math.Abs(ramp.X - X) / (ramp.Half + cfg.RiderHalf));
             double hit = off <= cfg.Sweet ? 1 : 1 - (1 - cfg.EdgeAir) * (off - cfg.Sweet) / (1 - cfg.Sweet);
             HitQuality quality = off <= cfg.Sweet ? HitQuality.Perfect : off <= cfg.GoodHit ? HitQuality.Good : HitQuality.Edge;
+            OpenCombo();
+            StartAir(ramp.Air * hit);
+            Events.Add(new GameEvent(EventType.Launch, quality: quality, air: AirTotal));
+        }
+
+        private void StartAir(double air)
+        {
             // A rider who just crashed and is slow gets less air.
             double ratio = Math.Min(cfg.AirSpeedCap, Speed / Cruise);
-
             State = RiderState.Air;
             AirElapsed = 0;
-            AirTotal = ramp.Air * (cfg.AirSpeedBase + cfg.AirSpeedShare * ratio) * hit;
+            AirTotal = air * (cfg.AirSpeedBase + cfg.AirSpeedShare * ratio);
+            trickElapsed = 0;
+        }
+
+        /// <summary>Called when the rider leaves the snow. A rail does not end the combo, so the tricks of its jumps stay in one queue.</summary>
+        private void OpenCombo()
+        {
             queue.Clear();
             queueIndex = 0;
-            trickElapsed = 0;
-            Events.Add(new GameEvent(EventType.Launch, quality: quality, air: AirTotal));
+            GrindPoints = 0;
+        }
+
+        private bool OnRail(TrackObject rail) => Math.Abs(rail.X - X) < rail.Half + cfg.RailCatch;
+
+        /// <summary>
+        /// Only the step in which the rider reaches the rail's side counts, also when it takes them right across. So a
+        /// rider who touched it while invulnerable is not hit again when that runs out, as with any other obstacle.
+        /// </summary>
+        private bool RodeIntoSide(TrackObject rail, double xBefore)
+        {
+            double reach = rail.Half + cfg.RiderHalf, from = xBefore - rail.X, to = X - rail.X;
+            return Math.Abs(from) >= reach && (Math.Abs(to) < reach || from * to < 0);
+        }
+
+        /// <summary>The rail a rider who touches down here lands on, or null.</summary>
+        private TrackObject? RailUnder()
+        {
+            foreach (TrackObject o in objects)
+                if (o.Type == ObjectType.Rail && o.Z <= Distance + cfg.RailLandEarly
+                    && o.Z + o.Length > Distance + cfg.RailLandLeft && OnRail(o)) return o;
+            return null;
+        }
+
+        private void Mount(TrackObject rail)
+        {
+            State = RiderState.Grind;
+            Rail = rail;
+            Events.Add(new GameEvent(EventType.Grind));
+        }
+
+        /// <summary>The end of a rail: a small jump that belongs to the same combo.</summary>
+        private void Pop()
+        {
+            StartAir(Rail!.Air);
+            Rail = null;
+            Events.Add(new GameEvent(EventType.Pop, air: AirTotal));
         }
 
         private enum Landing { Clean, Sloppy, Bail }
@@ -213,6 +282,8 @@ namespace Game.Core
             State = RiderState.Ground;
             if (landing == Landing.Clean)
             {
+                queueIndex = queue.Count; // the last trick may have been a hair short
+                if (RailUnder() is TrackObject rail) { Mount(rail); return; }
                 Invulnerable = Math.Max(Invulnerable, cfg.LandSafe);
                 Bank();
                 return;
@@ -236,7 +307,7 @@ namespace Game.Core
         private void Bank()
         {
             int n = queue.Count;
-            if (n == 0) { Events.Add(new GameEvent(EventType.Land, multiplier: Multiplier)); return; }
+            if (n == 0 && GrindPoints <= 0) { Events.Add(new GameEvent(EventType.Land, multiplier: Multiplier)); return; }
 
             // Repeats pay less: each further use of the same trick in one combo is worth RepeatDecay of the one before.
             // The chain bonus only grows when a trick differs from the one right before it.
@@ -250,11 +321,11 @@ namespace Game.Core
                 sum += points;
                 if (i == 0 || cfg.Def(queue[i - 1]) != def) chain++;
             }
-            double raw = sum * (1 + cfg.ChainBonus * (chain - 1));
+            double raw = sum * (1 + cfg.ChainBonus * (chain - 1)) + GrindPoints;
             int banked = (int)Math.Floor(raw * Multiplier + 0.5); // rounds halves up like the prototype; Math.Round would round to even
             Score += banked;
             Events.Add(new GameEvent(EventType.Land, score: banked, count: n, multiplier: Multiplier));
-            Multiplier = Math.Min(cfg.MultMax, Multiplier + 1);
+            if (n > 0) Multiplier = Math.Min(cfg.MultMax, Multiplier + 1); // a rail alone pays, but safe riding must not build the multiplier
         }
 
         private void Hurt(EventType kind, double shortBy = 0, ObjectType what = default)

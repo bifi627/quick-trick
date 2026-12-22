@@ -48,7 +48,7 @@ public class RowTrackTests
         {
             List<TrackObject> objects = Build(seed, 4000, 4000);
             objects.Should().OnlyContain(o => Math.Abs(o.X) <= 1 && o.Half > 0);
-            objects.Select(o => o.Type).Distinct().Should().HaveCount(5, "seed {0} should use every object type", seed);
+            objects.Select(o => o.Type).Distinct().Should().HaveCount(6, "seed {0} should use every object type", seed);
             objects.Where(o => o.Type == ObjectType.Barrier).Should().OnlyContain(o => o.Z > 250);
             foreach (var line in objects.Where(o => o.Line != 0).GroupBy(o => o.Line))
                 line.Should().OnlyContain(o => o.LineSize == line.Count());
@@ -62,6 +62,38 @@ public class RowTrackTests
                 open.Should().BeTrue("seed {0} must leave a way through at {1} m", seed, first.Z);
             }
         }
+    }
+
+    [Test]
+    public void Rails_start_after_the_opening_have_free_sides_and_pop_higher_the_longer_they_are()
+    {
+        double riderWidth = 2 * new GameConfig().RiderHalf;
+        var lengthAndAir = new List<(double Length, double Air)>();
+        int behindRamps = 0;
+        foreach (uint seed in Seeds(150))
+        {
+            List<TrackObject> objects = Build(seed, 4000, 4000);
+            foreach (TrackObject rail in objects.Where(o => o.Type == ObjectType.Rail))
+            {
+                rail.Z.Should().BeGreaterThan(250);
+                lengthAndAir.Add((rail.Length, rail.Air));
+                if (objects.Any(o => o.Type == ObjectType.Ramp && o.Z < rail.Z && o.Z > rail.Z - 50 && Math.Abs(o.X - rail.X) <= 0.25)) behindRamps++;
+
+                // The rider can neither cross a rail nor leave it, so there must be room between it and whatever is beside it.
+                List<TrackObject> beside = objects.Where(o => o != rail && o.Z + o.Length > rail.Z && o.Z < rail.Z + rail.Length).ToList();
+                beside.Where(o => o.Type != ObjectType.Coin).Should().OnlyContain(
+                    o => Math.Abs(o.X - rail.X) - o.Half - rail.Half > riderWidth, "seed {0}, rail at {1} m", seed, rail.Z);
+                // Coins lie on the rail or clear of it, never where fetching one means hitting the side.
+                beside.Where(o => o.Type == ObjectType.Coin).Should().OnlyContain(
+                    o => o.X == rail.X || Math.Abs(o.X - rail.X) - rail.Half > riderWidth, "seed {0}, rail at {1} m", seed, rail.Z);
+            }
+        }
+        lengthAndAir.Should().HaveCountGreaterThan(1500);
+        behindRamps.Should().BeGreaterThan(300, "some rails wait where a jump comes down");
+        lengthAndAir.Sort();
+        lengthAndAir.Select(r => r.Air).Should().BeInAscendingOrder();
+        lengthAndAir[0].Air.Should().BeInRange(0.6, 0.62);
+        lengthAndAir[^1].Air.Should().Be(1.2);
     }
 
     [Test]

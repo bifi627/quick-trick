@@ -17,7 +17,7 @@ namespace Game.Core
         public string Tricks = "grab,spin,flip"; // unlocked in this run
 
         public int Score;
-        public int TrickPoints;
+        public int TrickPoints;     // banked combos: tricks and rails
         public int CoinPoints;      // coins and line bonuses
         public int Metres;
         public int Seconds;
@@ -29,7 +29,8 @@ namespace Game.Core
         public int Crashes;
         public int TricksLanded;
         public int LongestCombo;
-        public int BestJump;        // points
+        public int BestJump;        // points of one combo
+        public int Rails;           // ridden
         public int Coins;
         public int FullLines;
         public string EndedBy = ""; // "Bail", or the obstacle hit
@@ -47,8 +48,9 @@ namespace Game.Core
                         Jumps++;
                         if (e.Quality == HitQuality.Perfect) PerfectHits++;
                         break;
-                    case EventType.Land when e.Count > 0:
-                        Clean++;
+                    case EventType.Grind: Rails++; break;
+                    case EventType.Land:
+                        if (e.Count > 0) Clean++;
                         TrickPoints += e.Score;
                         TricksLanded += e.Count;
                         LongestCombo = Math.Max(LongestCombo, e.Count);

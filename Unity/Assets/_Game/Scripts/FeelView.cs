@@ -31,6 +31,9 @@ public sealed class FeelView : MonoBehaviour
     [SerializeField] private Color snowColor = new Color(0.55f, 0.72f, 0.86f);
     [SerializeField] private Color hitColor = new Color(0.23f, 0.29f, 0.35f);
     [SerializeField] private Color coinColor = new Color(1f, 0.82f, 0.1f);
+    [SerializeField] private Color sparkColor = new Color(1f, 0.6f, 0.1f);
+    [Tooltip("Particles per second while grinding a rail.")]
+    [SerializeField] private float sparks = 90f;
     [Tooltip("Particles per second while riding straight, and on top of it in the hardest turn.")]
     [SerializeField] private float spray = 25f, carveSpray = 120f;
 
@@ -74,6 +77,12 @@ public sealed class FeelView : MonoBehaviour
         cam.Lens.FieldOfView = fov + zoom;
         follow.FollowOffset.y = height + Random.Range(-1f, 1f) * shake * shakeMetres;
 
+        if (sim.State == RiderState.Grind)
+        {
+            sprayDue += sparks * dt;
+            for (; sprayDue >= 1f; sprayDue--)
+                Emit(new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(0.5f, 2.5f), -3f), sparkColor);
+        }
         if (sim.State != RiderState.Ground || sim.Stumble > 0) return;
         sprayDue += (spray + carveSpray * Mathf.Abs(lean)) * dt;
         for (; sprayDue >= 1f; sprayDue--)
@@ -85,6 +94,8 @@ public sealed class FeelView : MonoBehaviour
         switch (e.Type)
         {
             case EventType.Launch: Burst(8, 1.5f, snowColor); break;
+            case EventType.Grind: Burst(10, 2f, sparkColor); shake = 0.25f; Vibration.Play(20); break;
+            case EventType.Pop: Burst(8, 1.5f, sparkColor); break;
             case EventType.Land: Burst(e.Count > 0 ? 24 : 12, 3f, snowColor); Vibration.Play(12); break;
             case EventType.Sloppy: Burst(16, 2.5f, snowColor); shake = 0.35f; Vibration.Play(25); break;
             case EventType.Coin: Burst(4, 1.5f, coinColor); break;

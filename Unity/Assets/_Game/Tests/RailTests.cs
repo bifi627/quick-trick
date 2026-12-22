@@ -1,0 +1,57 @@
+using System.Collections;
+using Game.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+/// <summary>Plays the real scene over a ramp, a rail and its pop, and checks what the player sees on the way.</summary>
+public sealed class RailTests
+{
+    [TearDown]
+    public void RestoreTime() => Time.captureDeltaTime = 0f;
+
+    [UnityTest]
+    public IEnumerator The_rider_stands_on_the_rail_the_hud_counts_up_and_the_landing_banks_everything()
+    {
+        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        Time.captureDeltaTime = 1f / 60f;
+        var runner = Object.FindAnyObjectByType<GameRunner>();
+        Transform rider = GameObject.Find("Rider").transform;
+        var popup = Object.FindAnyObjectByType<UIDocument>().rootVisualElement.Q<Label>("popup");
+        var rail = new TrackObject(ObjectType.Rail, 0, 40, 0.07, air: 0.8, length: 40);
+        runner.StartRun(new FixedTrack(new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: 1.4), rail));
+
+        while (runner.Sim.State != RiderState.Air) yield return null;
+        runner.Sim.QueueTrick(Trick.Grab);
+        while (runner.Sim.State != RiderState.Grind) yield return null;
+        float before = rider.position.y;
+        Assert.That(before, Is.LessThan(0.5f), "the jump comes down to the rail");
+
+        for (int i = 0; i < 20; i++) yield return null; // a third of a second: the board has climbed on
+        yield return new WaitForEndOfFrame();
+        Assert.That(rider.position.y, Is.EqualTo(TrackView.RailTop(rail, rider.position.z)).Within(0.03f), "the board is on the rail");
+        // Asked of the drawn beam itself, so the rider and the picture cannot drift apart.
+        Bounds beam = GameObject.Find("Rail(Clone)").GetComponent<Renderer>().bounds;
+        Assert.That(beam.min.z, Is.EqualTo(40f).Within(0.1f));
+        Assert.That(beam.max.z, Is.EqualTo(80f).Within(0.1f));
+        Assert.That(beam.max.y, Is.EqualTo(TrackView.RailTop(rail, 80)).Within(0.02f));
+        Assert.That(popup.text, Does.StartWith("GRIND +"));
+        int first = int.Parse(popup.text.Substring(7));
+        for (int i = 0; i < 10; i++) yield return null;
+        yield return new WaitForEndOfFrame();
+        Assert.That(int.Parse(popup.text.Substring(7)), Is.GreaterThan(first), "it counts up");
+
+        float last = 0f, step = 0f;
+        while (runner.Sim.State == RiderState.Grind) { last = rider.position.y; yield return null; }
+        step = Mathf.Abs(rider.position.y - last);
+        Assert.That(step, Is.LessThan(0.15f), "the pop starts from the end of the rail, without a jump in height");
+        while (runner.Sim.State == RiderState.Air) { last = rider.position.y; yield return null; }
+        Assert.That(last, Is.LessThan(0.3f), "and comes down to the snow");
+        yield return new WaitForEndOfFrame();
+        Assert.That(popup.text, Does.StartWith("CLEAN +"));
+        Assert.That(int.Parse(popup.text.Substring(7)), Is.GreaterThan(400), "the grab and over 25 m of rail");
+        Assert.That(runner.Record.Rails, Is.EqualTo(1));
+    }
+}

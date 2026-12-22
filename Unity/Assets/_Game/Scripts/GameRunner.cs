@@ -41,6 +41,7 @@ public sealed class GameRunner : MonoBehaviour
     [SerializeField] private float groundBehind = 20f;
     [SerializeField] private float checkerSize = 2f;
 
+    private const float RailRise = 25f; // how fast the board climbs onto a rail; higher is quicker
     private const float MaxFrameSeconds = 0.1f; // a longer frame slows the game down instead of running a burst of steps
 
     public Simulation Sim { get; private set; }
@@ -55,6 +56,7 @@ public sealed class GameRunner : MonoBehaviour
     private double accumulator;
     private double pendingDrag;
     private Vector3 previous, current;
+    private float takeoff; // height the current jump started from: 0 on a ramp, the end of the rail after a rail
     private Quaternion previousPose, currentPose;
     private float overSeconds;
     private bool saved;
@@ -101,7 +103,8 @@ public sealed class GameRunner : MonoBehaviour
         if (CanRestart) StartRun();
     }
 
-    private void StartRun()
+    /// <summary>Starts a run on a new random track, or on the given one, which is how a test gets a track it knows.</summary>
+    public void StartRun(ITrackSource track = null)
     {
         var config = new GameConfig();
         var seed = (uint)Random.Range(int.MinValue, int.MaxValue); // a new track every run
@@ -109,9 +112,10 @@ public sealed class GameRunner : MonoBehaviour
         Record = new RunRecord { Seed = seed, Version = Application.version };
         BestBefore = RunLog.Best;
         saved = false;
-        Sim = new Simulation(config, new RowTrack(new SeededRandom(seed), config));
+        Sim = new Simulation(config, track ?? new RowTrack(new SeededRandom(seed), config));
         accumulator = 0;
         pendingDrag = 0;
+        current = Vector3.zero;
         previous = current = Snapshot();
         previousPose = currentPose = Quaternion.identity;
         overSeconds = 0;
@@ -172,7 +176,7 @@ public sealed class GameRunner : MonoBehaviour
             if (touch.startScreenPosition.y > Screen.height * steerZone)
             {
                 // One trick per touch, as soon as the finger has travelled far enough and the rules accept it.
-                // A swipe made on the ground stays pending and fires at takeoff; in the air a refused one (full queue) is spent.
+                // A swipe made on the ground or on a rail stays pending and fires at takeoff; in the air a refused one (full queue) is spent.
                 // Both as in the prototype.
                 if (swiped.Contains(touch.touchId)) continue;
                 Trick? trick = SwipeToTrick(touch.screenPosition - touch.startScreenPosition, Screen.width * swipeMin);
@@ -220,7 +224,14 @@ public sealed class GameRunner : MonoBehaviour
         {
             float t = (float)(Sim.AirElapsed / Sim.AirTotal);
             float top = jumpGravity * (float)(Sim.AirTotal * Sim.AirTotal) / 8f;
-            height = 4f * top * t * (1f - t);
+            height = 4f * top * t * (1f - t) + takeoff * (1f - t);
+        }
+        else
+        {
+            // Getting on takes a few hundredths of a second instead of a jump up within one step.
+            if (Sim.Rail is TrackObject rail)
+                height = Mathf.Lerp(current.y, TrackView.RailTop(rail, Sim.Distance), RailRise * (float)Simulation.FixedStepSeconds);
+            takeoff = height;
         }
         return new Vector3((float)Sim.X * slopeHalfWidth, height, (float)Sim.Distance);
     }

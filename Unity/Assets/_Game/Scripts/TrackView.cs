@@ -9,7 +9,7 @@ using UnityEngine;
 public sealed class TrackView : MonoBehaviour
 {
     [SerializeField] private GameRunner runner;
-    [Tooltip("One inactive object per type, in the order Ramp, Coin, Rock, Tree, Barrier.")]
+    [Tooltip("One inactive object per type, in the order Ramp, Coin, Rock, Tree, Barrier, Rail.")]
     [SerializeField] private GameObject[] templates;
 
     [Tooltip("Metres behind the rider up to which a passed object stays visible. More than the camera's distance.")]
@@ -18,6 +18,12 @@ public sealed class TrackView : MonoBehaviour
     [Header("Ramp look")]
     [SerializeField] private float rampLength = 3f;
     [SerializeField] private float rampHeightPerAirSecond = 0.7f;
+
+    private const float RailStart = 0.2f, RailRisePerAirSecond = 0.7f, RailThickness = 0.12f;
+
+    /// <summary>Metres above the snow at which the board rides this rail. It climbs to its end: the higher the end, the more air, as with ramps.</summary>
+    public static float RailTop(TrackObject rail, double z) =>
+        Mathf.Lerp(RailStart, RailStart + RailRisePerAirSecond * (float)rail.Air, (float)((z - rail.Z) / rail.Length));
 
     private readonly Dictionary<TrackObject, Renderer> shown = new Dictionary<TrackObject, Renderer>();
     private readonly HashSet<TrackObject> alive = new HashSet<TrackObject>();
@@ -47,7 +53,7 @@ public sealed class TrackView : MonoBehaviour
             if (alive.Contains(o)) continue;
             // The rules drop an object a few metres behind the rider, where the camera still sees it.
             // Keep it until it is behind the camera. A collected coin goes at once.
-            bool passed = o.Type != ObjectType.Coin && o.Z < riderZ && o.Z > riderZ - keepBehind;
+            bool passed = o.Type != ObjectType.Coin && o.Z < riderZ && o.Z + o.Length > riderZ - keepBehind;
             if (!passed) gone.Add(o);
         }
         foreach (TrackObject o in gone)
@@ -92,6 +98,12 @@ public sealed class TrackView : MonoBehaviour
             case ObjectType.Barrier:
                 t.localScale = new Vector3(width, 1f, 0.4f);
                 t.position = new Vector3(x, 0.5f, z);
+                break;
+            case ObjectType.Rail: // a beam from just above the snow up to its end
+                float length = (float)o.Length, from = RailTop(o, o.Z), to = RailTop(o, o.Z + o.Length);
+                t.localScale = new Vector3(width, RailThickness, Mathf.Sqrt(length * length + (to - from) * (to - from)));
+                t.position = new Vector3(x, (from + to - RailThickness) / 2f, z + length / 2f);
+                t.rotation = Quaternion.Euler(-Mathf.Atan2(to - from, length) * Mathf.Rad2Deg, 0f, 0f);
                 break;
         }
         shape.enabled = true;

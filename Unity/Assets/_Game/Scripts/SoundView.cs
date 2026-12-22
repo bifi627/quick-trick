@@ -5,7 +5,7 @@ using EventType = Game.Core.EventType;
 
 /// <summary>
 /// Plays the run's sounds. They are computed at start from the prototype's recipes, so there are no audio files yet.
-/// Two loops follow the run: wind with speed, and a quiet tone that rises over the last half second before a landing.
+/// Three loops follow the run: wind with speed, a scrape on rails, and a quiet tone that rises over the last half second before a landing.
 /// </summary>
 public sealed class SoundView : MonoBehaviour
 {
@@ -17,9 +17,9 @@ public sealed class SoundView : MonoBehaviour
     private const int Rate = 44100;
     private const float CueLoopHertz = 441f; // a whole number of samples per wave, so the loop has no click
 
-    private AudioSource effects, coins, wind, cue;
+    private AudioSource effects, coins, wind, cue, scrape;
     private AudioLowPassFilter windFilter;
-    private AudioClip launch, perfect, grab, spin, flip, sloppy, hit, coin, line, faster;
+    private AudioClip launch, perfect, grab, spin, flip, sloppy, hit, coin, line, faster, clank;
     private readonly AudioClip[] land = new AudioClip[6]; // by number of tricks
     private int coinStep;
     private float lastCoin = -1f;
@@ -50,11 +50,14 @@ public sealed class SoundView : MonoBehaviour
         line = Clip("line", 0.29f, s => { Tone(s, 0f, 0.1f, 1319, 1319, 0.2f); Tone(s, 0.09f, 0.2f, 1760, 1760, 0.2f); });
         faster = Clip("faster", 0.25f, s => Tone(s, 0f, 0.25f, 330, 660, 0.15f));
 
+        clank = Clip("clank", 0.16f, s => { Noise(s, 0.12f, 3000, 2200, 0.3f, true); Tone(s, 0f, 0.16f, 1240, 1180, 0.12f); });
+
         effects = gameObject.AddComponent<AudioSource>();
         coins = gameObject.AddComponent<AudioSource>(); // apart, because its pitch changes
         effects.volume = coins.volume = volume;
 
         cue = Loop(gameObject, Clip("cue", 1f, s => { for (int i = 0; i < s.Length; i++) s[i] = Triangle(CueLoopHertz * i / Rate); }));
+        scrape = Loop(gameObject, Clip("scrape", 1f, Scrape));
         var windObject = new GameObject("Wind"); // apart, because a filter acts on every source of its object
         windObject.transform.SetParent(transform, false);
         var random = new System.Random(1);
@@ -74,6 +77,8 @@ public sealed class SoundView : MonoBehaviour
         cue.volume = near > 0f ? (0.02f + near * 0.04f) * volume : 0f;
         cue.pitch = (320f + near * 620f) / CueLoopHertz;
 
+        scrape.volume = Mathf.Lerp(scrape.volume, sim.State == RiderState.Grind ? 0.35f * volume : 0f, 1f - Mathf.Exp(-30f * Time.unscaledDeltaTime));
+
         float speed = Mathf.Clamp01((float)sim.Speed / 44f);
         float target = sim.State == RiderState.Over ? 0f : (0.03f + speed * 0.1f) * volume;
         float follow = 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime);
@@ -89,6 +94,8 @@ public sealed class SoundView : MonoBehaviour
                 effects.PlayOneShot(launch);
                 if (e.Quality == HitQuality.Perfect) effects.PlayOneShot(perfect);
                 break;
+            case EventType.Grind: effects.PlayOneShot(clank); break;
+            case EventType.Pop: effects.PlayOneShot(launch); break;
             case EventType.Trick: effects.PlayOneShot(e.Trick == Trick.Grab ? grab : e.Trick == Trick.Flip ? flip : spin); break;
             case EventType.Land: effects.PlayOneShot(land[Mathf.Min(e.Count, land.Length - 1)]); break;
             case EventType.Sloppy: effects.PlayOneShot(sloppy); break;
@@ -122,6 +129,19 @@ public sealed class SoundView : MonoBehaviour
     {
         Tone(s, 0f, 0.2f, 150, 48, 0.5f);
         Noise(s, 0.14f, 900, 900, 0.35f, false);
+    }
+
+    /// <summary>Hiss around 3200 Hz, the board on metal.</summary>
+    private static void Scrape(float[] s)
+    {
+        var random = new System.Random(2);
+        float low = 0f, mid = 0f, f = 2f * Mathf.Sin(Mathf.PI * 3200f / Rate);
+        for (int i = 0; i < s.Length; i++)
+        {
+            low += f * mid;
+            mid += f * ((float)random.NextDouble() * 2f - 1f - low - mid);
+            s[i] = mid * 0.5f;
+        }
     }
 
     private static AudioClip Clip(string name, float seconds, Action<float[]> fill)
