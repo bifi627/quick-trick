@@ -15,20 +15,71 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  PACKAGE: dev.bifigames.quicktrick
+
 jobs:
-  android:
+  # Everything that can fail in seconds, before the long build. The Unity sign-in is not here: it needs
+  # Unity's image, so it fails about four minutes into the build.
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    env:
-      HAS_PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    timeout-minutes: 10
+    outputs:
+      has-play-key: ${{ steps.secrets.outputs.has-play-key }}
     steps:
+      # The tests come first, so that no test package runs next to the keys the later steps write to disk.
       - uses: actions/checkout@v7
-        with:
-          lfs: true
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: dotnet test
+
+      - name: Check that the secrets are set
+        id: secrets
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          HAS_PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        run: |
+          for name in UNITY_EMAIL UNITY_PASSWORD ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASS; do
+            [ -n "${!name}" ] || { echo "::error::Secret $name is not set"; exit 1; }
+          done
+          echo "has-play-key=$HAS_PLAY_KEY" >> "$GITHUB_OUTPUT"
+
+      - name: Check that the password opens the keystore
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/upload.keystore"
+          keytool -list -keystore "$RUNNER_TEMP/upload.keystore" -storepass:env PASS -alias upload
+
+      # Signs in and opens an edit, the first thing an upload does, then throws the edit away.
+      - name: Check that Play lets us in
+        if: steps.secrets.outputs.has-play-key == 'true'
+        env:
+          KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          printf '%s' "$KEY" > "$RUNNER_TEMP/play.json"
+          jq -e '.client_email and .private_key' "$RUNNER_TEMP/play.json" > /dev/null || { echo "::error::PLAY_SERVICE_ACCOUNT_JSON is not a service account key"; exit 1; }
+          gcloud auth activate-service-account --quiet --key-file="$RUNNER_TEMP/play.json"
+          token=$(gcloud auth print-access-token --scopes=https://www.googleapis.com/auth/androidpublisher)
+          edits="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$PACKAGE/edits"
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $token" -H 'Content-Length: 0' -o edit.json "$edits" || { cat edit.json || true; echo "::error::Signed in, but Play refused or did not answer: see docs/release.md, Uploads from CI"; exit 1; }
+          curl -sS --fail-with-body -X DELETE -H "Authorization: Bearer $token" "$edits/$(jq -r .id edit.json)" || echo "::warning::The test edit was not deleted; it expires by itself"
+
+  build:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
 
       # 0.1.0 in the project settings and run 12 become version 0.1.12. GameCI turns that into version code 1012.
       - id: version
@@ -80,16 +131,26 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # Testers only get what is on main. Release notes: the subject of the merged commit; Play allows 500 characters.
-      - if: env.HAS_PLAY_KEY == 'true' && github.ref == 'refs/heads/main'
-        run: mkdir whatsnew && git log -1 --format=%s | cut -c1-500 > whatsnew/whatsnew-en-US
+  # A job of its own, so that "Re-run failed jobs" repeats only the upload. Testers only get what is on main.
+  upload:
+    needs: [check, build]
+    if: needs.check.outputs.has-play-key == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: quicktrick-${{ needs.build.outputs.version }}
 
-      - if: env.HAS_PLAY_KEY == 'true' && github.ref == 'refs/heads/main'
-        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+      # Release notes: the subject of the merged commit; Play allows 500 characters.
+      - run: mkdir whatsnew && git log -1 --format=%s | cut -c1-500 > whatsnew/whatsnew-en-US
+
+      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: dev.bifigames.quicktrick
-          releaseFiles: build/Android/quicktrick.aab
+          packageName: ${{ env.PACKAGE }}
+          releaseFiles: quicktrick.aab
           track: internal
           # "draft" until Play has reviewed the app once; then set the repository variable to "completed".
           status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}

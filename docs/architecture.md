@@ -109,7 +109,7 @@ Google Play's internal testing track: testers join once through a link and then 
 **CI**
 
 1. `ci.yml` runs `dotnet test` on every push and pull request. No licence, no secrets.
-2. `release.yml` runs on `main` when the game changed: `dotnet test`, a signed Android build with GameCI (`game-ci/unity-builder`), upload to Play. Unity's own Play Mode tests do not run in CI yet.
+2. `release.yml` runs on `main` when the game changed: quick checks (secrets, access to Play, `dotnet test`), a signed Android build with GameCI (`game-ci/unity-builder`), upload to Play. Unity's own Play Mode tests do not run in CI yet.
 
 **Android signing**
 
