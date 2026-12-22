@@ -158,7 +158,7 @@ namespace Game.Core
             }
             track.Extend(Distance + cfg.SpawnAhead, objects);
 
-            // Rule: touching a ramp and a hazard in the same step is a jump, not a crash (rules spec, "Ramps and airtime").
+            // Rule: a rider on a ramp who touches a hazard in the step that reaches the lip jumps and does not crash (rules spec, "Ramps and airtime").
             if (hitRamp != null)
             {
                 if (State == RiderState.Air)

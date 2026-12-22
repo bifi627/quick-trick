@@ -4,6 +4,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 /// <summary>Plays the real scene and checks that the board is drawn on what it touches, and tilts with it.</summary>
 public sealed class ContactTests
@@ -48,6 +49,7 @@ public sealed class ContactTests
             var ramp = new TrackObject(ObjectType.Ramp, 0, lip, 0.19, air: 4);
             yield return Play(new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: 1.4), ramp);
             while (runner.Sim.Distance < 21) yield return null;
+            runner.Sim.QueueTrick(Trick.Grab);
             float last = rider.position.y;
             while (runner.Sim.Distance < 52)
             {
@@ -56,6 +58,7 @@ public sealed class ContactTests
                 last = rider.position.y;
             }
             Assert.That(runner.Record.Jumps, Is.EqualTo(launches));
+            Assert.That(Object.FindAnyObjectByType<UIDocument>().rootVisualElement.Q<Label>("popup").text, Does.StartWith("CLEAN +"), "not hidden by the second launch");
         }
     }
 

@@ -43,7 +43,7 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 - **The ramp has a body** (Dennis, December 2026; the prototype only knows the lip). It is 3 m long and rises to 0.7 m per second of airtime at the lip. The rider gets on at its low front end, rides up and jumps at the lip. Airtime stays the number above, it does not follow from speed and angle: it is the budget the game is balanced around.
 - **From the side** the board gets onto the ramp where it is at most 0.3 m high. Above that the side is a wall: a crash, and no jump. A protected rider passes through it, also without a jump. Sliding off the side of a ramp ends in the snow, without a jump and without harm. A rider who comes down on a ramp rides it to its lip. A jump with 0.25 s or less left at a ramp's lip has come down on it too: it lands there and the ramp launches the rider again. The tricks of that jump still get the air it had left. With more left, the rider flies over.
 - Large ramps are guarded by a rock on each side (0.32 either way).
-- **The ramp wins.** A rider who touches a ramp and a hazard in the same step is launched and does not crash. Clipping the ramp counts as taking it. The guard rocks overlap a large ramp's edge by a narrow strip (about 0.025), and this rule is what makes that strip an edge-quality jump. Pinned by a test in `Game.Core.Tests`.
+- **The ramp wins.** A rider who is on a ramp and touches a hazard in the step that reaches the lip is launched and does not crash. A rider who only then steers in from the snow is not on the ramp and crashes. The guard rocks overlap a large ramp's edge by a narrow strip (about 0.025), and this rule is what makes that strip an edge-quality jump. Pinned by a test in `Game.Core.Tests`.
 
 ## Tricks and the air budget (M1)
 
@@ -121,7 +121,7 @@ Decided by Dennis in December 2026. The rules differ from the prototype where ma
 - **The end pops the rider into a jump, longer for longer rails** (prototype: always 0.8 s): 0.6 s for a rail of 14 m, rising to 1.2 s from 40 m on, times the speed factor of ramps. A Flip fits from about 25 m. The rail climbs toward its end and ends higher the more air it gives, as ramps do.
 - **The risk is the open combo.** A sloppy landing or a bail after the pop loses all of it, rail points included. Grinding itself cannot fail.
 - A combo of rails alone pays its points times the multiplier but does not raise the multiplier (prototype: it does).
-- A ramp and a rail's front end touched in the same step launch the rider; a rail and a hazard touched in the same step mount the rail.
+- A ramp's lip, for a rider on that ramp, and a rail's front end touched in the same step launch the rider; a rail and a hazard touched in the same step mount the rail.
 
 ## Rush (later)
 
@@ -156,7 +156,7 @@ Status: **decided** means Dennis has confirmed it as a rule. **Undecided** means
 
 | Behaviour | Status | Note |
 | --- | --- | --- |
-| A ramp and a hazard touched in the same step launch the rider | Undecided | See "Ramps and airtime". Forgiving at the edge of a guarded ramp. |
+| A ramp and a hazard touched in the same step launch the rider | Undecided | Only a rider who is on the ramp, see "Ramps and airtime". Forgiving at the edge of a guarded ramp. |
 | A hazard crossed in the air does not hurt | Weakness | Known weakness 2. |
 | A coin is collected in the air | Undecided | Coins can be placed along a jump's flight path as a reward. |
 | A hazard passed while invulnerable is passed for good | Undecided | Objects are only checked at the moment they are crossed. A hit cannot be followed by a second hit from the same obstacle. |

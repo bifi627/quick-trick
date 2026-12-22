@@ -74,7 +74,8 @@ public sealed class Hud : MonoBehaviour
     {
         switch (e.Type)
         {
-            case EventType.Launch when e.Quality == HitQuality.Perfect: Pop("PERFECT", "good"); break;
+            // Coming down on a ramp near its lip lands and launches in one step: how the landing went matters more.
+            case EventType.Launch when e.Quality == HitQuality.Perfect && !shownRun.Events.Exists(IsLanding): Pop("PERFECT", "good"); break;
             case EventType.Faster: Pop("FASTER", null); break;
             case EventType.Trick: Pop(Name(e.Trick), null); break;
             case EventType.Land when e.Score > 0: Pop($"CLEAN +{e.Score}", "good"); break;
@@ -84,6 +85,9 @@ public sealed class Hud : MonoBehaviour
             case EventType.Crash: Pop("CRASH", "bad"); break;
         }
     }
+
+    private static bool IsLanding(GameEvent e) =>
+        e.Type == EventType.Sloppy || e.Type == EventType.Bail || (e.Type == EventType.Land && e.Score > 0);
 
     private void Pop(string text, string tone)
     {
