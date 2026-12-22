@@ -16,7 +16,6 @@ public sealed class GameRunner : MonoBehaviour
     [SerializeField] private Transform rider;
     [Tooltip("The rider's visible body. Turned to show the running trick.")]
     [SerializeField] private Transform body;
-    [SerializeField] private Transform ground;
 
     [Header("Feel")]
     [Tooltip("Metres from the middle of the slope to its edge. The rules count sideways position in these.")]
@@ -35,11 +34,6 @@ public sealed class GameRunner : MonoBehaviour
     [SerializeField] private float grabLean = 40f;
     [Tooltip("Degrees the rider turns toward the camera during a grab, at the middle of the trick, so the hand on the board shows.")]
     [SerializeField] private float grabTurn = 60f;
-
-    [Header("Ground")]
-    [SerializeField] private float groundLength = 200f;
-    [SerializeField] private float groundBehind = 20f;
-    [SerializeField] private float checkerSize = 2f;
 
     private const float RailRise = 25f; // how fast the board climbs onto a rail; higher is quicker
     private const float DropGravity = 30f; // m/s², for a rider who slides off the side of a ramp
@@ -75,17 +69,6 @@ public sealed class GameRunner : MonoBehaviour
     {
         // Android renders at 30 fps unless told otherwise (checked: Application.targetFrameRate, Unity 6000.6 docs).
         Application.targetFrameRate = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
-
-        var checker = new Texture2D(2, 2) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
-        var a = new Color(0.82f, 0.84f, 0.88f);
-        var b = new Color(0.70f, 0.72f, 0.77f);
-        checker.SetPixels(new[] { a, b, b, a });
-        checker.Apply();
-        Material material = ground.GetComponent<Renderer>().material;
-        material.mainTexture = checker;
-        // Unity's plane is 10 m across; the texture is two checks across.
-        ground.localScale = new Vector3(slopeHalfWidth * 2f / 10f, 1f, groundLength / 10f);
-        material.mainTextureScale = new Vector2(slopeHalfWidth / checkerSize, groundLength / (2f * checkerSize));
 
         StartRun();
     }
@@ -165,11 +148,6 @@ public sealed class GameRunner : MonoBehaviour
         float alpha = (float)(accumulator / Simulation.FixedStepSeconds);
         rider.position = Vector3.Lerp(previous, current, alpha);
         body.localRotation = Quaternion.Slerp(previousPose, currentPose, alpha);
-
-        // The ground jumps ahead by whole checker pairs, so the pattern looks fixed to the world.
-        float period = 2f * checkerSize;
-        float z = Mathf.Floor(rider.position.z / period) * period;
-        ground.position = new Vector3(0f, 0f, z + groundLength / 2f - groundBehind);
     }
 
     /// <summary>

@@ -14,6 +14,7 @@ public sealed class FeelView : MonoBehaviour
     [SerializeField] private CinemachineCamera cam;
     [SerializeField] private CinemachineFollow follow;
     [SerializeField] private ParticleSystem snow;
+    [SerializeField] private GroundView ground;
 
     [Header("Camera")]
     [Tooltip("Degrees the camera rolls into the hardest turn.")]
@@ -27,8 +28,7 @@ public sealed class FeelView : MonoBehaviour
     [SerializeField] private float slowSeconds = 0.25f;
     [SerializeField, Range(0.05f, 1f)] private float slowScale = 0.3f;
 
-    [Header("Snow")]
-    [SerializeField] private Color snowColor = new Color(0.55f, 0.72f, 0.86f);
+    [Header("Particles")]
     [SerializeField] private Color hitColor = new Color(0.23f, 0.29f, 0.35f);
     [SerializeField] private Color coinColor = new Color(1f, 0.82f, 0.1f);
     [SerializeField] private Color sparkColor = new Color(1f, 0.6f, 0.1f);
@@ -86,18 +86,18 @@ public sealed class FeelView : MonoBehaviour
         if (sim.State != RiderState.Ground || sim.Stumble > 0) return;
         sprayDue += (spray + carveSpray * Mathf.Abs(lean)) * dt;
         for (; sprayDue >= 1f; sprayDue--)
-            Emit(new Vector3(-lean * 3f + Random.Range(-0.6f, 0.6f), Random.Range(0.8f, 2f), 0f), snowColor);
+            Emit(new Vector3(-lean * 3f + Random.Range(-0.6f, 0.6f), Random.Range(0.8f, 2f), 0f), ground.Look.spray);
     }
 
     private void React(GameEvent e)
     {
         switch (e.Type)
         {
-            case EventType.Launch: Burst(8, 1.5f, snowColor); break;
+            case EventType.Launch: Burst(8, 1.5f, ground.Look.spray); break;
             case EventType.Grind: Burst(10, 2f, sparkColor); shake = 0.25f; Vibration.Play(20); break;
             case EventType.Pop: Burst(8, 1.5f, sparkColor); break;
-            case EventType.Land: Burst(e.Score > 0 ? 24 : 12, 3f, snowColor); Vibration.Play(12); break;
-            case EventType.Sloppy: Burst(16, 2.5f, snowColor); shake = 0.35f; Vibration.Play(25); break;
+            case EventType.Land: Burst(e.Score > 0 ? 24 : 12, 3f, ground.Look.spray); Vibration.Play(12); break;
+            case EventType.Sloppy: Burst(16, 2.5f, ground.Look.spray); shake = 0.35f; Vibration.Play(25); break;
             case EventType.Coin: Burst(4, 1.5f, coinColor); break;
             case EventType.Bail:
             case EventType.Crash: Burst(30, 4f, hitColor); shake = 1f; slowLeft = slowSeconds; Vibration.Play(70); break;
