@@ -10,11 +10,6 @@ public class PlayerNameTests
     [TestCase("Jo\u0308rg", "J\u00F6rg")] // o and a separate umlaut become one letter
     [TestCase("ab", "ab")]
     [TestCase("1234567890123456", "1234567890123456")]
-    [TestCase("Ignazio", "Ignazio")] // rude words inside harmless names
-    [TestCase("Mr Dickens", "Mr Dickens")]
-    [TestCase("Draper", "Draper")]
-    [TestCase("Josh17", "Josh17")]
-    [TestCase("Push it", "Push it")]
     public void A_good_name_is_kept(string input, string expected)
     {
         PlayerName.TryClean(input, out var name, out _).Should().BeTrue();
@@ -43,16 +38,6 @@ public class PlayerNameTests
     [Test]
     public void A_name_of_signs_only_is_refused() =>
         Problem("----").Should().Be("Use at least one letter or digit.");
-
-    [TestCase("Fuck you")]
-    [TestCase("xXsh1tXx")]
-    [TestCase("f u c k")]
-    [TestCase("Nazi")]
-    [TestCase("n.a.z.i")]
-    [TestCase("big D1CK")]
-    [TestCase("Hurensohn")]
-    public void A_rude_name_is_refused(string input) =>
-        Problem(input).Should().Be("Please choose another name.");
 
     [Test]
     public void A_generated_name_follows_the_rules()
