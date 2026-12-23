@@ -22,3 +22,5 @@ jobs:
                <(settings 'Unity/Assets/Settings/Build Profiles/Android Test.asset') \
             || { echo "::error::Player settings (<) and the Android Test build profile (>) differ: make the same change in both, see docs/architecture.md"; exit 1; }
       - run: dotnet test
+      # What Railway builds after the merge.
+      - run: docker build -f Server/Dockerfile .

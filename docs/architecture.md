@@ -14,6 +14,7 @@ Decisions taken before the repository existed, with the reasons. Add to this fil
 | **Android first** | No Mac. iOS later through a cloud build service (Unity Build Automation was the candidate; **verify** current pricing and free tier). |
 | **Free game** | Monetization through ads and optional purchases, later. Nothing about it is built in milestone 1, but do not design anything that blocks it. |
 | **Portrait orientation** | All playtests were in portrait. The control layout question (one thumb, two fingers, split zones) is treated as an interface option that can offer several layouts. |
+| **Leaderboard on our own server: ASP.NET and Postgres on Railway** | Decided on 23 December 2026 over Unity Gaming Services and Google Play Games Services. The server compiles the same `Game.Core` and can therefore replay a run from its seed and inputs instead of trusting a score; Dennis knows the stack and already hosts on Railway; it can also receive the run records. In this repository, so one pull request can change rules and server together. EF Core for migrations, deployed by Railway from `main`, one environment for now, paths under `/v1`. Setup, deploy and cost: `docs/server.md`. |
 
 ## Open decisions
 
@@ -21,7 +22,6 @@ For Dennis to make, with advice, when they come up:
 
 - **Unity version.** Use the current LTS release. **Verify** which that is.
 - **Render pipeline.** URP is the expected choice for mobile. **Verify** it is still the default recommendation.
-- **Leaderboard backend.** Candidates: Unity Gaming Services Leaderboards, Google Play Games Services, or a small own backend (Dennis could build one in ASP.NET in an afternoon, which is a real option here). Compare cost, sign-in friction for testers, and cheat resistance. **Verify** current free tiers. Note for the own-backend option: Dennis already hosts web apps on Railway and owns `bifigames.dev` (registered there), so an ASP.NET API with Postgres at a subdomain is familiar ground, needs no tester sign-in, and could also receive the run records. It costs usage-based hosting (**verify** current pricing) and its score endpoint must be defended by us, for example by replaying a run from its seed and inputs with `Game.Core` on the server.
 - **Time-based or degree-based landing rules.** See the physics variant in `docs/design/rules-spec.md`.
 - **Theme and title.** "Quick Trick" is the working title, written `quicktrick` in identifiers. Snow is the placeholder theme. Options are in the design document, part 4.
 - **Where AI tooling plugs into the editor.** Unity announced official command-line and MCP tooling during 2026. **Verify** what is available for the chosen Unity version and whether it is worth setting up now.
@@ -31,6 +31,8 @@ For Dennis to make, with advice, when they come up:
 ```
 /Game.Core/              plain C# library: the rules. No Unity references.
 /Game.Core.Tests/        unit tests, golden-case tests, simulated player groups
+/Server/                 the leaderboard server: ASP.NET, Postgres, Dockerfile
+/Server.Tests/           the server against a real Postgres in a container
 /Unity/                  the Unity project (open this folder in Unity Hub)
    Assets/_Game/         everything we author: Scripts, Scenes, Prefabs, Art, Audio, Data
    Assets/<vendor>/      third-party assets, untouched, one folder each
@@ -132,7 +134,7 @@ A replay is a run's setup and inputs. Because the rules are deterministic, that 
 
 **On the developer machine**
 
-- Rules: `dotnet test`. Seconds, no Unity.
+- Rules and server: `dotnet test`. Seconds, no Unity. The server tests need Docker and are skipped without it (`docs/server.md`); only the rules: `dotnet test Game.Core.Tests`.
 - Scene: Play Mode tests in `Unity/Assets/_Game/Tests` load the real scene and check it frame by frame. With the editor open: `unity command test run --mode playmode --async-tests true --project-path Unity`, then `unity command test status --detail failures --project-path Unity`; or in the editor, Window, General, Test Runner, tab PlayMode, Run All. Run them before a pull request that touches the scene or the scripts under `Assets/_Game`. They do not run in CI yet. `SmoothnessTests` checks that the picture moves evenly (drawn speed equals the rules' speed, the camera keeps its distance, no pooled object is switched off); it sets a fixed frame time, so the result does not depend on the machine. It does not measure frame time: that needs the phone.
 - The game scripts are their own assembly, `QuickTrick.Game` (`Assets/_Game/Scripts/QuickTrick.Game.asmdef`), because a test assembly can only reference code that has an assembly definition. A script that uses another package needs that package's assembly added to `references` there.
 - Game: Unity play mode for most work. For the phone: enable developer mode and USB debugging on the device, connect by USB, then build the profile below and install it. No store involved.
@@ -147,8 +149,9 @@ Google Play's internal testing track: testers join once through a link and then 
 
 **CI**
 
-1. `ci.yml` checks the test profile's player settings and runs `dotnet test` on every push to `main` and every pull request. No licence, no secrets.
-2. `release.yml` runs on `main` when the game changed: quick checks (secrets, access to Play, `dotnet test`), a signed Android build with GameCI (`game-ci/unity-builder`), upload to Play. Unity's own Play Mode tests do not run in CI yet.
+1. `ci.yml` checks the test profile's player settings, runs `dotnet test` and builds the server's container on every push to `main` and every pull request. No licence, no secrets.
+2. `release.yml` runs on `main` when the game changed: quick checks (secrets, access to Play, the tests of `Game.Core`), a signed Android build with GameCI (`game-ci/unity-builder`), upload to Play. Unity's own Play Mode tests do not run in CI yet.
+3. The server is not deployed by a workflow: Railway watches `main` itself (`docs/server.md`).
 
 **Android signing**
 
