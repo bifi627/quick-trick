@@ -1,12 +1,20 @@
+using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using AwesomeAssertions;
 using DotNet.Testcontainers.Builders;
 using Game.Core;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.IdentityModel.Tokens;
 using Testcontainers.PostgreSql;
 
 namespace Server.Tests;
@@ -14,6 +22,10 @@ namespace Server.Tests;
 /// <summary>The real server against a real, empty Postgres in a container. Needs Docker: skipped without it, except in CI.</summary>
 public class ServerTests
 {
+    private const string Project = "test-project";
+    private const string Issuer = "https://securetoken.google.com/test-project"; // from Firebase's documentation
+
+    private readonly SecurityKey _googleKey = new RsaSecurityKey(RSA.Create(2048));
     private PostgreSqlContainer? _postgres;
     private WebApplicationFactory<Program>? _server;
 
@@ -30,7 +42,12 @@ public class ServerTests
         }
 
         await _postgres!.StartAsync();
-        _server = new WebApplicationFactory<Program>().WithWebHostBuilder(host => host.UseSetting("ConnectionStrings:Db", _postgres.GetConnectionString()));
+        _server = new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
+            .UseSetting("ConnectionStrings:Db", _postgres.GetConnectionString())
+            .UseSetting("Firebase:ProjectId", Project)
+            // Instead of downloading Google's keys. Everything else about the token check is the server's own.
+            .ConfigureTestServices(services => services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
+                options => options.Configuration = new OpenIdConnectConfiguration { SigningKeys = { _googleKey } })));
     }
 
     [OneTimeTearDown]
@@ -56,5 +73,104 @@ public class ServerTests
 
         (await database.GetAppliedMigrationsAsync()).Should().NotBeEmpty();
         (await database.GetPendingMigrationsAsync()).Should().BeEmpty();
+    }
+
+    [TestCase("no token")]
+    [TestCase("not a token")]
+    [TestCase("signed by somebody else")]
+    [TestCase("not signed")]
+    [TestCase("expired")]
+    [TestCase("for another project")]
+    [TestCase("from another issuer")]
+    public async Task A_request_without_a_valid_token_is_rejected(string flaw)
+    {
+        var token = flaw switch
+        {
+            "no token" => null,
+            "not a token" => "abc",
+            "signed by somebody else" => Token(key: new RsaSecurityKey(RSA.Create(2048))),
+            "not signed" => Token(signed: false),
+            "expired" => Token(expires: DateTime.UtcNow.AddMinutes(-10)),
+            "for another project" => Token(audience: "other-project"),
+            "from another issuer" => Token(issuer: "https://securetoken.google.com/other-project"),
+            _ => throw new ArgumentOutOfRangeException(nameof(flaw)),
+        };
+
+        (await Client(token).PutAsync("/v1/player", null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Client(token).PutAsJsonAsync("/v1/player/name", new { name = "Dennis" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task A_new_player_gets_a_generated_name_and_keeps_name_and_tag()
+    {
+        var first = await Put(Client(Token("new")), "/v1/player");
+        var again = await Put(Client(Token("new")), "/v1/player"); // another token, the same player
+
+        first.Name.Should().StartWith("Rider-");
+        first.Tag.Should().BeGreaterThanOrEqualTo(1000);
+        again.Should().Be(first);
+    }
+
+    [Test]
+    public async Task Requests_of_a_new_player_that_arrive_together_make_one_player()
+    {
+        var answers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Put(Client(Token("hasty")), "/v1/player")));
+
+        answers.Distinct().Should().ContainSingle();
+    }
+
+    [Test]
+    public async Task Players_with_the_same_name_have_different_tags()
+    {
+        var one = await Put(Client(Token("one")), "/v1/player/name", new { name = " Dennis " });
+        var two = await Put(Client(Token("two")), "/v1/player/name", new { name = "Dennis" });
+
+        one.Name.Should().Be("Dennis");
+        two.Name.Should().Be("Dennis");
+        two.Tag.Should().NotBe(one.Tag);
+    }
+
+    [Test]
+    public async Task A_name_can_be_changed_and_a_refused_one_changes_nothing()
+    {
+        var client = Client(Token("changer"));
+        var before = await Put(client, "/v1/player/name", new { name = "Before" });
+        var after = await Put(client, "/v1/player/name", new { name = "After" });
+        var refused = await client.PutAsJsonAsync("/v1/player/name", new { name = "x" });
+
+        after.Should().Be(before with { Name = "After" });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString().Should().Be("Use 2 to 16 characters.");
+        (await Put(client, "/v1/player")).Should().Be(after);
+    }
+
+    private HttpClient Client(string? token)
+    {
+        var client = _server!.CreateClient();
+        if (token is not null) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    private static async Task<PlayerView> Put(HttpClient client, string path, object? body = null)
+    {
+        var answer = await client.PutAsJsonAsync(path, body);
+        answer.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await answer.Content.ReadFromJsonAsync<PlayerView>())!;
+    }
+
+    /// <summary>A token as Firebase makes them, unless told otherwise.</summary>
+    private string Token(string uid = "somebody", string issuer = Issuer, string audience = Project, DateTime? expires = null, SecurityKey? key = null, bool signed = true)
+    {
+        var end = expires ?? DateTime.UtcNow.AddHours(1);
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = issuer,
+            Audience = audience,
+            IssuedAt = end.AddHours(-1),
+            NotBefore = end.AddHours(-1),
+            Expires = end,
+            Claims = new Dictionary<string, object> { ["sub"] = uid },
+            SigningCredentials = signed ? new SigningCredentials(key ?? _googleKey, SecurityAlgorithms.RsaSha256) : null,
+        });
     }
 }
