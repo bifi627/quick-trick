@@ -22,14 +22,15 @@ public class ReplayTests
         var record = new RunRecord { Seed = setup.Seed, Tricks = setup.Tricks };
         var random = new SeededRandom(setup.Seed + 1);
         double target = 0;
+        recorder.Note(InputKind.FingerDown, 0, true); // the steering thumb stays down
         for (int step = 0; sim.State != RiderState.Over && step < 120 * 600; step++)
         {
             if (step % 12 == 0) target = Enumerable.Range(-9, 19).Select(i => i / 10.0).MinBy(x => Cost(sim, x));
             recorder.Step((target - sim.X) * 0.06);
             if (sim.Events.Any(e => e.Type is EventType.Launch or EventType.Pop))
             {
-                recorder.Note(InputKind.FingerDown);
-                recorder.Note(InputKind.SwipeStart);
+                recorder.Note(InputKind.FingerDown, 1, false);
+                recorder.Note(InputKind.SwipeStart, 1, false);
                 double left = sim.AirTotal * (0.85 + 0.25 * random.NextDouble()); // sometimes too greedy
                 while (true)
                 {
@@ -37,7 +38,7 @@ public class ReplayTests
                     if ((left -= config.Def(trick).Duration) < 0) break;
                     recorder.QueueTrick(trick);
                 }
-                recorder.Note(InputKind.FingerUp);
+                recorder.Note(InputKind.FingerUp, 1, false);
             }
             record.Add(sim.Events);
             sim.Events.Clear();
@@ -71,6 +72,7 @@ public class ReplayTests
 
         sim.State.Should().Be(RiderState.Over);
         end.StateHash().Should().Be(sim.StateHash());
+        read.EndHash.Should().Be(sim.StateHash());
         end.Score.Should().Be(sim.Score);
         end.Distance.Should().Be(sim.Distance);
         again.Should().BeEquivalentTo(record, o => o.IncludingFields());
@@ -108,6 +110,25 @@ public class ReplayTests
     }
 
     [Test]
+    public void Finger_number_and_zone_survive_the_file()
+    {
+        var recorder = new RunRecorder(new Simulation(new GameConfig(), new FixedTrack()), new RunSetup());
+        recorder.Note(InputKind.FingerDown, 0, true);
+        recorder.Step(0);
+        recorder.Note(InputKind.FingerDown, 15, false);
+        recorder.Note(InputKind.SwipeStart, 15, false);
+        recorder.QueueTrick(Trick.Flip);
+        recorder.Note(InputKind.FingerUp, 40, false); // more than the file has room for
+        recorder.Note(InputKind.FingerUp, 0, true);
+
+        Replay read = Replay.Decode(recorder.Replay.Encode());
+        read.Inputs.Should().Equal(
+            new ReplayInput(0, InputKind.FingerDown, 0, true), new ReplayInput(1, InputKind.FingerDown, 15), new ReplayInput(1, InputKind.SwipeStart, 15),
+            new ReplayInput(1, InputKind.Flip), new ReplayInput(1, InputKind.FingerUp, 15), new ReplayInput(1, InputKind.FingerUp, 0, true));
+        read.EndHash.Should().Be(0, "the run is not over");
+    }
+
+    [Test]
     public void A_damaged_file_is_refused_and_never_anything_worse()
     {
         byte[] file = PlayBot(new RunSetup { Seed = 5 }).replay.Encode();
@@ -119,6 +140,9 @@ public class ReplayTests
         var late = new Replay(new RunSetup());
         late.Inputs.Add(new ReplayInput(1, InputKind.Grab)); // after the last step
         Refuse(late.Encode());
+        var marked = new Replay(new RunSetup());
+        marked.Inputs.Add(new ReplayInput(0, InputKind.Grab, finger: 1)); // tricks carry no finger
+        Refuse(marked.Encode());
 
         var packed = new MemoryStream();
         packed.WriteByte(1);

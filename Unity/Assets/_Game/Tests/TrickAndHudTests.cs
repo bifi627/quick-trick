@@ -102,6 +102,8 @@ public sealed class TrickAndHudTests
         for (int i = 1; i <= 10; i++)
         {
             Touch(TouchPhase.Moved, thumb + new Vector2(i * Screen.width * 0.007f, 0), 3);
+            if (i == 4) Touch(TouchPhase.Began, start, 4); // a third one taps meanwhile
+            if (i == 6) Touch(TouchPhase.Ended, start, 4);
             yield return null;
         }
         Touch(TouchPhase.Ended, thumb + new Vector2(Screen.width * 0.07f, 0), 3);
@@ -126,13 +128,22 @@ public sealed class TrickAndHudTests
         Replay replay = Replay.Decode(File.ReadAllBytes(RunLog.ReplayPath(RunLog.Runs[1])));
         var (end, record) = replay.Play();
         Assert.That(end.StateHash(), Is.EqualTo(runner.Sim.StateHash()));
+        Assert.That(replay.EndHash, Is.EqualTo(runner.Sim.StateHash()), "the file carries the device's own hash");
         record.Date = RunLog.Runs[1].Date;
         record.Version = RunLog.Runs[1].Version;
         Assert.That(JsonUtility.ToJson(record), Is.EqualTo(JsonUtility.ToJson(RunLog.Runs[1])));
         Assert.That(replay.Steering, Has.Some.Not.Zero, "the steering finger is in it");
         var kinds = replay.Inputs.ConvertAll(i => i.Kind);
         Assert.That(kinds.GetRange(0, 2), Is.EqualTo(new[] { InputKind.FingerDown, InputKind.SwipeStart }));
-        Assert.That(kinds, Has.Member(InputKind.Grab).And.Member(InputKind.FingerUp));
+        Assert.That(kinds, Has.Member(InputKind.Grab));
+        var fingers = replay.Inputs.FindAll(i => i.Kind is InputKind.FingerDown or InputKind.FingerUp);
+        Assert.That(fingers.ConvertAll(i => i.Kind), Is.EqualTo(new[]
+            { InputKind.FingerDown, InputKind.FingerUp, InputKind.FingerDown, InputKind.FingerDown, InputKind.FingerUp, InputKind.FingerUp }));
+        Assert.That(fingers.ConvertAll(i => i.Steers), Is.EqualTo(new[] { false, false, true, false, false, true }), "the zone each touch began in");
+        Assert.That(fingers[1].Finger, Is.EqualTo(fingers[0].Finger));
+        Assert.That(fingers[3].Finger, Is.Not.EqualTo(fingers[2].Finger), "two fingers down at once can be told apart");
+        Assert.That(fingers[4].Finger, Is.EqualTo(fingers[3].Finger), "the tap went up first");
+        Assert.That(fingers[5].Finger, Is.EqualTo(fingers[2].Finger));
         Simulation ended = runner.Sim;
 
         yield return Press(ui.Q("retry"));

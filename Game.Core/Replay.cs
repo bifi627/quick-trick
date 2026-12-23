@@ -48,11 +48,17 @@ namespace Game.Core
         /// <summary>How many steps the run had taken when this happened.</summary>
         public readonly int Step;
         public readonly InputKind Kind;
+        /// <summary>Finger events: which finger, 0 to 15. The same from down to up, then free for the next touch. 0 for tricks.</summary>
+        public readonly int Finger;
+        /// <summary>Finger events: the touch began in the steering zone, not in the trick zone above it. False for tricks.</summary>
+        public readonly bool Steers;
 
-        public ReplayInput(int step, InputKind kind)
+        public ReplayInput(int step, InputKind kind, int finger = 0, bool steers = false)
         {
             Step = step;
             Kind = kind;
+            Finger = finger;
+            Steers = steers;
         }
     }
 
@@ -73,6 +79,12 @@ namespace Game.Core
         public readonly List<int> Steering = new List<int>();
         /// <summary>In the order they happened.</summary>
         public readonly List<ReplayInput> Inputs = new List<ReplayInput>();
+
+        /// <summary>
+        /// <see cref="Simulation.StateHash"/> at the end of the run, as the recording device computed it. 0 while the run is not over.
+        /// Only a claim: whoever checks a replay compares it with the hash of their own <see cref="Play"/>.
+        /// </summary>
+        public ulong EndHash;
 
         public Replay(RunSetup setup)
         {
@@ -125,9 +137,10 @@ namespace Game.Core
                 foreach (ReplayInput input in Inputs)
                 {
                     WriteNumber(writer, (uint)(input.Step - step));
-                    writer.Write((byte)input.Kind);
+                    writer.Write((byte)((int)input.Kind | (input.Steers ? 8 : 0) | input.Finger << 4));
                     step = input.Step;
                 }
+                writer.Write(EndHash);
             }
             return file.ToArray();
         }
@@ -170,10 +183,12 @@ namespace Game.Core
                 for (uint left = ReadNumber(reader); left > 0; left--)
                 {
                     step += ReadNumber(reader);
-                    var kind = (InputKind)reader.ReadByte();
-                    if (step > replay.Steering.Count || kind > InputKind.SwipeStart) throw new InvalidDataException("Bad input.");
-                    replay.Inputs.Add(new ReplayInput((int)step, kind));
+                    byte what = reader.ReadByte();
+                    var kind = (InputKind)(what & 7);
+                    if (step > replay.Steering.Count || kind > InputKind.SwipeStart || (kind <= InputKind.Flip && what > 7)) throw new InvalidDataException("Bad input.");
+                    replay.Inputs.Add(new ReplayInput((int)step, kind, what >> 4, (what & 8) != 0));
                 }
+                replay.EndHash = reader.ReadUInt64();
                 if (data.Position != data.Length) throw new InvalidDataException("Data after the end.");
                 return replay;
             }
@@ -229,18 +244,20 @@ namespace Game.Core
             rest -= units * Replay.SteerUnit;
             Replay.Steering.Add(units);
             sim.Step(units * Replay.SteerUnit);
+            if (sim.State == RiderState.Over) Replay.EndHash = sim.StateHash();
         }
 
         public bool QueueTrick(Trick trick)
         {
-            Note((InputKind)trick);
+            Note((InputKind)trick, 0, false);
             return sim.QueueTrick(trick);
         }
 
-        /// <summary>Keeps an input. Nothing after the end of the run is kept.</summary>
-        public void Note(InputKind kind)
+        /// <summary>Keeps what a finger did. Nothing after the end of the run is kept.</summary>
+        /// <param name="finger">See <see cref="ReplayInput.Finger"/>. The file has room for 16.</param>
+        public void Note(InputKind kind, int finger, bool steers)
         {
-            if (sim.State != RiderState.Over) Replay.Inputs.Add(new ReplayInput(Replay.Steering.Count, kind));
+            if (sim.State != RiderState.Over) Replay.Inputs.Add(new ReplayInput(Replay.Steering.Count, kind, Math.Min(finger, 15), steers));
         }
     }
 }

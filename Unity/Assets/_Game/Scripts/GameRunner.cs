@@ -209,11 +209,13 @@ public sealed class GameRunner : MonoBehaviour
     {
         foreach (Touch touch in Touch.activeTouches)
         {
-            if (down.Add(touch.touchId)) recorder.Note(InputKind.FingerDown); // not touch.began: a finger may be held from before the run
-            if (touch.startScreenPosition.y > Screen.height * steerZone && touch.screenPosition != touch.startScreenPosition
-                && moved.Add(touch.touchId)) recorder.Note(InputKind.SwipeStart);
+            int finger = touch.finger.index;
+            bool steers = touch.startScreenPosition.y <= Screen.height * steerZone;
+            if (down.Add(touch.touchId)) recorder.Note(InputKind.FingerDown, finger, steers); // not touch.began: a finger may be held from before the run
+            if (!steers && touch.screenPosition != touch.startScreenPosition && moved.Add(touch.touchId))
+                recorder.Note(InputKind.SwipeStart, finger, steers);
             if (!touch.ended) continue;
-            recorder.Note(InputKind.FingerUp);
+            recorder.Note(InputKind.FingerUp, finger, steers);
             down.Remove(touch.touchId);
             moved.Remove(touch.touchId);
         }
