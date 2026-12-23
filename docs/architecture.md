@@ -37,6 +37,7 @@ For Dennis to make, with advice, when they come up:
    Packages/             manifest.json and packages-lock.json
    ProjectSettings/
 /docs/                   design, architecture, research, learning log
+/tools/                  small commands, one C# file each: dotnet run tools/<name>.cs
 /reference/              web prototype, playtest script, golden cases (read-only)
 /.github/workflows/      CI
 CLAUDE.md
@@ -70,7 +71,7 @@ How the grey-box run does it (step 2):
 - World mapping: one unit is one metre. The rules' sideways position (-1 to 1) times `slopeHalfWidth` is world x; distance is world z. `double` becomes `float` here and nowhere earlier.
 - The jump arc is cosmetic: a parabola over `AirElapsed / AirTotal` (it starts at the height of the ramp's lip or the rail's end, and never goes below a rail or ramp under the rider). The rules know airtime and the shape of a ramp, not the height of a jump: nothing in the air depends on it.
 - Steering: a touch that starts in the bottom quarter of the screen steers. A touch that starts above swipes one trick once it has travelled 6% of the screen width: up Grab, left or right Spin, down Flip. A swipe made on the ground waits while the finger is down and fires at takeoff; in the air a swipe the full queue refuses is spent, as in the prototype.
-- HUD: UI Toolkit (`Assets/_Game/UI`), chosen over uGUI because the layout is text that diffs and reviews. `Hud` reads the run in `LateUpdate`; `GameRunner` clears the rules' events at the start of the next `Update`, so every script sees one frame's events. All HUD elements ignore pointers; touches go to `GameRunner`. The exceptions are the end screen (`EndScreen`), whose retry button is the way to start the next run, and the test menu (`SpeedMenu`), which also starts one when the start speed was changed.
+- HUD (hearts, score, multiplier, time of the run): UI Toolkit (`Assets/_Game/UI`), chosen over uGUI because the layout is text that diffs and reviews. `Hud` reads the run in `LateUpdate`; `GameRunner` clears the rules' events at the start of the next `Update`, so every script sees one frame's events. All HUD elements ignore pointers; touches go to `GameRunner`. The exceptions are the end screen (`EndScreen`), whose retry button is the way to start the next run, and the test menu (`SpeedMenu`), which also starts one when the start speed was changed.
 - The rider is a stand-in made of basic shapes, to be replaced by a real model once the theme is decided. `GameRunner` turns `Body` through the running trick; `RiderView` moves the limbs under `Body/Figure` toward one fixed pose per trick or landing, by code and without Unity's animation system. `RiderView` also tilts the whole rider: nose up on a ramp or rail, turned and leaning in a curve. A landing that cuts a trick short carries its turn on into the wobble or the fall.
 - `FeelView` and `SoundView` (both on `Game`) react to the rules' events and never change them. `FeelView` rolls, widens and shakes the camera, emits snow from one particle system, and slows `Time.timeScale` for a moment after a bail or crash; tests that wait through a hit must count `Time.deltaTime`, not frames. `SoundView` computes all sounds at start from the prototype's recipes, so there are no audio files yet. `Vibration` calls Android's vibrator directly, because `Handheld.Vibrate` has one fixed length.
 - `SpeedFeel` (on `Game`) turns speed into one number, `Rush`: 0 at the start, 1 at the speed of 3,000 m, with a short kick on the rules' `Faster` event every 500 m. It grows early in a run, because speed itself rises slowly. The other views scale their effect with it: camera (wider, closer, a slight tremble), snow plume, wind and hiss, the rider's crouch. `SpeedFeel` itself draws the poles beside the slope and the streaks. Each effect has a strength in the Inspector.
@@ -93,7 +94,28 @@ A replay is a run's setup and inputs. Because the rules are deterministic, that 
 - **File.** One byte format version (1), then a gzip stream, 3 to 5 KB per minute of play. Unpacked, little-endian: mode, seed (uint32), rules version (int32), start metres (double), tricks, ticket id, challenge id; the number of steps and one steering value per step (zigzag); the number of inputs and for each the steps since the one before and one byte (bits 0 to 2 `InputKind`, bit 3 steering zone, bits 4 to 7 finger number; bits 3 to 7 are 0 for tricks); the end hash (uint64). Texts are UTF-8 with their length in front. Counts, steering and step gaps are variable-length numbers (7 bits per byte, lowest first). Compare unpacked contents, not files: gzip may pack the same data differently on another platform.
 - **On the phone.** `replays/<date>-<seed>.replay` beside `runs.jsonl`; date (without colons) and seed are those of the run's line there. A run on a track given by a test is not saved as a replay.
 
-**`GameConfig.RulesVersion`** is a whole number, separate from the app version. Raise it whenever the same inputs could give a different result: any balance number, any change to the track or the rules. `dotnet test` enforces it: `Game.Core.Tests/Replays` holds four recorded runs and `expected.txt` with every number of `GameConfig` and each run's end state. If one of them changes without a new version, `The_same_rules_version_gives_the_same_results` fails. After raising the version, record them again with `dotnet test --filter "Name=Record_the_committed_replays_again"` and commit the files; it refuses to run for a version that already has replays.
+**`GameConfig.RulesVersion`** is a whole number, separate from the app version. Raise it whenever the same inputs could give a different result: any balance number, any change to the track or the rules. `dotnet test` enforces it: `Game.Core.Tests/Replays` holds five recorded runs (`bot-2` is longer than three minutes, `bot-1014` ends beside a wave of coins) and `expected.txt` with every number of `GameConfig` and each run's end state. If one of them changes without a new version, `The_same_rules_version_gives_the_same_results` fails. After raising the version, record them again with `dotnet test --filter "Name=Record_the_committed_replays_again"` and commit the files; it refuses to run for a version that already has replays.
+
+**Comparing machines.** Unity does not promise the same floating-point results on every processor, so that the phone (ARM64, IL2CPP) and .NET on x64, which the server will run, agree has to be shown, not assumed:
+
+- *What keeps it so.* `Game.Core` uses `+ - * /`, `Math.Sqrt`, `Abs`, `Min`, `Max`, `Sign`, `Floor` and `Round`, which all have one exact answer. Functions such as `Math.Sin` or `Math.Pow` do not: each platform has its own maths library. The one sine the rules need, for coins laid out in a wave, is therefore `RowTrack.Sine`, made of additions and multiplications. What remains is a compiler that fuses a multiplication and an addition into one rounding, which ARM64 can do; only a run on the phone shows whether it does.
+- *Self-check on the phone.* Started with `-selfcheck`, the test build (section "Build, test and distribution") plays the committed replays and compares each end hash with the one .NET on x64 stored in the file. The code is compiled only with `QT_TEST`, a scripting define of the build profile Android Test, so the release build does not contain it. From the repository root, once the app has been started normally one time:
+
+  ```
+  adb push Game.Core.Tests/Replays/. /sdcard/Android/data/dev.bifigames.quicktrick.test/files/selfcheck/
+  adb logcat -c
+  adb shell am start -S -n dev.bifigames.quicktrick.test/com.unity3d.player.UnityPlayerGameActivity -e unity -selfcheck
+  adb logcat -d -s Unity
+  ```
+
+  The phone must be unlocked with its screen on, or the app does not start its scene. Expected: one line per replay with `SAME`, then `SELFCHECK PASSED`. Replays of an older rules version still in that folder count as failed; delete the folder on the phone after raising the version. Git Bash needs `MSYS_NO_PATHCONV=1` in front of `adb`.
+- *Runs played on the phone.* `adb pull /sdcard/Android/data/dev.bifigames.quicktrick.test/files/replays`, then `dotnet run tools/check-replay.cs -- replays`. It plays each file with .NET and compares with the hash the phone stored in it; the exit code is 0 only if all are the same. A replay needs the code of its own `RulesVersion`.
+
+**Result, 23 December 2026: identical** on Dennis's phone (OnePlus CPH2747, ARM64, Android 17, IL2CPP, Unity 6000.7.1f1) and .NET 10.0.14 on x64. Checked:
+
+- The self-check: all five committed replays of rules version 2 give the x64 end hash. A control copy of `bot-1014` with one steering value changed by one unit was reported as different, and phone and x64 agreed on its new hash too.
+- One run played on the phone with rules version 1 (47 s), before the own sine: same end hash.
+- Not checked: other phones, and states before the end of a run. The hash covers the end state only, so a difference on the way that leaves no trace in it would go unnoticed.
 
 ## Version control
 
