@@ -56,6 +56,8 @@ public sealed class GameRunner : MonoBehaviour
     /// <summary>True once the run is over and <see cref="Restart"/> would start a new one.</summary>
     public bool CanRestart => Sim.State == RiderState.Over && overSeconds >= restartDelay;
 
+    private RunRecorder recorder; // the way into the rules for all of the player's inputs
+    private bool replayable;
     private double accumulator;
     private double pendingDrag;
     private Vector3 previous, current;
@@ -67,6 +69,8 @@ public sealed class GameRunner : MonoBehaviour
     private float overSeconds;
     private bool saved;
     private readonly HashSet<int> swiped = new HashSet<int>(); // touches that already queued their trick
+    private readonly HashSet<int> down = new HashSet<int>();   // touches whose finger down is in this run's replay
+    private readonly HashSet<int> moved = new HashSet<int>();  // touches whose swipe start is in the replay
     private int steerTouch = -1;
     private float steerLastX;
     private bool simulatedTouch;
@@ -101,21 +105,19 @@ public sealed class GameRunner : MonoBehaviour
     /// <summary>Starts a run on a new random track, or on the given one, which is how a test gets a track it knows.</summary>
     public void StartRun(ITrackSource track = null)
     {
-        Config = new GameConfig();
         Counts = StartMetres <= 0f;
-        if (!Counts)
-        {
-            double start = Config.CruiseAt(StartMetres), wider = Math.Sqrt(start / Config.BaseSpeed);
-            Config.RowGapMin *= wider; // the gaps between rows as they are at that speed
-            Config.RowGapMax *= wider;
-            Config.BaseSpeed = start;
-        }
         var seed = (uint)Random.Range(int.MinValue, int.MaxValue); // a new track every run
+        var setup = new RunSetup { Seed = seed, StartMetres = Math.Max(0f, StartMetres) };
+        Config = setup.CreateConfig();
         Debug.Log($"Track seed {seed}"); // rebuilds the same track when something looks wrong
-        Record = new RunRecord { Seed = seed, Version = Application.version };
+        Record = new RunRecord { Seed = seed, Tricks = setup.Tricks, Version = Application.version };
         BestBefore = RunLog.Best;
         saved = false;
-        Sim = new Simulation(Config, track ?? new RowTrack(new SeededRandom(seed), Config));
+        Sim = new Simulation(Config, track ?? setup.CreateTrack(Config));
+        recorder = new RunRecorder(Sim, setup);
+        down.Clear();
+        moved.Clear();
+        replayable = track == null; // the setup does not hold a given track
         accumulator = 0;
         pendingDrag = 0;
         current = Vector3.zero;
@@ -145,7 +147,7 @@ public sealed class GameRunner : MonoBehaviour
             {
                 previous = current;
                 previousPose = currentPose;
-                Sim.Step(dragPerStep);
+                recorder.Step(dragPerStep);
                 current = Snapshot();
                 currentPose = Pose();
             }
@@ -157,7 +159,7 @@ public sealed class GameRunner : MonoBehaviour
             saved = true;
             Record.Finish(Sim);
             Record.Date = DateTime.UtcNow.ToString("s") + "Z";
-            if (Counts) RunLog.Add(Record);
+            if (Counts) RunLog.Add(Record, replayable ? recorder.Replay : null);
         }
 
         float alpha = (float)(accumulator / Simulation.FixedStepSeconds);
@@ -171,6 +173,7 @@ public sealed class GameRunner : MonoBehaviour
     /// </summary>
     private void ReadTouches()
     {
+        NoteFingers();
         if (Paused)
         {
             steerTouch = -1; // a finger that stays down must not steer by what it moved meanwhile
@@ -187,7 +190,7 @@ public sealed class GameRunner : MonoBehaviour
                 // Both as in the prototype.
                 if (swiped.Contains(touch.touchId)) continue;
                 Trick? trick = SwipeToTrick(touch.screenPosition - touch.startScreenPosition, Screen.width * swipeMin);
-                if (trick != null && (Sim.QueueTrick(trick.Value) || Sim.State == RiderState.Air)) swiped.Add(touch.touchId);
+                if (trick != null && (recorder.QueueTrick(trick.Value) || Sim.State == RiderState.Air)) swiped.Add(touch.touchId);
                 continue;
             }
             if (steering) continue;
@@ -199,6 +202,23 @@ public sealed class GameRunner : MonoBehaviour
             steerLastX = x;
         }
         if (!steering) steerTouch = -1;
+    }
+
+    /// <summary>Keeps in the replay when fingers went down and up, and when one above the steering zone began to move. The rules do not see it.</summary>
+    private void NoteFingers()
+    {
+        foreach (Touch touch in Touch.activeTouches)
+        {
+            int finger = touch.finger.index;
+            bool steers = touch.startScreenPosition.y <= Screen.height * steerZone;
+            if (down.Add(touch.touchId)) recorder.Note(InputKind.FingerDown, finger, steers); // not touch.began: a finger may be held from before the run
+            if (!steers && touch.screenPosition != touch.startScreenPosition && moved.Add(touch.touchId))
+                recorder.Note(InputKind.SwipeStart, finger, steers);
+            if (!touch.ended) continue;
+            recorder.Note(InputKind.FingerUp, finger, steers);
+            down.Remove(touch.touchId);
+            moved.Remove(touch.touchId);
+        }
     }
 
     /// <summary>Up is Grab, left and right spin that way, down is Flip. Null while the finger has moved less than <paramref name="min"/>.</summary>

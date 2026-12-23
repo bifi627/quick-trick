@@ -75,3 +75,6 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Upload key and app signing key | We sign the upload; Google checks it and signs the installed app with a key it keeps. | A deploy token compared with the TLS certificate the host manages |
 | Version code | A whole number that must rise with every upload; Android uses it to tell newer from older. The version name is only for people. | A build number beside a semver version |
 | Adaptive icon | An icon in two layers, background and foreground, that the phone cuts to its own shape. | A maskable icon in a web app manifest |
+| Replay | A run stored as its start conditions and inputs, not as positions or video. Playing it needs the same rules version. | Event sourcing: rebuild the state from the events |
+| Quantisation | Rounding an input to a fixed unit before anything uses it, so every machine starts from the same number and it stores small. | Keeping money in whole cents |
+| State hash | One number computed from the whole game state. Two machines compare it to know whether they agree. | An ETag |

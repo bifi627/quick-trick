@@ -18,6 +18,10 @@ public static class RunLog
         set { path = value; runs = null; }
     }
 
+    /// <summary>One file per saved run, named after the date and seed of its line in the log.</summary>
+    public static string ReplayPath(RunRecord run) =>
+        Path.Combine(Path.GetDirectoryName(FilePath), "replays", $"{run.Date.Replace(":", "")}-{run.Seed}.replay");
+
     /// <summary>Oldest first.</summary>
     public static IReadOnlyList<RunRecord> Runs => runs ??= Load();
 
@@ -32,15 +36,23 @@ public static class RunLog
         }
     }
 
-    public static void Add(RunRecord run)
+    // ponytail: replays are never deleted. About 3 KB per minute of play; drop old ones once they are uploaded.
+    public static void Add(RunRecord run, Replay replay = null)
     {
         runs ??= Load();
         runs.Add(run);
         // The line break comes first: if the last write was cut off, this run still gets a line of its own.
-        try { File.AppendAllText(FilePath, "\n" + JsonUtility.ToJson(run)); }
+        try
+        {
+            File.AppendAllText(FilePath, "\n" + JsonUtility.ToJson(run));
+            if (replay == null) return;
+            string file = ReplayPath(run);
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            File.WriteAllBytes(file, replay.Encode());
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Debug.LogWarning("Run not saved: " + e.Message); // a full disk must not stop the game
+            Debug.LogWarning("Run or its replay not saved: " + e.Message); // a full disk must not stop the game
         }
     }
 

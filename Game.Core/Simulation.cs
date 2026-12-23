@@ -238,6 +238,36 @@ namespace Game.Core
             ForgetLineIfGone(coin.Line);
         }
 
+        /// <summary>
+        /// One number for the whole state, to compare a run with its replay on another machine. Every bit counts.
+        /// Built from values in a fixed order (64-bit FNV-1a, a word at a time).
+        /// </summary>
+        public ulong StateHash()
+        {
+            ulong hash = 14695981039346656037;
+            void Add(long value) { unchecked { hash = (hash ^ (ulong)value) * 1099511628211; hash ^= hash >> 32; } }
+            void AddDouble(double value) => Add(BitConverter.DoubleToInt64Bits(value));
+
+            Add((long)State);
+            Add(Hearts);
+            Add(Multiplier);
+            Add(queueIndex);
+            Add(queue.Count);
+            foreach (Trick trick in queue) Add((long)trick);
+            foreach (double value in new[] { X, Distance, Time, Speed, Cruise, Score, Stumble, Invulnerable, AirElapsed, AirTotal,
+                GrindPoints, trickElapsed, nextLevel, push, steerTo, side, Ramp?.Z ?? -1, Rail?.Z ?? -1 }) AddDouble(value);
+            Add(objects.Count);
+            foreach (TrackObject o in objects)
+            {
+                Add((long)o.Type);
+                foreach (double value in new[] { o.X, o.Z, o.Half, o.Air, o.Length }) AddDouble(value);
+                Add(o.Line);
+                Add(o.LineSize);
+                Add(lineGot.TryGetValue(o.Line, out int got) ? got : 0); // a count is only kept while a coin of its line is here
+            }
+            return hash;
+        }
+
         private const int LineBroken = int.MinValue / 2;
 
         /// <summary>

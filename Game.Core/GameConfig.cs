@@ -6,6 +6,12 @@ namespace Game.Core
     /// </summary>
     public sealed class GameConfig
     {
+        /// <summary>
+        /// Raise this whenever the same inputs could give a different result: any number below, any change to the track or to
+        /// the rules. Then record the committed replays again (docs/architecture.md, "Replays").
+        /// </summary>
+        public const int RulesVersion = 1;
+
         // Health and failure
         public int Hearts = 3;
         public double BailSpeed = 0.5;      // speed factor after a bail
