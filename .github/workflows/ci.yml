@@ -13,4 +13,12 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      # A build profile keeps a full copy of the player settings. Only name and id may differ, or test builds stop telling us about the real one.
+      - name: Check that the test build has the game's player settings
+        shell: bash
+        run: |
+          settings() { sed -n '/^  productGUID:/,$p' "$1"; }
+          diff <(settings Unity/ProjectSettings/ProjectSettings.asset | sed 's/^  productName: .*/  productName: QT Test/; s/^    Android: dev\.bifigames\.quicktrick$/&.test/') \
+               <(settings 'Unity/Assets/Settings/Build Profiles/Android Test.asset') \
+            || { echo "::error::Player settings (<) and the Android Test build profile (>) differ: make the same change in both, see docs/architecture.md"; exit 1; }
       - run: dotnet test

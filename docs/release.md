@@ -12,7 +12,7 @@ Checked against the documentation of Google Play, GameCI and `r0adkll/upload-goo
 
 To give one tester the test menu: seven quick taps on the version on the end screen.
 
-Raise the second number for a bigger update; never lower it.
+Raise the second number for a bigger update; never lower it. Change it in the Android Test build profile as well (File, Build Profiles, Android Test, Player Settings), or CI fails: the profile holds a copy of the player settings.
 
 ## Secrets
 
