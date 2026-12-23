@@ -74,3 +74,5 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Upload key and app signing key | We sign the upload; Google checks it and signs the installed app with a key it keeps. | A deploy token compared with the TLS certificate the host manages |
 | Version code | A whole number that must rise with every upload; Android uses it to tell newer from older. The version name is only for people. | A build number beside a semver version |
 | Adaptive icon | An icon in two layers, background and foreground, that the phone cuts to its own shape. | A maskable icon in a web app manifest |
+| Build profile | A named set of build settings, kept as a file in the project. It can replace the player settings with a copy of its own. | A Vite mode with its own `.env` file |
+| Application id | The name Android knows an app by, such as `dev.bifigames.quicktrick`. Another id is another app with its own storage. | An origin: staging and production do not share `localStorage` |
