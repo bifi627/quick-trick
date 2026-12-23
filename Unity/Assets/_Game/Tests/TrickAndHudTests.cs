@@ -114,6 +114,7 @@ public sealed class TrickAndHudTests
         yield return null;
         Assert.That(ui.Q("over").ClassListContains("show"), "game over screen is up");
         Assert.That(ui.Q<Label>("final-score").text, Is.EqualTo(((long)runner.Sim.Score).ToString()));
+        Assert.That(ui.Q<Label>("time").text, Is.EqualTo(System.TimeSpan.FromSeconds(runner.Record.Seconds).ToString(@"m\:ss")));
         Assert.That(ui.Q<Label>("over-title").text, Is.EqualTo("RUN OVER"), "no new best");
         Assert.That(ui.Q("stats").childCount, Is.GreaterThan(5));
         Assert.That(ui.Q<Button>("version").text, Is.EqualTo("Version " + Application.version), "a tester can name the build");
