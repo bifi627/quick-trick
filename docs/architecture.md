@@ -116,7 +116,7 @@ A replay is a run's setup and inputs. Because the rules are deterministic, that 
 
 - The self-check: all five committed replays of rules version 2 give the x64 end hash. A control copy of `bot-1014` with one steering value changed by one unit was reported as different, and phone and x64 agreed on its new hash too.
 - One run played on the phone with rules version 1 (47 s), before the own sine: same end hash.
-- Still to come: a run of more than three minutes played on the phone with rules version 2.
+- One run played on the phone with rules version 2 (230 s, 27,688 steps, 10,983 m, 252,847 points): same end hash, f45dcf6e6af7a718.
 - Not checked: other phones, and states before the end of a run. The hash covers the end state only, so a difference on the way that leaves no trace in it would go unnoticed.
 
 ## Version control
