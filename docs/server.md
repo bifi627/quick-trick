@@ -1,6 +1,14 @@
 # Leaderboard server
 
-An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.quicktrick.bifigames.dev`. It compiles the same `Game.Core` as the game. Today it has one endpoint: `GET /health` answers `{"rulesVersion":2}`, the `GameConfig.RulesVersion` it was built with.
+An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.quicktrick.bifigames.dev`. It compiles the same `Game.Core` as the game.
+
+| Endpoint | Token | Answer |
+| --- | --- | --- |
+| `GET /health` | no | `{"rulesVersion":2}`, the `GameConfig.RulesVersion` it was built with |
+| `PUT /v1/player` | yes | `{"name":"Rider-4821","tag":1000}`; creates the player on their first request |
+| `PUT /v1/player/name` with `{"name":"..."}` | yes | the same with the new name, or 400 with a sentence for the player in `detail` |
+
+**Players.** The app signs in with Firebase Authentication, anonymously, and sends the ID token as `Authorization: Bearer`. The server checks signature, issuer, audience and expiry with ASP.NET's JWT bearer handling, which fetches Google's keys itself, and answers 401 otherwise. It keeps one row per Firebase uid. A new player has a generated name, so declining the name prompt needs no request. The tag shown after a name ("Dennis #1000") is the row's id: unique, never changes, starts at 1000. Names are not unique; their rules (2 to 16 letters, digits, spaces and `- _ .`) are in `PlayerName`. There is no word filter for now (decided on 23 December 2026: a simple word list refuses harmless names and is easy to get around). Endpoints for the app go into the `/v1` group in `Program.cs`, which demands a token, and get the player with `db.PlayerFor(user)`.
 
 **Versioned paths.** Endpoints for the app start with `/v1` (`app.MapGroup("/v1")`, no package), because old versions of the app stay installed: a change they cannot handle becomes `/v2` beside `/v1`. `/health` is for Railway and for us and has no version. `RulesVersion` is something else: it says whether a run can be ranked.
 
@@ -11,7 +19,7 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 
   ```
   docker run -d --name quicktrick-db -e POSTGRES_PASSWORD=local -p 5432:5432 postgres:18-alpine
-  ConnectionStrings__Db="Host=localhost;Database=postgres;Username=postgres;Password=local" dotnet run --project Server
+  ConnectionStrings__Db="Host=localhost;Database=postgres;Username=postgres;Password=local" Firebase__ProjectId=quick-trick-75327 dotnet run --project Server
   ```
 
 - Change the database: edit the model in `ServerDb`, then create the migration and commit it:
@@ -20,7 +28,7 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
   dotnet tool exec dotnet-ef@10.0.15 -- migrations add <Name> --project Server
   ```
 
-  The server applies pending migrations when it starts, before it listens. `Initial` is empty: it only proves the path until the first table exists.
+  The server applies pending migrations when it starts, before it listens. `Initial` is empty; the first table came with `Players`.
 - The container Railway builds: `docker build -f Server/Dockerfile .` from the repository root. A project the server newly references needs its own `COPY` line there; CI builds the image to catch a missing one.
 
 ## How a deploy works
@@ -44,6 +52,7 @@ The settings live in Railway's dashboard, because `railway.json` is not availabl
    | --- | --- |
    | `RAILWAY_DOCKERFILE_PATH` | `Server/Dockerfile` |
    | `ConnectionStrings__Db` | `Host=${{Postgres.PGHOST}};Port=${{Postgres.PGPORT}};Database=${{Postgres.PGDATABASE}};Username=${{Postgres.PGUSER}};Password=${{Postgres.PGPASSWORD}}` |
+   | `Firebase__ProjectId` | `quick-trick-75327` (two underscores; without it the server refuses to start) |
 
    Paste the second one as it is: Railway fills in the values. (`DATABASE_URL` does not work, Npgsql does not read that format.) Do not set `PORT`; Railway provides it.
 5. **Settings** of `api`:
@@ -61,6 +70,15 @@ The settings live in Railway's dashboard, because `railway.json` is not availabl
 6. **Repository.** Settings of `api`, Source, Connect Repo, `bifi627/quick-trick`, branch `main`. If the repository is missing in the list, give Railway's GitHub app access to it (GitHub, Settings, Applications, Railway, Configure). Then press Deploy for the staged changes. The build log should say `Using detected Dockerfile!`, and the deployment turns active after a few minutes.
 7. **Domain.** Settings of `api`, Networking, Public Networking, Custom Domain, `api.quicktrick.bifigames.dev`, and the port the log names in `Now listening on`. The domain is registered at Railway, so its DNS can be set from there. If Railway shows a `CNAME` and a `TXT` record instead of adding them, enter both under railway.com/workspace/domains, `bifigames.dev`, DNS records; without the `TXT` record the address answers 404. A green check mark appears when it is verified; the certificate can take up to an hour.
 8. **Check.** `curl https://api.quicktrick.bifigames.dev/health` answers `{"rulesVersion":2}`.
+
+## Firebase setup
+
+Only for sign-in; the free Spark plan is enough. Checked against Firebase's documentation on 2026-12-23.
+
+1. **Project.** console.firebase.google.com, "Create a project", Google Analytics off. Ours has the id `quick-trick-75327`.
+2. **Anonymous sign-in.** Security, Authentication, "Get started", tab "Sign-in method", Anonymous, Enable, Save.
+3. **API key.** Project settings, General, "Your apps", `</>`, register a web app. `apiKey` goes into the app. It is not a secret: it only names the project.
+4. **Restrict the key.** console.cloud.google.com/apis/credentials, the same project, "Browser key (auto created by Firebase)". Application restrictions: None, because the app's web requests carry nothing Google could check. API restrictions: "Restrict key", only `Identity Toolkit API` and `Token Service API`.
 
 ## Cost
 
