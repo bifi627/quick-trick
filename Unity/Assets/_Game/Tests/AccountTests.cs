@@ -81,7 +81,7 @@ public sealed class AccountTests
         }
         calls.Add(url.Substring(url.IndexOf("/v1", StringComparison.Ordinal)));
         if (token == revoked) return (401, "");
-        if (body != null && body.Contains("rude")) return (400, "{\"detail\":\"Please choose another name.\"}");
+        if (body != null && body.Contains("\"x\"")) return (400, "{\"detail\":\"Use 2 to 16 characters.\"}");
         string name = body == null ? "Rider-4821" : Regex.Match(body, "\"name\":\"(.*)\"").Groups[1].Value;
         return (200, $"{{\"name\":\"{name}\",\"tag\":{1000 + int.Parse(token.Split('-')[1])}}}");
     }
@@ -188,9 +188,9 @@ public sealed class AccountTests
 
         if (accept)
         {
-            ui.Q<TextField>("name-field").value = "rude";
+            ui.Q<TextField>("name-field").value = "x";
             yield return Press(ui.Q("name-save"));
-            Assert.That(ui.Q<Label>("name-problem").text, Is.EqualTo("Please choose another name."));
+            Assert.That(ui.Q<Label>("name-problem").text, Is.EqualTo("Use 2 to 16 characters."));
             Assert.That(prompt.ClassListContains("show"));
             ui.Q<TextField>("name-field").value = "Dennis";
         }
