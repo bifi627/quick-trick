@@ -31,6 +31,18 @@ Button:active { background-color: rgb(90, 115, 150); }
 #retry { width: 840px; font-size: 80px; background-color: rgb(230, 110, 40); }
 #retry:active { background-color: rgb(255, 140, 70); }
 
+/* From the top, not centred: the phone's keyboard covers the lower half. */
+#name-prompt { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding-top: 240px; align-items: center; background-color: rgb(20, 28, 42); }
+#name-prompt.show { display: flex; }
+#name-prompt Button { width: 840px; }
+#name-title { font-size: 96px; }
+.name-text { font-size: 44px; }
+#name-problem { height: 64px; color: rgb(255, 110, 100); }
+#name-field { width: 840px; margin: 32px 0; font-size: 72px; }
+#name-field > .unity-base-text-field__input { padding: 24px; border-width: 0; border-radius: 24px; color: white; background-color: rgb(60, 80, 110); --unity-cursor-color: white; }
+#name-save { font-size: 80px; background-color: rgb(230, 110, 40); }
+#name-save:active { background-color: rgb(255, 140, 70); }
+
 #speed-open { position: absolute; top: 210px; left: 36px; font-size: 36px; padding: 20px 28px; opacity: 0.7; }
 #speed-menu { position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
 #speed-menu Button { width: 840px; }

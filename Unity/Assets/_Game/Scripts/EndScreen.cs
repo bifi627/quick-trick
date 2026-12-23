@@ -9,10 +9,11 @@ public sealed class EndScreen : MonoBehaviour
     private const string SoundKey = "sound";
 
     [SerializeField] private GameRunner runner;
+    [SerializeField] private NamePrompt namePrompt;
 
     private VisualElement screen, stats;
     private Label title, score, gap, why;
-    private Button retry, share, sound;
+    private Button retry, share, sound, version;
     private RunRecord shown;
 
     private void OnEnable()
@@ -27,8 +28,8 @@ public sealed class EndScreen : MonoBehaviour
         retry = root.Q<Button>("retry");
         share = root.Q<Button>("share");
         sound = root.Q<Button>("sound");
-        root.Q<Button>("version").text = "Version " + Application.version;
-        retry.clicked += runner.Restart;
+        version = root.Q<Button>("version");
+        retry.clicked += Retry;
         share.clicked += ShareRuns;
         sound.clicked += ToggleSound;
         ApplySound();
@@ -37,7 +38,7 @@ public sealed class EndScreen : MonoBehaviour
 
     private void OnDisable()
     {
-        retry.clicked -= runner.Restart;
+        retry.clicked -= Retry;
         share.clicked -= ShareRuns;
         sound.clicked -= ToggleSound;
     }
@@ -53,8 +54,12 @@ public sealed class EndScreen : MonoBehaviour
         if (over && shown != runner.Record) Fill(shown = runner.Record);
     }
 
+    private void Retry() => namePrompt.Before(runner.Restart);
+
     private void Fill(RunRecord run)
     {
+        // The player only once the server has named them in this session, so a tester can see that it did.
+        version.text = "Version " + Application.version + (Account.Current.Player is Player player ? " - " + player : "");
         bool best = runner.Counts && run.Score > runner.BestBefore;
         title.text = best ? "NEW BEST" : runner.Counts ? "RUN OVER" : "TEST RUN";
         title.EnableInClassList("good", best);
