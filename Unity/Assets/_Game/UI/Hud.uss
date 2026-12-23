@@ -9,6 +9,7 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #score { font-size: 80px; }
 #multiplier { font-size: 64px; width: 240px; -unity-text-align: middle-right; color: rgb(255, 210, 70); }
 #time { position: absolute; top: 210px; right: 48px; font-size: 48px; }
+#distance { position: absolute; top: 270px; right: 48px; font-size: 48px; }
 
 #popup { position: absolute; top: 32%; left: 0; right: 0; font-size: 96px; -unity-text-align: middle-center; opacity: 0; scale: 0.8 0.8; transition: opacity 0.12s, scale 0.12s; }
 #popup.show { opacity: 1; scale: 1 1; }

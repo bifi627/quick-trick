@@ -7,6 +7,7 @@
             <ui:Label name="multiplier" text="x1" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:Label name="time" text="0:00" picking-mode="Ignore" />
+        <ui:Label name="distance" text="0 m" picking-mode="Ignore" />
         <ui:Label name="popup" picking-mode="Ignore" />
         <ui:VisualElement name="over" picking-mode="Ignore">
             <ui:Label name="over-title" picking-mode="Ignore" />

@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 using EventType = Game.Core.EventType;
 
 /// <summary>
-/// Shows score, multiplier, hearts and the time of the run, and a short word for each landing.
+/// Shows score, multiplier, hearts, time and distance of the run, and a short word for each landing.
 /// Reads the run after <see cref="GameRunner"/> has stepped it; never changes it.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
@@ -14,7 +14,7 @@ public sealed class Hud : MonoBehaviour
     [Tooltip("Seconds a pop-up word stays on screen.")]
     [SerializeField] private float popupSeconds = 0.9f;
 
-    private Label score, multiplier, time, popup;
+    private Label score, multiplier, time, distance, popup;
     private VisualElement hearts;
     private Simulation shownRun;
     private float popupLeft;
@@ -27,6 +27,7 @@ public sealed class Hud : MonoBehaviour
         score = root.Q<Label>("score");
         multiplier = root.Q<Label>("multiplier");
         time = root.Q<Label>("time");
+        distance = root.Q<Label>("distance");
         popup = root.Q<Label>("popup");
         hearts = root.Q("hearts");
         shownRun = null;
@@ -41,6 +42,7 @@ public sealed class Hud : MonoBehaviour
         score.text = ((long)sim.Score).ToString();
         multiplier.text = "x" + sim.Multiplier;
         time.text = $"{(int)sim.Time / 60}:{(int)sim.Time % 60:00}";
+        distance.text = $"{(int)sim.Distance} m";
         for (int i = 0; i < hearts.childCount; i++) hearts[i].EnableInClassList("lost", i >= sim.Hearts);
 
         foreach (GameEvent e in sim.Events) Show(e);
