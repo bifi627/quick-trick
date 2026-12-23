@@ -18,6 +18,9 @@
 *.asmdef        text eol=lf
 *.inputactions  text eol=lf
 
+# Recorded runs: small, and CI needs them without LFS
+*.replay  binary
+
 # Binary assets go through Git LFS. Run "git lfs install" once per machine.
 # Images
 *.png  filter=lfs diff=lfs merge=lfs -text

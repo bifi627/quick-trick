@@ -43,6 +43,8 @@ public sealed class TrickAndHudTests
         Time.captureDeltaTime = 0f;
         RunLog.FilePath = null; // back to the player's own
         File.Delete(logFile);
+        string replays = Path.Combine(Path.GetDirectoryName(logFile), "replays");
+        if (Directory.Exists(replays)) Directory.Delete(replays, true);
         PlayerPrefs.SetInt("sound", soundBefore);
         if (screen != null) InputSystem.RemoveDevice(screen);
         if (savedSettings != null)
@@ -93,6 +95,18 @@ public sealed class TrickAndHudTests
         Assert.That(ui.Q<Label>("multiplier").text, Is.EqualTo("x2"));
         Assert.That(body.localRotation, Is.EqualTo(Quaternion.identity), "back upright after landing");
 
+        // Steer a little with a second finger, for the replay.
+        var thumb = new Vector2(Screen.width * 0.5f, Screen.height * 0.1f);
+        Touch(TouchPhase.Began, thumb, 3);
+        yield return null;
+        for (int i = 1; i <= 10; i++)
+        {
+            Touch(TouchPhase.Moved, thumb + new Vector2(i * Screen.width * 0.007f, 0), 3);
+            yield return null;
+        }
+        Touch(TouchPhase.Ended, thumb + new Vector2(Screen.width * 0.07f, 0), 3);
+        yield return null;
+
         // Hands off, every track crashes the rider out sooner or later.
         while (runner.Sim.State != RiderState.Over) yield return null;
         yield return null;
@@ -107,6 +121,18 @@ public sealed class TrickAndHudTests
         Assert.That(RunLog.Runs[1].Metres, Is.EqualTo((int)runner.Sim.Distance));
         Assert.That(RunLog.Runs[1].Crashes + RunLog.Runs[1].Bails, Is.EqualTo(new GameConfig().Hearts));
         Assert.That(RunLog.Summary(), Does.Contain("seed " + RunLog.Runs[1].Seed));
+
+        // The replay saved beside the log plays to the same end.
+        Replay replay = Replay.Decode(File.ReadAllBytes(RunLog.ReplayPath(RunLog.Runs[1])));
+        var (end, record) = replay.Play();
+        Assert.That(end.StateHash(), Is.EqualTo(runner.Sim.StateHash()));
+        record.Date = RunLog.Runs[1].Date;
+        record.Version = RunLog.Runs[1].Version;
+        Assert.That(JsonUtility.ToJson(record), Is.EqualTo(JsonUtility.ToJson(RunLog.Runs[1])));
+        Assert.That(replay.Steering, Has.Some.Not.Zero, "the steering finger is in it");
+        var kinds = replay.Inputs.ConvertAll(i => i.Kind);
+        Assert.That(kinds.GetRange(0, 2), Is.EqualTo(new[] { InputKind.FingerDown, InputKind.SwipeStart }));
+        Assert.That(kinds, Has.Member(InputKind.Grab).And.Member(InputKind.FingerUp));
         Simulation ended = runner.Sim;
 
         yield return Press(ui.Q("retry"));
