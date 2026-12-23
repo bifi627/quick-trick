@@ -1,0 +1,67 @@
+# Leaderboard server
+
+An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.quicktrick.bifigames.dev`. It compiles the same `Game.Core` as the game. Today it has one endpoint: `GET /health` answers `{"rulesVersion":2}`, the `GameConfig.RulesVersion` it was built with.
+
+**Versioned paths.** Endpoints for the app start with `/v1` (`app.MapGroup("/v1")`, no package), because old versions of the app stay installed: a change they cannot handle becomes `/v2` beside `/v1`. `/health` is for Railway and for us and has no version. `RulesVersion` is something else: it says whether a run can be ranked.
+
+## On your machine
+
+- Tests: `dotnet test Server.Tests`. They start the real server against an empty Postgres in a container, so Docker Desktop has to run. Without Docker they are skipped, so that `dotnet test` still works for the rules; in CI they fail instead.
+- Run it: start a Postgres, then the server, from the repository root in Git Bash:
+
+  ```
+  docker run -d --name quicktrick-db -e POSTGRES_PASSWORD=local -p 5432:5432 postgres:18-alpine
+  ConnectionStrings__Db="Host=localhost;Database=postgres;Username=postgres;Password=local" dotnet run --project Server
+  ```
+
+- Change the database: edit the model in `ServerDb`, then create the migration and commit it:
+
+  ```
+  dotnet tool exec dotnet-ef@10.0.15 -- migrations add <Name> --project Server
+  ```
+
+  The server applies pending migrations when it starts, before it listens. `Initial` is empty: it only proves the path until the first table exists.
+- The container Railway builds: `docker build -f Server/Dockerfile .` from the repository root. A project the server newly references needs its own `COPY` line there; CI builds the image to catch a missing one.
+
+## How a deploy works
+
+A commit on `main` that touches `Server/`, `Game.Core/` or `Directory.Build.props` makes Railway build `Server/Dockerfile` and start the result. Traffic moves to the new version once `/health` answers; if a migration fails, it never does, and the old version keeps running. For a moment both versions run on the migrated database, so a migration must not remove what the old version still uses.
+
+The game's release workflow has no part in this, and Railway's "Wait for CI" stays off: it waits for every workflow on the commit, so a failed Android release would block the server.
+
+On its very first start the log shows an error about the missing table `__EFMigrationsHistory`, and on every start `Cannot load library libgssapi_krb5.so.2` (Kerberos sign-in, which we do not use). Both are harmless.
+
+## Railway setup
+
+The settings live in Railway's dashboard, because `railway.json` is not available for new services and stops working on 2027-01-01. The replacement, Infrastructure as Code, needs an npm package and the Railway CLI; not worth it for one service.
+
+1. **Project.** railway.com, New Project, Empty Project. Name it `quicktrick`.
+2. **Database.** `+ New` (or Ctrl+K), Database, PostgreSQL, then Deploy. You should see a service named `Postgres` with a volume. In its Settings, choose the region EU West before there is data in it.
+3. **Service.** `+ New`, Empty Service, name it `api`. Do not connect the repository yet, or it builds without the settings below.
+4. **Variables** of `api`:
+
+   | Name | Value |
+   | --- | --- |
+   | `RAILWAY_DOCKERFILE_PATH` | `Server/Dockerfile` |
+   | `ConnectionStrings__Db` | `Host=${{Postgres.PGHOST}};Port=${{Postgres.PGPORT}};Database=${{Postgres.PGDATABASE}};Username=${{Postgres.PGUSER}};Password=${{Postgres.PGPASSWORD}}` |
+
+   Paste the second one as it is: Railway fills in the values. (`DATABASE_URL` does not work, Npgsql does not read that format.) Do not set `PORT`; Railway provides it.
+5. **Settings** of `api`:
+
+   | Setting | Value |
+   | --- | --- |
+   | Root Directory | leave empty (the build needs `Game.Core`) |
+   | Watch Paths, one per line | `/Server/**`, `/Game.Core/**`, `/Directory.Build.props` |
+   | Region | EU West, the same as the database |
+   | Healthcheck | HTTP, path `/health` |
+   | Restart Policy | Always (the server exits when it cannot reach the database at start; the default gives up after 10 tries) |
+   | Serverless | off (a sleeping server can answer the first request with an error) |
+   | Wait for CI | off |
+
+6. **Repository.** Settings of `api`, Source, Connect Repo, `bifi627/quick-trick`, branch `main`. If the repository is missing in the list, give Railway's GitHub app access to it (GitHub, Settings, Applications, Railway, Configure). Then press Deploy for the staged changes. The build log should say `Using detected Dockerfile!`, and the deployment turns active after a few minutes.
+7. **Domain.** Settings of `api`, Networking, Public Networking, Custom Domain, `api.quicktrick.bifigames.dev`, and the port the log names in `Now listening on`. The domain is registered at Railway, so its DNS can be set from there. If Railway shows a `CNAME` and a `TXT` record instead of adding them, enter both under railway.com/workspace/domains, `bifigames.dev`, DNS records; without the `TXT` record the address answers 404. A green check mark appears when it is verified; the certificate can take up to an hour.
+8. **Check.** `curl https://api.quicktrick.bifigames.dev/health` answers `{"rulesVersion":2}`.
+
+## Cost
+
+Railway's prices on 2026-12-23: Hobby plan 5 USD a month, which includes 5 USD of usage across all projects of the workspace. Usage: memory 10 USD per GB and month, CPU 20 USD per vCPU and month, volume 0.15 USD per GB and month, outgoing traffic 0.05 USD per GB; builds are free. Idle, server and database used about 42 MiB of memory each in local containers, so expect around 1 USD of usage a month while hardly anyone plays.

@@ -2,7 +2,7 @@
 
 Every merge to `main` that changes the game builds a signed app bundle (AAB) and uploads it to Google Play's **internal testing** track (`.github/workflows/release.yml`). Testers get it as a normal Play Store update. The track takes up to 100 testers.
 
-The workflow has three jobs: `check` (secrets, keystore password, access to Play, `dotnet test`; about a minute), `build` (15 to 20 minutes without a cache) and `upload`. If only `upload` failed, "Re-run failed jobs" repeats it without a new build.
+The workflow has three jobs: `check` (secrets, keystore password, access to Play, the tests of `Game.Core`; about a minute), `build` (15 to 20 minutes without a cache) and `upload`. If only `upload` failed, "Re-run failed jobs" repeats it without a new build.
 
 Checked against the documentation of Google Play, GameCI and `r0adkll/upload-google-play` on 2026-12-22.
 
