@@ -80,3 +80,5 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | State hash | One number computed from the whole game state. Two machines compare it to know whether they agree. | An ETag |
 | Fused multiply-add | One processor instruction for a * b + c that rounds once instead of twice, so the last bit can differ from a machine that rounds twice. | A price rounded once at the end or after every line item |
 | Scripting define | A name set in a build profile; code inside `#if NAME` is compiled only into builds with that profile. | `#if DEBUG` in .NET, or a bundler flag that drops code from the production bundle |
+| No-backup folder | A private folder of an Android app that is left out of Google's backup and of the move to a new phone. PlayerPrefs is copied by both. Our sign-in token is there. | A cookie that is not synced between browsers, while synced settings are |
+| UnityWebRequest | Unity's own HTTP client. A request without an answer has status 0 instead of throwing. | `XMLHttpRequest`, status 0 included |
