@@ -52,7 +52,7 @@ public static class RunLog
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Debug.LogWarning("Run not saved: " + e.Message); // a full disk must not stop the game
+            Debug.LogWarning("Run or its replay not saved: " + e.Message); // a full disk must not stop the game
         }
     }
 

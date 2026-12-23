@@ -69,6 +69,7 @@ public sealed class GameRunner : MonoBehaviour
     private float overSeconds;
     private bool saved;
     private readonly HashSet<int> swiped = new HashSet<int>(); // touches that already queued their trick
+    private readonly HashSet<int> down = new HashSet<int>();   // touches whose finger down is in this run's replay
     private readonly HashSet<int> moved = new HashSet<int>();  // touches whose swipe start is in the replay
     private int steerTouch = -1;
     private float steerLastX;
@@ -114,6 +115,8 @@ public sealed class GameRunner : MonoBehaviour
         saved = false;
         Sim = new Simulation(Config, track ?? setup.CreateTrack(Config));
         recorder = new RunRecorder(Sim, setup);
+        down.Clear();
+        moved.Clear();
         replayable = track == null; // the setup does not hold a given track
         accumulator = 0;
         pendingDrag = 0;
@@ -206,14 +209,13 @@ public sealed class GameRunner : MonoBehaviour
     {
         foreach (Touch touch in Touch.activeTouches)
         {
-            if (touch.began)
-            {
-                recorder.Note(InputKind.FingerDown);
-                moved.Remove(touch.touchId);
-            }
+            if (down.Add(touch.touchId)) recorder.Note(InputKind.FingerDown); // not touch.began: a finger may be held from before the run
             if (touch.startScreenPosition.y > Screen.height * steerZone && touch.screenPosition != touch.startScreenPosition
                 && moved.Add(touch.touchId)) recorder.Note(InputKind.SwipeStart);
-            if (touch.ended) recorder.Note(InputKind.FingerUp);
+            if (!touch.ended) continue;
+            recorder.Note(InputKind.FingerUp);
+            down.Remove(touch.touchId);
+            moved.Remove(touch.touchId);
         }
     }
 
