@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Server;
@@ -9,7 +10,7 @@ public static class PlayerName
     public const int MaxLength = 16;
 
     // ponytail: a short list that stops the obvious. Names that slip through can be changed in the database.
-    // Anywhere in the name, also across spaces: words that hardly occur inside harmless names.
+    // Anywhere in a word: they hardly occur inside harmless names.
     private static readonly string[] Anywhere =
     [
         "fuck", "shit", "cunt", "bitch", "whore", "asshole", "nigger", "nigga", "faggot", "hitler", "siegheil", "porn",
@@ -29,25 +30,34 @@ public static class PlayerName
         problem = "";
         input ??= "";
 
-        // Before Normalize, which throws on half a surrogate pair. Also keeps out emoji, which the game's font does not have.
-        if (!input.Any(char.IsSurrogate))
+        // Before Normalize, which throws on some of these.
+        var unusable = input.Any(IsUnusable);
+        if (!unusable)
             name = string.Join(' ', input.Normalize(NormalizationForm.FormC).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
         // No '#': it would look like a tag.
-        if (input.Any(char.IsSurrogate) || !name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' or '.'))
+        if (unusable || !name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' or '.'))
             problem = "Only letters, digits, spaces and - _ . please.";
-        else if (name.Length is < MinLength or > MaxLength || !name.Any(char.IsLetterOrDigit))
+        else if (name.Length is < MinLength or > MaxLength)
             problem = $"Use {MinLength} to {MaxLength} characters.";
+        else if (!name.Any(char.IsLetterOrDigit))
+            problem = "Use at least one letter or digit.";
         else if (IsRude(name))
             problem = "Please choose another name.";
         return problem == "";
     }
 
+    /// <summary>Emoji and other halves of surrogate pairs, unassigned characters, and the Hangul fillers: letters that show nothing.</summary>
+    private static bool IsUnusable(char c) =>
+        char.IsSurrogate(c) || char.GetUnicodeCategory(c) == UnicodeCategory.OtherNotAssigned || c is '\u115F' or '\u1160' or '\u3164' or '\uFFA0';
+
     private static bool IsRude(string name)
     {
-        var words = new string([.. name.ToLowerInvariant().Select(Unmask)]).Split([' ', '-', '_', '.'], StringSplitOptions.RemoveEmptyEntries);
-        var joined = string.Concat(words);
-        return Anywhere.Any(joined.Contains) || WholeWord.Any(word => joined == word || words.Contains(word));
+        // Only a digit before a letter stands for one: "sh1t", but not "Josh17".
+        var letters = name.ToLowerInvariant().Select((c, i) => i + 1 < name.Length && char.IsLetter(name[i + 1]) ? Unmask(c) : c);
+        var words = new string([.. letters]).Split([' ', '-', '_', '.'], StringSplitOptions.RemoveEmptyEntries);
+        var joined = string.Concat(words); // "f u c k"
+        return words.Any(word => Anywhere.Any(word.Contains)) || Anywhere.Concat(WholeWord).Any(word => joined == word || words.Contains(word));
     }
 
     /// <summary>The letter a digit stands for in "sh1t".</summary>

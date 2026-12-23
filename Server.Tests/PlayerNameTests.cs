@@ -13,6 +13,8 @@ public class PlayerNameTests
     [TestCase("Ignazio", "Ignazio")] // rude words inside harmless names
     [TestCase("Mr Dickens", "Mr Dickens")]
     [TestCase("Draper", "Draper")]
+    [TestCase("Josh17", "Josh17")]
+    [TestCase("Push it", "Push it")]
     public void A_good_name_is_kept(string input, string expected)
     {
         PlayerName.TryClean(input, out var name, out _).Should().BeTrue();
@@ -23,7 +25,6 @@ public class PlayerNameTests
     [TestCase("")]
     [TestCase("   ")]
     [TestCase("a")]
-    [TestCase("--")]
     [TestCase("12345678901234567")]
     public void A_name_of_the_wrong_length_is_refused(string? input) =>
         Problem(input).Should().Be("Use 2 to 16 characters.");
@@ -34,8 +35,14 @@ public class PlayerNameTests
     [TestCase("ab\u202Ecd")] // turns the writing direction around
     [TestCase("rider\U0001F3C2")]
     [TestCase("rider\uD83C")] // half an emoji
+    [TestCase("\u3164\u3164")] // letters that show nothing
+    [TestCase("ab\uFFFE")]
     public void A_name_with_other_characters_is_refused(string input) =>
         Problem(input).Should().Be("Only letters, digits, spaces and - _ . please.");
+
+    [Test]
+    public void A_name_of_signs_only_is_refused() =>
+        Problem("----").Should().Be("Use at least one letter or digit.");
 
     [TestCase("Fuck you")]
     [TestCase("xXsh1tXx")]
