@@ -105,16 +105,18 @@ A replay is a run's setup and inputs. Because the rules are deterministic, that 
   adb push Game.Core.Tests/Replays/. /sdcard/Android/data/dev.bifigames.quicktrick.test/files/selfcheck/
   adb logcat -c
   adb shell am start -S -n dev.bifigames.quicktrick.test/com.unity3d.player.UnityPlayerGameActivity -e unity -selfcheck
+  sleep 10
   adb logcat -d -s Unity
   ```
 
   The phone must be unlocked with its screen on, or the app does not start its scene. Expected: one line per replay with `SAME`, then `SELFCHECK PASSED`. Replays of an older rules version still in that folder count as failed; delete the folder on the phone after raising the version. Git Bash needs `MSYS_NO_PATHCONV=1` in front of `adb`.
-- *Runs played on the phone.* `adb pull /sdcard/Android/data/dev.bifigames.quicktrick.test/files/replays`, then `dotnet run tools/check-replay.cs -- replays`. It plays each file with .NET and compares with the hash the phone stored in it; the exit code is 0 only if all are the same. A replay needs the code of its own `RulesVersion`.
+- *Runs played on the phone.* `adb pull /sdcard/Android/data/dev.bifigames.quicktrick.test/files/replays`, then `dotnet run tools/check-replay.cs -- <files or folder>`. It plays each file with .NET and compares with the hash the phone stored in it; the exit code is 0 only if all are the same. A replay needs the code of its own `RulesVersion`; one of another version counts as not played.
 
 **Result, 23 December 2026: identical** on Dennis's phone (OnePlus CPH2747, ARM64, Android 17, IL2CPP, Unity 6000.7.1f1) and .NET 10.0.14 on x64. Checked:
 
 - The self-check: all five committed replays of rules version 2 give the x64 end hash. A control copy of `bot-1014` with one steering value changed by one unit was reported as different, and phone and x64 agreed on its new hash too.
 - One run played on the phone with rules version 1 (47 s), before the own sine: same end hash.
+- Still to come: a run of more than three minutes played on the phone with rules version 2.
 - Not checked: other phones, and states before the end of a run. The hash covers the end state only, so a difference on the way that leaves no trace in it would go unnoticed.
 
 ## Version control

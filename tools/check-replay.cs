@@ -14,9 +14,9 @@ foreach (string file in files)
     {
         Replay replay = Replay.Decode(File.ReadAllBytes(file));
         var (end, record) = replay.Play();
-        bool ok = end.State == RiderState.Over && end.StateHash() == replay.EndHash;
+        bool finished = replay.EndHash != 0, ok = finished && end.StateHash() == replay.EndHash;
         if (ok) same++;
-        result = $"{(ok ? "SAME" : end.State == RiderState.Over ? "DIFFERENT" : "UNFINISHED")} device {replay.EndHash:x16} here {end.StateHash():x16}, "
+        result = $"{(ok ? "SAME" : finished ? "DIFFERENT" : "UNFINISHED")} device {replay.EndHash:x16} here {end.StateHash():x16}, "
             + $"{replay.Steering.Count} steps, {record.Seconds} s, {record.Metres} m, {record.Score} points";
     }
     catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException)

@@ -223,7 +223,9 @@ public class ReplayTests
     {
         TrackObject[] coins = line.OrderBy(o => o.Z).ToArray();
         return coins.Any(o => Math.Abs(o.Z - sim.Distance) < 4)
-            && Enumerable.Range(1, Math.Max(0, coins.Length - 2)).Any(i => Math.Abs(coins[i - 1].X - 2 * coins[i].X + coins[i + 1].X) > 0.01); // not straight
+            && Enumerable.Range(1, Math.Max(0, coins.Length - 2)).Any(i => Math.Abs(Slope(coins[i - 1], coins[i]) - Slope(coins[i], coins[i + 1])) > 0.002); // not straight, also with a coin missing
+
+        static double Slope(TrackObject a, TrackObject b) => (b.X - a.X) / (b.Z - a.Z);
     });
 
     [Test]
