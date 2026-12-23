@@ -203,7 +203,9 @@ public class ReplayTests
         foreach (string old in Directory.GetFiles(Folder(), "*.replay")) File.Delete(old);
         var expected = new List<string> { rules };
         expected.AddRange(Numbers());
-        foreach (var (seed, start) in new (uint, double)[] { (1, 0), (2, 0), (3, 0), (4, 2000) })
+        uint wave = 1000;
+        while (!EndsBesideWave(PlayBot(new RunSetup { Seed = wave }).sim)) wave++;
+        foreach (var (seed, start) in new (uint, double)[] { (1, 0), (wave, 0), (2, 0), (3, 0), (4, 2000) }) // in the order of the file names
         {
             var (_, record, replay) = PlayBot(new RunSetup { Seed = seed, StartMetres = start });
             string name = $"bot-{seed}.replay";
@@ -212,5 +214,38 @@ public class ReplayTests
             TestContext.Out.WriteLine($"{name}: {JsonSerializer.Serialize(record, new JsonSerializerOptions { IncludeFields = true })}");
         }
         File.WriteAllLines(ExpectedFile, expected);
+    }
+
+    // What the comparison between phone and server needs from the committed replays (docs/architecture.md, "Replays").
+
+    /// <summary>A coin of a wave line is within reach of the end, so the end hash includes what <see cref="RowTrack.Sine"/> gave.</summary>
+    private static bool EndsBesideWave(Simulation sim) => sim.Objects.Where(o => o.Type == ObjectType.Coin).GroupBy(o => o.Line).Any(line =>
+    {
+        TrackObject[] coins = line.OrderBy(o => o.Z).ToArray();
+        return coins.Any(o => Math.Abs(o.Z - sim.Distance) < 4)
+            && Enumerable.Range(1, Math.Max(0, coins.Length - 2)).Any(i => Math.Abs(Slope(coins[i - 1], coins[i]) - Slope(coins[i], coins[i + 1])) > 0.002); // not straight, also with a coin missing
+
+        static double Slope(TrackObject a, TrackObject b) => (b.X - a.X) / (b.Z - a.Z);
+    });
+
+    [Test]
+    public void The_committed_replays_carry_their_end_hash_and_cover_a_long_run_and_a_wave()
+    {
+        var ends = new List<Simulation>();
+        foreach (string file in Directory.GetFiles(Folder(), "*.replay"))
+        {
+            Replay replay = Replay.Decode(File.ReadAllBytes(file));
+            ends.Add(replay.Play().End);
+            ends[^1].State.Should().Be(RiderState.Over);
+            replay.EndHash.Should().Be(ends[^1].StateHash(), Path.GetFileName(file));
+        }
+        ends.Should().Contain(sim => sim.Time > 180);
+        ends.Should().Contain(sim => EndsBesideWave(sim));
+    }
+
+    [Test]
+    public void The_own_sine_is_a_sine()
+    {
+        for (int i = 0; i <= 1000; i++) RowTrack.Sine(i / 1000.0).Should().BeApproximately(Math.Sin(i / 1000.0 * Math.PI * 2), 1e-9);
     }
 }

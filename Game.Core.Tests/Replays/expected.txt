@@ -1,4 +1,4 @@
-rules 1
+rules 2
 {
   "Hearts": 3,
   "BailSpeed": 0.5,
@@ -118,6 +118,7 @@ rules 1
   "ThirdRockFrom": 400
 }
 bot-1.replay score 192221.26940213834 metres 5161.269402140119 state 8ec944f060322748
+bot-1014.replay score 164485.00115372 metres 4044.001153719647 state 52b62b322bb0f44b
 bot-2.replay score 627729.2175885312 metres 22003.21758852571 state a2ea150105ea5839
 bot-3.replay score 157960.58700298454 metres 4150.587002985706 state 29c17e056a5bbf45
 bot-4.replay score 221390.9396889846 metres 7670.939688983562 state b9a3a25b306a2626

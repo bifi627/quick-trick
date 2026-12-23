@@ -78,3 +78,5 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Replay | A run stored as its start conditions and inputs, not as positions or video. Playing it needs the same rules version. | Event sourcing: rebuild the state from the events |
 | Quantisation | Rounding an input to a fixed unit before anything uses it, so every machine starts from the same number and it stores small. | Keeping money in whole cents |
 | State hash | One number computed from the whole game state. Two machines compare it to know whether they agree. | An ETag |
+| Fused multiply-add | One processor instruction for a * b + c that rounds once instead of twice, so the last bit can differ from a machine that rounds twice. | A price rounded once at the end or after every line item |
+| Scripting define | A name set in a build profile; code inside `#if NAME` is compiled only into builds with that profile. | `#if DEBUG` in .NET, or a bundler flag that drops code from the production bundle |
