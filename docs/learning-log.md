@@ -70,9 +70,8 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Optical flow | How fast things move across the picture. Near things at the edge of the view move most, so poles beside the slope make the same speed feel faster. | Parallax scrolling |
 | Dolly zoom | Moving the camera closer while widening its view. The subject keeps its size and the surroundings stretch away. | None |
 | AAB (Android App Bundle) | The upload format for Play. Google builds a smaller APK from it for each phone, so it cannot be installed directly. | An npm package that the bundler turns into one build per browser |
+| Application id | The name Android knows an app by, such as `dev.bifigames.quicktrick`. Another id is another app with its own storage. | An origin: staging and production do not share `localStorage` |
 | Testing track | A channel in Play Console with its own testers and its own current version; ours is "internal". | A staging environment, or an npm dist-tag such as `next` |
 | Upload key and app signing key | We sign the upload; Google checks it and signs the installed app with a key it keeps. | A deploy token compared with the TLS certificate the host manages |
 | Version code | A whole number that must rise with every upload; Android uses it to tell newer from older. The version name is only for people. | A build number beside a semver version |
 | Adaptive icon | An icon in two layers, background and foreground, that the phone cuts to its own shape. | A maskable icon in a web app manifest |
-| Build profile | A named set of build settings, kept as a file in the project. It can replace the player settings with a copy of its own. | A Vite mode with its own `.env` file |
-| Application id | The name Android knows an app by, such as `dev.bifigames.quicktrick`. Another id is another app with its own storage. | An origin: staging and production do not share `localStorage` |
