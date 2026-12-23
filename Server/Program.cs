@@ -18,6 +18,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 builder.Services.AddAuthorization();
 
+var limits = builder.Configuration.GetSection("Runs").Get<RunLimits>() ?? new RunLimits();
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = limits.RequestBytes);
+builder.Services.AddSingleton(limits);
+builder.Services.AddSingleton<ReplaySlots>();
+builder.Services.AddPerPlayerLimit(limits);
+
 var app = builder.Build();
 
 // Before the server listens: if a migration fails, the health check never answers and Railway keeps the old version running.
@@ -27,6 +33,10 @@ await using (var scope = app.Services.CreateAsyncScope())
 // Does not ask the database: Railway restarts the server when this fails, which would not repair a database.
 app.MapGet("/health", () => new { GameConfig.RulesVersion });
 
-app.MapGroup("/v1").RequireAuthorization().MapPlayer();
+app.UseRateLimiter();
+var v1 = app.MapGroup("/v1").RequireAuthorization();
+v1.MapPlayer();
+v1.MapTickets();
+v1.MapRuns();
 
 app.Run();

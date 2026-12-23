@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -20,7 +21,7 @@ using Testcontainers.PostgreSql;
 namespace Server.Tests;
 
 /// <summary>The real server against a real, empty Postgres in a container. Needs Docker: skipped without it, except in CI.</summary>
-public class ServerTests
+public partial class ServerTests
 {
     private const string Project = "test-project";
     private const string Issuer = "https://securetoken.google.com/test-project"; // from Firebase's documentation
@@ -42,19 +43,24 @@ public class ServerTests
         }
 
         await _postgres!.StartAsync();
-        _server = new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
-            .UseSetting("ConnectionStrings:Db", _postgres.GetConnectionString())
-            .UseSetting("Firebase:ProjectId", Project)
-            // Instead of downloading Google's keys. Everything else about the token check is the server's own.
-            .ConfigureTestServices(services => services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
-                options => options.Configuration = new OpenIdConnectConfiguration { SigningKeys = { _googleKey } })));
+        _server = Factory();
     }
+
+    private WebApplicationFactory<Program> Factory() => new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
+        .UseSetting("ConnectionStrings:Db", _postgres!.GetConnectionString())
+        .UseSetting("Firebase:ProjectId", Project)
+        .UseSetting("Runs:RequestsPerHour", RequestsPerHour.ToString())
+        .ConfigureLogging(logging => logging.AddProvider(_log))
+        // Instead of downloading Google's keys. Everything else about the token check is the server's own.
+        .ConfigureTestServices(services => services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
+            options => options.Configuration = new OpenIdConnectConfiguration { SigningKeys = { _googleKey } })));
 
     [OneTimeTearDown]
     public async Task Stop()
     {
         if (_server is not null) await _server.DisposeAsync();
         if (_postgres is not null) await _postgres.DisposeAsync();
+        _log.Dispose();
     }
 
     [Test]
@@ -98,6 +104,8 @@ public class ServerTests
 
         (await Client(token).PutAsync("/v1/player", null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await Client(token).PutAsJsonAsync("/v1/player/name", new { name = "Dennis" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Client(token).PostAsJsonAsync("/v1/tickets", new { board = "test" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Client(token).PutAsJsonAsync($"/v1/runs/{Guid.NewGuid()}", new { board = "test" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Test]
