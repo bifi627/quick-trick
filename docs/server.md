@@ -54,6 +54,7 @@ The settings live in Railway's dashboard, because `railway.json` is not availabl
    | Watch Paths, one per line | `/Server/**`, `/Game.Core/**`, `/Directory.Build.props` |
    | Region | EU West, the same as the database |
    | Healthcheck | HTTP, path `/health` |
+   | Restart Policy | Always (the server exits when it cannot reach the database at start; the default gives up after 10 tries) |
    | Serverless | off (a sleeping server can answer the first request with an error) |
    | Wait for CI | off |
 

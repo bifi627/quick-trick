@@ -15,7 +15,7 @@ namespace Server.Tests;
 public class ServerTests
 {
     private PostgreSqlContainer? _postgres;
-    private WebApplicationFactory<Program> _server = null!;
+    private WebApplicationFactory<Program>? _server;
 
     [OneTimeSetUp]
     public async Task Start()
@@ -36,15 +36,14 @@ public class ServerTests
     [OneTimeTearDown]
     public async Task Stop()
     {
-        if (_postgres is null) return;
-        await _server.DisposeAsync();
-        await _postgres.DisposeAsync();
+        if (_server is not null) await _server.DisposeAsync();
+        if (_postgres is not null) await _postgres.DisposeAsync();
     }
 
     [Test]
     public async Task Health_reports_the_rules_version()
     {
-        var health = await _server.CreateClient().GetFromJsonAsync<JsonElement>("/health");
+        var health = await _server!.CreateClient().GetFromJsonAsync<JsonElement>("/health");
 
         health.GetProperty("rulesVersion").GetInt32().Should().Be(GameConfig.RulesVersion);
     }
@@ -52,7 +51,7 @@ public class ServerTests
     [Test]
     public async Task Starting_the_server_applies_the_migrations()
     {
-        await using var scope = _server.Services.CreateAsyncScope();
+        await using var scope = _server!.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<ServerDb>().Database;
 
         (await database.GetAppliedMigrationsAsync()).Should().NotBeEmpty();

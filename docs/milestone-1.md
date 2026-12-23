@@ -82,7 +82,7 @@ Each step ends with something that runs. Follow `docs/learning-guide.md` through
 
 ### 6. Leaderboard and run records
 
-- Choose the backend (see open decisions in `docs/architecture.md`).
+- Choose the backend (decided: our own server, `docs/server.md`).
 - End screen: score, gap to personal best, what ended the run, position on the board.
 - Store the run record; add a way to share or upload it.
 
