@@ -228,13 +228,29 @@ namespace Game.Core
             for (int i = 0; i < count; i++)
             {
                 double u = i / (count - 1.0);
-                double x = Clamp(from + (to - from) * u + Math.Sin(u * Math.PI * 2) * wave, 0.92);
+                double x = Clamp(from + (to - from) * u + Sine(u) * wave, 0.92);
                 var coin = new TrackObject(ObjectType.Coin, x, z + i * CoinSpacing, cfg.CoinHalf, line: lines, lineSize: count);
                 if (onRail) into.Add(coin);
                 else if (!Place(coin, into)) { into.RemoveRange(first, into.Count - first); break; }
             }
             coinsUntil = z + (count - 1) * CoinSpacing;
             return (count - 1) * CoinSpacing * 0.6;
+        }
+
+        /// <summary>
+        /// The sine of a turn, from 0 to 1. Not <see cref="Math.Sin"/>: that comes from each platform's own maths library, and the
+        /// phone and the server must place a coin on the same bit. Additions and multiplications are the same everywhere.
+        /// </summary>
+        public static double Sine(double turn)
+        {
+            double x = (turn < 0.25 ? turn : turn < 0.75 ? 0.5 - turn : turn - 1) * (2 * Math.PI); // -90 to 90 degrees, where the series is short
+            double xx = x * x, sum = 1.0 / 6227020800; // 13!
+            sum = sum * xx - 1.0 / 39916800;
+            sum = sum * xx + 1.0 / 362880;
+            sum = sum * xx - 1.0 / 5040;
+            sum = sum * xx + 1.0 / 120;
+            sum = sum * xx - 1.0 / 6;
+            return sum * xx * x + x;
         }
 
         /// <summary>Up to <paramref name="count"/> positions, each further than <paramref name="apart"/> from the others.</summary>
