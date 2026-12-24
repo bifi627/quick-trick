@@ -7,8 +7,22 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 | `GET /health` | no | `{"rulesVersion":2}`, the `GameConfig.RulesVersion` it was built with |
 | `PUT /v1/player` | yes | `{"name":"Rider-4821","tag":1000}`; creates the player on their first request |
 | `PUT /v1/player/name` with `{"name":"..."}` | yes | the same with the new name, or 400 with a sentence for the player in `detail` |
+| `POST /v1/tickets` with `{"board":"endless"}` or `"test"` | yes | `{"ticketId":"...","board":"endless","mode":"endless","challengeId":"","seed":123,"rulesVersion":2}` |
+| `PUT /v1/runs/<run id>` with `{"board":"...","version":"...","platform":"...","replay":"<base64>"}` | yes | `{"score":4711,"ranked":true}`: the server's score |
 
 **Players.** The app signs in with Firebase Authentication, anonymously, and sends the ID token as `Authorization: Bearer`. The server checks signature, issuer, audience and expiry with ASP.NET's JWT bearer handling, which fetches Google's keys itself, and answers 401 otherwise. It keeps one row per Firebase uid. A new player has a generated name, so declining the name prompt needs no request. The tag shown after a name ("Dennis #1000") is the row's id: unique, never changes, starts at 1000. Names are not unique; their rules (2 to 16 letters, digits, spaces and `- _ .`) are in `PlayerName`. There is no word filter for now (decided on 23 December 2026: a simple word list refuses harmless names and is easy to get around). Endpoints for the app go into the `/v1` group in `Program.cs`, which demands a token, and get the player with `db.PlayerFor(user)`.
+
+**Tickets.** A run is ranked only if the server gave out its seed first. A ticket belongs to one player and one board, is good for one run and for 24 hours. The app must not use one whose `rulesVersion` is not its own. Board `test` is for the editor and the test build, `endless` for the version from Play; the server treats both alike.
+
+**Runs.** The app makes up the run id, so sending a run again stores nothing twice. The ticket's id is inside the replay (`RunSetup.TicketId`); without one the run is stored unranked, under the board named in the upload. The server plays the replay on the seed it stored with the ticket (another seed in the file is refused) and stores its own numbers (`RunRecord`, one column per field) and the file. Answers:
+
+- **200**: stored, now or by an earlier upload with this id.
+- **401, 408, 429 or 5xx**: try again later. 503 when all replay slots stayed busy for two seconds, or when the run has newer rules than the server, which is then still being deployed.
+- **Any other 4xx**: refused for good, nothing stored, the reason in `detail`. A damaged, too large or too long replay; no game over at the end; another start distance; old rules; another seed than the ticket's; a ticket that is another player's, used, expired, or younger than the run is long. A run that uploads more than 24 hours after its ticket was given out is therefore lost for the server (decided on 24 December 2026).
+
+If the end hash in the file differs from the server's, the run counts all the same with the server's score, and the log has a line `Replay mismatch: run ... ended ... there and ... here`. To look into it, save the run's `Replay` column as a file and run `tools/check-replay.cs`. If the server's replay does not even reach game over, the line is logged too, but the run is refused (decided on 24 December 2026), and only the phone still has the file.
+
+**Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for tickets and for uploads. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
 
 **Versioned paths.** Endpoints for the app start with `/v1` (`app.MapGroup("/v1")`, no package), because old versions of the app stay installed: a change they cannot handle becomes `/v2` beside `/v1`. `/health` is for Railway and for us and has no version. `RulesVersion` is something else: it says whether a run can be ranked.
 
@@ -25,10 +39,10 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 - Change the database: edit the model in `ServerDb`, then create the migration and commit it:
 
   ```
-  dotnet tool exec dotnet-ef@10.0.15 -- migrations add <Name> --project Server
+  Firebase__ProjectId=x dotnet tool exec dotnet-ef@10.0.15 -- migrations add <Name> --project Server
   ```
 
-  The server applies pending migrations when it starts, before it listens. `Initial` is empty; the first table came with `Players`.
+  The server applies pending migrations when it starts, before it listens. `Initial` is empty; the first table came with `Players`. A new field in `RunRecord` is a new column and needs a migration too: without it the server does not start and its tests fail.
 - The container Railway builds: `docker build -f Server/Dockerfile .` from the repository root. A project the server newly references needs its own `COPY` line there; CI builds the image to catch a missing one.
 
 ## How a deploy works
@@ -79,6 +93,10 @@ Only for sign-in; the free Spark plan is enough. Checked against Firebase's docu
 2. **Anonymous sign-in.** Security, Authentication, "Get started", tab "Sign-in method", Anonymous, Enable, Save.
 3. **API key.** Project settings, General, "Your apps", `</>`, register a web app. `apiKey` goes into the app. It is not a secret: it only names the project.
 4. **Restrict the key.** console.cloud.google.com/apis/credentials, the same project, "Browser key (auto created by Firebase)". Application restrictions: None, because the app's web requests carry nothing Google could check. API restrictions: "Restrict key", only `Identity Toolkit API` and `Token Service API`.
+
+## Backups
+
+None for now (decided on 24 December 2026, while the runs are test data); to be decided again before the public release. Railway's documentation on 2026-12-23: the service's Backups tab offers daily, weekly and monthly backups (volume prices, changed data only; wiping the volume deletes them) and point-in-time recovery over about four weeks (kept in a bucket, 0.015 USD per GB and month plus traffic). It names no plan limit, but a Railway employee wrote in 2025 that the tab needs the Pro plan. The fallback is a cron service that writes `pg_dump` into a bucket.
 
 ## Cost
 
