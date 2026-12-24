@@ -1,5 +1,6 @@
 namespace Game.Core
 {
+    /// <summary>Over: the run has ended, by game over or, in a quest run, by <see cref="EventType.Finish"/>.</summary>
     public enum RiderState { Ground, Air, Grind, Over }
 
     public enum Trick { Grab, SpinLeft, SpinRight, Flip }
@@ -8,7 +9,7 @@ namespace Game.Core
 
     public enum HitQuality { Perfect, Good, Edge }
 
-    public enum EventType { Launch, Trick, Land, Sloppy, Bail, Crash, Coin, Line, Faster, Over, Grind, Pop }
+    public enum EventType { Launch, Trick, Land, Sloppy, Bail, Crash, Coin, Line, Faster, Over, Grind, Pop, Finish }
 
     /// <summary>
     /// Something on the track. X runs from -1 (left edge) to 1 (right edge), Z is metres from the start of the run.
@@ -61,6 +62,8 @@ namespace Game.Core
         public readonly int Multiplier;
         /// <summary>Trick: which trick finished.</summary>
         public readonly Trick Trick;
+        /// <summary>Land: which tricks the combo had, a bit for each: 1 shifted left by the number of the <see cref="Core.Trick"/>.</summary>
+        public readonly int Tricks;
         /// <summary>Launch: how well the ramp was hit.</summary>
         public readonly HitQuality Quality;
         /// <summary>Launch, Pop: total airtime of the jump in seconds.</summary>
@@ -71,7 +74,7 @@ namespace Game.Core
         public readonly ObjectType What;
 
         public GameEvent(EventType type, int score = 0, int count = 0, int multiplier = 0, Trick trick = default,
-            HitQuality quality = default, double air = 0, double @short = 0, ObjectType what = default)
+            HitQuality quality = default, double air = 0, double @short = 0, ObjectType what = default, int tricks = 0)
         {
             Type = type;
             Score = score;
@@ -82,6 +85,7 @@ namespace Game.Core
             Air = air;
             Short = @short;
             What = what;
+            Tricks = tricks;
         }
     }
 }

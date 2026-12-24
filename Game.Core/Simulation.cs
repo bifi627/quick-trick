@@ -17,6 +17,8 @@ namespace Game.Core
 
         private readonly GameConfig cfg;
         private readonly ITrackSource track;
+        private readonly RunRules rules;
+        private readonly int[] goalCounts; // how often each of the rules' goals has happened
         private readonly List<TrackObject> objects = new List<TrackObject>();
         private readonly List<Trick> queue = new List<Trick>(); // every trick of the open combo, over all its jumps
         private readonly Dictionary<int, int> lineGot = new Dictionary<int, int>();
@@ -27,10 +29,13 @@ namespace Game.Core
         private double steerTo;       // where the finger wants the board
         private double side;          // sideways speed of the board on its way there, in slope half-widths per second
 
-        public Simulation(GameConfig config, ITrackSource track)
+        /// <param name="rules">Null for a normal endless run.</param>
+        public Simulation(GameConfig config, ITrackSource track, RunRules? rules = null)
         {
             cfg = config.Clone();
             this.track = track;
+            this.rules = rules ?? new RunRules();
+            goalCounts = new int[this.rules.Goals.Count];
             Speed = Cruise = cfg.BaseSpeed;
             Hearts = cfg.Hearts;
             Multiplier = 1;
@@ -57,6 +62,9 @@ namespace Game.Core
         public double AirElapsed { get; private set; }
         public double AirTotal { get; private set; }
 
+        /// <summary>A quest run ended with all of its goals met. Never true after a game over.</summary>
+        public bool Completed { get; private set; }
+
         /// <summary>The ramp the rider is on, on the way up to its lip, or null.</summary>
         public TrackObject? Ramp { get; private set; }
         /// <summary>The rail being ridden, or null.</summary>
@@ -75,10 +83,13 @@ namespace Game.Core
         /// <summary>Filled by <see cref="Step"/>. The presentation layer reads it and clears it.</summary>
         public List<GameEvent> Events { get; } = new List<GameEvent>();
 
-        /// <summary>Queues a trick. Only possible in the air and while the queue has room.</summary>
+        /// <summary>False if the trick is locked in this run: <see cref="QueueTrick"/> refuses it wherever the rider is.</summary>
+        public bool Allows(Trick trick) => rules.Allows(trick);
+
+        /// <summary>Queues a trick. Only possible in the air, while the queue has room and if the run allows the trick.</summary>
         public bool QueueTrick(Trick trick)
         {
-            if (State != RiderState.Air || queue.Count - queueIndex >= cfg.MaxQueue) return false;
+            if (!Allows(trick) || State != RiderState.Air || queue.Count - queueIndex >= cfg.MaxQueue) return false;
             queue.Add(trick);
             return true;
         }
@@ -87,6 +98,24 @@ namespace Game.Core
         public void Step(double drag)
         {
             if (State == RiderState.Over) return;
+            int before = Events.Count;
+            Advance(drag);
+            for (int i = 0; i < goalCounts.Length; i++)
+                for (int j = before; j < Events.Count; j++)
+                    if (rules.Goals[i].Counts(Events[j])) goalCounts[i]++;
+            if (State == RiderState.Over) return; // game over, whatever else this step brought
+
+            bool met = goalCounts.Length > 0;
+            for (int i = 0; i < goalCounts.Length; i++) met &= goalCounts[i] >= rules.Goals[i].Count;
+            bool ends = double.IsInfinity(rules.FinishAt) ? met : Distance >= rules.FinishAt;
+            if (!ends) return;
+            State = RiderState.Over;
+            Completed = met;
+            Events.Add(new GameEvent(EventType.Finish));
+        }
+
+        private void Advance(double drag)
+        {
             const double dt = FixedStepSeconds;
             Time += dt;
 
@@ -416,18 +445,20 @@ namespace Game.Core
             // The chain bonus only grows when a trick differs from the one right before it.
             double sum = 0;
             int chain = 0;
+            int tricks = 0;
             for (int i = 0; i < n; i++)
             {
                 TrickDef def = cfg.Def(queue[i]);
                 double points = def.Points;
                 for (int j = 0; j < i; j++) if (cfg.Def(queue[j]) == def) points *= cfg.RepeatDecay;
                 sum += points;
+                tricks |= 1 << (int)queue[i];
                 if (i == 0 || cfg.Def(queue[i - 1]) != def) chain++;
             }
             double raw = sum * (1 + cfg.ChainBonus * (chain - 1)) + GrindPoints;
             int banked = (int)Math.Floor(raw * Multiplier + 0.5); // rounds halves up like the prototype; Math.Round would round to even
             Score += banked;
-            Events.Add(new GameEvent(EventType.Land, score: banked, count: n, multiplier: Multiplier));
+            Events.Add(new GameEvent(EventType.Land, score: banked, count: n, multiplier: Multiplier, tricks: tricks));
             if (n > 0) Multiplier = Math.Min(cfg.MultMax, Multiplier + 1); // a rail alone pays, but safe riding must not build the multiplier
         }
 
@@ -459,7 +490,7 @@ namespace Game.Core
 
         private void Hurt(EventType kind, double shortBy = 0, ObjectType what = default)
         {
-            Hearts--;
+            if (rules.HeartLoss) Hearts--;
             Multiplier = 1;
             Stumble = cfg.Stumble;
             Invulnerable = cfg.Invulnerable;
