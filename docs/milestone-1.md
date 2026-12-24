@@ -66,7 +66,7 @@ Each step ends with something that runs. Follow `docs/learning-guide.md` through
 
 ### 4. Guided start and unlocks
 
-**Changed (Dennis, December 2026): the guided start is the first quest of a quest mode beside endless, and tricks are quest rewards.** The player learns in a series of challenges on predefined tracks, not in a stretch at the start of the first endless run, and further tricks unlock by finishing the next quest, not by goals in endless runs. The words are in `docs/glossary.md`, the plan in issues #16 and #17. The list below is the original plan.
+**Changed (Dennis, December 2026): the guided start is the first quest of a quest mode beside endless, and tricks are quest rewards.** The player learns in a series of challenges on predefined tracks, not in a stretch at the start of the first endless run, and further tricks unlock by finishing the next quest, not by goals in endless runs. The words are in `docs/glossary.md`, the plan in issues #16 and #17. Of the original list below, "Persist progress locally" and the *Done when* still hold; the other three points are replaced.
 
 - First run: a short scripted stretch. Steer around one rock. Go over one ramp with no trick available. Then the first trick is handed over and the next ramp asks for it, with the input shown on screen at that moment.
 - Further tricks unlock after simple goals in the following runs, each introduced on its own ramp.
