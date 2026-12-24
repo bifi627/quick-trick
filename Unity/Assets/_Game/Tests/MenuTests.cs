@@ -539,6 +539,7 @@ public sealed class MenuTests
         Simulation run = runner.Sim;
         while (!until())
         {
+            Assert.That(run.State, Is.Not.EqualTo(RiderState.Over), "the ride ended too early"); // or this would go on for ever
             TrackObject next = run.Objects.FirstOrDefault(o => o.Type is ObjectType.Coin or ObjectType.Ramp && o.Z > run.Distance);
             run.Step(((next?.X ?? run.X) - run.X) * 0.06);
             if (run.State == RiderState.Air && run.AirElapsed == 0) run.QueueTrick(Trick.Grab);

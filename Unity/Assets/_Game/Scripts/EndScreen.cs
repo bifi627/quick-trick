@@ -61,7 +61,7 @@ public sealed class EndScreen : MonoBehaviour
         if (runner.Challenge == null) namePrompt.Before(runner.NextIsRanked, runner.Restart);
         else if (!runner.Sim.Completed) runner.Restart();
         else if (Quests.After(runner.Challenge.Id) is Challenge following) runner.StartChallenge(following.Id);
-        else if (runner.FinishedQuest != null) GetComponent<MenuPages>().ToEndless();
+        else if (runner.FinishedQuest?.Gates == Feature.Endless) GetComponent<MenuPages>().ToEndless();
         else GetComponent<MenuPages>().Home();
     }
 

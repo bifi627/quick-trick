@@ -110,7 +110,7 @@ public sealed class MenuPages : MonoBehaviour
         note.text = canRank ? "" : runner.NextRunNotice;
     }
 
-    /// <summary>Leaves the run: an endless one for its page, a challenge for the page it was started from.</summary>
+    /// <summary>Leaves the run: an endless one for its page, a challenge for the Quests page, or for the landing page if it was not started there.</summary>
     public void Home()
     {
         if (runner.Challenge == null) OpenEndless();
@@ -118,7 +118,7 @@ public sealed class MenuPages : MonoBehaviour
         runner.ShowWaiting();
     }
 
-    /// <summary>Leaves a quest that was just finished for the page of endless.</summary>
+    /// <summary>Leaves the tutorial that has just opened endless for the page of endless.</summary>
     public void ToEndless()
     {
         OpenEndless();
