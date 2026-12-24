@@ -35,6 +35,7 @@ public sealed class SpeedTests
     {
         yield return Load();
         Transform rider = GameObject.Find("Rider").transform;
+        Object.FindAnyObjectByType<FeelView>().menuSeconds = 0f; // the way out from the menu pages changes view and distance too
         runner.StartRun(new FixedTrack());
         yield return Frames(60);
         float slowView = Camera.main.fieldOfView, slowDistance = rider.position.z - Camera.main.transform.position.z;

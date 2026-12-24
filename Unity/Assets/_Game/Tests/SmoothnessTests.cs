@@ -25,6 +25,7 @@ public sealed class SmoothnessTests
     {
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         Object.FindAnyObjectByType<SpeedFeel>().strength.view = 0f; // the camera comes closer with speed on purpose; this is about unwanted movement
+        Object.FindAnyObjectByType<FeelView>().menuSeconds = 0f; // likewise the way out from the menu pages
         Time.captureDeltaTime = FrameSeconds; // every frame counts as the same time, however long it really took
         var runner = Object.FindAnyObjectByType<GameRunner>();
         runner.StartRun(); // instead of PLAY

@@ -5,7 +5,8 @@ using EventType = Game.Core.EventType;
 
 /// <summary>
 /// Makes the run felt: camera lean, zoom and shake, slow motion after a hit, snow particles, vibration.
-/// Amounts are the prototype's, translated to 3D. Cosmetic only: the rules never see any of it.
+/// Amounts are the prototype's, translated to 3D. Also moves the camera close to the rider on the menu pages and back out for a run.
+/// Cosmetic only: the rules never see any of it.
 /// </summary>
 public sealed class FeelView : MonoBehaviour
 {
@@ -27,6 +28,16 @@ public sealed class FeelView : MonoBehaviour
     [Tooltip("At full rush: degrees the view widens, share of its distance the camera comes closer, and share of the full shake it trembles.")]
     [SerializeField] private float rushZoom = 14f, rushCloser = 0.18f, rushTremble = 0.05f;
 
+    [Header("Camera on the menu pages")]
+    [Tooltip("Where the camera stands, in metres from the rider: right, up, and behind them as a negative number.")]
+    [SerializeField] private Vector3 menuOffset = new Vector3(0f, 1.55f, -3.3f);
+    [Tooltip("Degrees the camera looks down. More moves the rider up in the picture.")]
+    [SerializeField] private float menuPitch = 15f;
+    [Tooltip("Degrees of the field of view. Less brings the rider closer.")]
+    [SerializeField] private float menuView = 64f;
+    [Tooltip("Seconds the camera takes from the menu pages to the run's view, and back. 0 is at once.")]
+    public float menuSeconds = 1f;
+
     [Header("Slow motion after a bail or crash")]
     [SerializeField] private float slowSeconds = 0.25f;
     [SerializeField, Range(0.05f, 1f)] private float slowScale = 0.3f;
@@ -42,6 +53,8 @@ public sealed class FeelView : MonoBehaviour
 
     private Simulation shownRun;
     private Vector3 offset;
+    private Quaternion angle;
+    private float close = 1f; // 0: the run's view, 1: close to the rider on the menu pages
     private float fov, lean, zoom, shake, slowLeft, sprayDue;
     private double lastX;
 
@@ -49,6 +62,7 @@ public sealed class FeelView : MonoBehaviour
     {
         fov = cam.Lens.FieldOfView;
         offset = follow.FollowOffset;
+        angle = cam.transform.localRotation;
     }
 
     private void OnDisable() => Time.timeScale = 1f; // global: must not outlive this scene
@@ -67,6 +81,7 @@ public sealed class FeelView : MonoBehaviour
                 // Time stands still from here on, so nothing would ease back to the middle.
                 lean = zoom = 0f;
                 cam.CancelDamping();
+                snow.Clear(); // or the last run's flakes would hang in the air
             }
         }
         foreach (GameEvent e in sim.Events) React(e);
@@ -86,9 +101,13 @@ public sealed class FeelView : MonoBehaviour
         float rush = Mathf.Min(speed.Rush * speed.strength.view, 2.5f);
         float jolt = runner.Paused ? 0f : shake + Mathf.Max(0f, rush - 0.6f) * rushTremble;
         cam.Lens.Dutch = -lean * leanDegrees + Random.Range(-1f, 1f) * jolt * shakeDegrees;
-        cam.Lens.FieldOfView = fov + zoom + rush * rushZoom;
+        // On real time, because the game's own time stands still on the menu pages.
+        close = Mathf.MoveTowards(close, runner.Waiting ? 1f : 0f, menuSeconds > 0f ? real / menuSeconds : 1f);
+        float near = Mathf.SmoothStep(0f, 1f, close);
+        cam.transform.localRotation = Quaternion.Slerp(angle, Quaternion.Euler(menuPitch, 0f, 0f), near);
+        cam.Lens.FieldOfView = Mathf.Lerp(fov + zoom + rush * rushZoom, menuView, near);
         // Closer along the same line, so the rider keeps their place in the picture.
-        follow.FollowOffset = offset * (1f - rush * rushCloser) + Vector3.up * (Random.Range(-1f, 1f) * jolt * shakeMetres);
+        follow.FollowOffset = Vector3.Lerp(offset * (1f - rush * rushCloser), menuOffset, near) + Vector3.up * (Random.Range(-1f, 1f) * jolt * shakeMetres);
 
         if (sim.State == RiderState.Grind)
         {
@@ -96,7 +115,7 @@ public sealed class FeelView : MonoBehaviour
             for (; sprayDue >= 1f; sprayDue--)
                 Emit(new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(0.5f, 2.5f), -3f), sparkColor);
         }
-        if (sim.State != RiderState.Ground || sim.Stumble > 0) return;
+        if (runner.Waiting || sim.State != RiderState.Ground || sim.Stumble > 0) return;
         float plume = speed.Rush * speed.strength.plume;
         sprayDue += (spray + carveSpray * Mathf.Abs(lean)) * (1f + 3f * plume) * dt;
         for (; sprayDue >= 1f; sprayDue--)

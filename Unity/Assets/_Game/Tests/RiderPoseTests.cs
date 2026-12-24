@@ -56,6 +56,7 @@ public sealed class RiderPoseTests
     private IEnumerator PlayTo(Trick trick, double progress)
     {
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        Object.FindAnyObjectByType<RiderView>().faceSeconds = 0f; // the turn from the menu pages is not part of a trick
         Time.captureDeltaTime = FrameSeconds;
         runner = Object.FindAnyObjectByType<GameRunner>();
         runner.StartRun(); // instead of PLAY

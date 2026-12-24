@@ -44,6 +44,7 @@
     </ui:VisualElement>
     <ui:VisualElement name="mode" class="page">
         <ui:Label class="page-title" text="ENDLESS" picking-mode="Ignore" />
+        <ui:Button name="mode-back" class="icon" />
         <ui:Button name="play" text="PLAY" />
         <ui:VisualElement name="kind" class="buttons" picking-mode="Ignore">
             <ui:Button name="ranked" text="RANKED" />
