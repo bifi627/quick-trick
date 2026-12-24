@@ -14,13 +14,13 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 
 **Tickets.** A run is ranked only if the server gave out its seed first. A ticket belongs to one player and one board, is good for one run and for 24 hours. The app must not use one whose `rulesVersion` is not its own. Board `test` is for the editor and the test build, `endless` for the version from Play; the server treats both alike.
 
-**Runs.** The app makes up the run id, so sending a run again stores nothing twice. The ticket's id is inside the replay (`RunSetup.TicketId`); without one the run is stored unranked, under the board named in the upload. The server plays the replay with the ticket's own seed and stores its own numbers (`RunRecord`, one column per field) and the file. Answers:
+**Runs.** The app makes up the run id, so sending a run again stores nothing twice. The ticket's id is inside the replay (`RunSetup.TicketId`); without one the run is stored unranked, under the board named in the upload. The server plays the replay on the seed it stored with the ticket (another seed in the file is refused) and stores its own numbers (`RunRecord`, one column per field) and the file. Answers:
 
 - **200**: stored, now or by an earlier upload with this id.
 - **401, 408, 429 or 5xx**: try again later. 503 when all replay slots stayed busy for two seconds, or when the run has newer rules than the server, which is then still being deployed.
-- **Any other 4xx**: refused for good, nothing stored, the reason in `detail`. A damaged, too large or too long replay; no game over at the end; another start distance; old rules; a ticket that is another player's, used, expired, or younger than the run is long.
+- **Any other 4xx**: refused for good, nothing stored, the reason in `detail`. A damaged, too large or too long replay; no game over at the end; another start distance; old rules; another seed than the ticket's; a ticket that is another player's, used, expired, or younger than the run is long. A run that uploads more than 24 hours after its ticket was given out is therefore lost for the server (decided on 24 December 2026).
 
-If the end hash in the file differs from the server's, the run counts all the same with the server's score, and the log has a line `Replay mismatch: run ... ended ... there and ... here`. To look into it, save the run's `Replay` column as a file and run `tools/check-replay.cs`.
+If the end hash in the file differs from the server's, the run counts all the same with the server's score, and the log has a line `Replay mismatch: run ... ended ... there and ... here`. To look into it, save the run's `Replay` column as a file and run `tools/check-replay.cs`. If the server's replay does not even reach game over, the line is logged too, but the run is refused (decided on 24 December 2026), and only the phone still has the file.
 
 **Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for tickets and for uploads. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
 
@@ -93,6 +93,10 @@ Only for sign-in; the free Spark plan is enough. Checked against Firebase's docu
 2. **Anonymous sign-in.** Security, Authentication, "Get started", tab "Sign-in method", Anonymous, Enable, Save.
 3. **API key.** Project settings, General, "Your apps", `</>`, register a web app. `apiKey` goes into the app. It is not a secret: it only names the project.
 4. **Restrict the key.** console.cloud.google.com/apis/credentials, the same project, "Browser key (auto created by Firebase)". Application restrictions: None, because the app's web requests carry nothing Google could check. API restrictions: "Restrict key", only `Identity Toolkit API` and `Token Service API`.
+
+## Backups
+
+None for now (decided on 24 December 2026, while the runs are test data); to be decided again before the public release. Railway's documentation on 2026-12-23: the service's Backups tab offers daily, weekly and monthly backups (volume prices, changed data only; wiping the volume deletes them) and point-in-time recovery over about four weeks (kept in a bucket, 0.015 USD per GB and month plus traffic). It names no plan limit, but a Railway employee wrote in 2025 that the tab needs the Pro plan. The fallback is a cron service that writes `pg_dump` into a bucket.
 
 ## Cost
 

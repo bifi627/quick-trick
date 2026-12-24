@@ -18,7 +18,7 @@ public sealed class Run
     public required string Platform { get; init; }
     public DateTime ReceivedAt { get; init; } = DateTime.UtcNow;
     public required RunRecord Record { get; init; }
-    /// <summary>The file as the app sent it. The seed in it is only the app's claim; the one played is in <see cref="Record"/>.</summary>
+    /// <summary>The file as the app sent it.</summary>
     public required byte[] Replay { get; init; }
 }
 
@@ -40,7 +40,7 @@ public static class RunEndpoints
         {
             var player = await db.PlayerFor(user);
             if (await Stored() is { } known) return known;
-            if (!Boards.Exists(upload.Board) || !IsLabel(upload.Version) || !IsLabel(upload.Platform) || upload.Replay is null)
+            if (id == Guid.Empty || !Boards.Exists(upload.Board) || !IsLabel(upload.Version) || !IsLabel(upload.Platform) || upload.Replay is null)
                 return Refuse("The upload is not complete.");
 
             if (!await slots.WaitAsync(SlotWait)) return TryAgain("The server is busy.");
@@ -71,7 +71,7 @@ public static class RunEndpoints
                     var age = DateTime.UtcNow - ticket.IssuedAt;
                     if (age > TimeSpan.FromHours(limits.TicketHours)) return Refuse("The ticket is expired.");
                     if (age < length) return Refuse("The run is longer than the time since its ticket was given out.");
-                    setup.Seed = ticket.Seed;
+                    if (setup.Seed != ticket.Seed) return Refuse("The run was played with another seed than the ticket's.");
                 }
                 if (setup.Mode != (ticket?.Mode ?? RunSetup.Endless) || setup.ChallengeId != (ticket?.ChallengeId ?? "")) return Refuse("The run is of another mode.");
 
@@ -79,10 +79,11 @@ public static class RunEndpoints
             }
             finally { slots.Release(); }
 
-            if (end.State != RiderState.Over) return Refuse("The run does not end in game over.");
-            if (end.StateHash() != replay.EndHash)
+            // Before the check for game over: a phone that calculates differently may see an end where we see none. 0 means that the phone saw none either.
+            if (end.StateHash() != replay.EndHash && (replay.EndHash != 0 || end.State == RiderState.Over))
                 log.LogWarning("Replay mismatch: run {Run} of player {Player}, app {Version} on {Platform}, ended {Phone:x16} there and {Server:x16} here",
                     id, player.Id, upload.Version, upload.Platform, replay.EndHash, end.StateHash());
+            if (end.State != RiderState.Over) return Refuse("The run does not end in game over.");
 
             record.Version = upload.Version!;
             db.Runs.Add(new Run

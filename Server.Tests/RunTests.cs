@@ -114,16 +114,13 @@ public partial class ServerTests
     }
 
     [Test]
-    public async Task Changed_inputs_and_claims_never_get_more_than_the_replay_gives()
+    public async Task A_changed_replay_is_refused_and_does_not_use_the_ticket()
     {
         var client = Client(Token("cheater"));
-        // The seed in the file is a claim: the server plays the ticket's.
         var ticket = await TicketFor(client, "test");
-        (await Upload(client, Guid.NewGuid(), Bot(1, ticket, r => r.Setup.Seed = 99))).Status.Should().Be(HttpStatusCode.OK);
-        (await RunOf(ticket)).Record.Should().BeEquivalentTo(new { Seed = BotSeed, Score = ExpectedScore(1) }, o => o.IncludingFields());
+        await ShouldBeRefused(client, Bot(1, ticket, r => r.Setup.Seed = 99), "The run was played with another seed than the ticket's.");
 
         // Inputs cut off or changed, with the ticket still unused afterwards.
-        ticket = await TicketFor(client, "test");
         await ShouldBeRefused(client, Bot(1, ticket, r => r.Steering.RemoveRange(1000, r.Steering.Count - 1000)), "The replay is damaged."); // inputs after the end
         await ShouldBeRefused(client, Bot(1, ticket, r => Cut(r, 1000)), "The run does not end in game over.");
         await ShouldBeRefused(client, Bot(1, ticket, r => r.Setup.Mode = "daily"), "The run is of another mode.");
@@ -197,6 +194,19 @@ public partial class ServerTests
         run.Record.Score.Should().Be(ExpectedScore(1));
         Replay.Decode(run.Replay).EndHash.Should().Be(0xABC);
         _log.Warnings.Should().ContainSingle(w => w.Contains(run.Id.ToString())).Which.Should().Contain("0000000000000abc").And.Contain("8ec944f060322748");
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_run_that_ends_only_on_the_phone_is_refused_and_logged(bool phoneSawAnEnd)
+    {
+        var id = Guid.NewGuid();
+        var replay = Bot(1, change: r => { Cut(r, 1000); if (!phoneSawAnEnd) r.EndHash = 0; });
+
+        await ShouldBeRefused(Client(Token("drift")), replay, "The run does not end in game over.", id);
+
+        _log.Warnings.Count(w => w.Contains(id.ToString())).Should().Be(phoneSawAnEnd ? 1 : 0, "an unfinished run is no mismatch");
+        (await WithDb(db => db.Runs.AnyAsync(r => r.Id == id))).Should().BeFalse();
     }
 
     [Test]
