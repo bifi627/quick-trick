@@ -72,10 +72,10 @@ The number after a name on the board is the player's id. Both changes show the n
   UPDATE "Players" SET "Name" = 'Rider-' || "Id" WHERE "Id" = 1000;
   ```
 
-- **A score.** Find the run, then take it off the board. The run stays stored, `true` brings it back, and the player's next best run takes its place. For all runs of a player, use `WHERE "PlayerId" = 1000` in the second statement.
+- **A score.** Find the run, then take it off the board. The run stays stored, and the player's next best run takes its place. For all runs of a player, use `WHERE "PlayerId" = 1000` in the second statement. To undo either, write `SET "Ranked" = ("TicketId" IS NOT NULL)`: a run without a ticket must never be ranked.
 
   ```sql
-  SELECT "Id", "Board", "Score", "ReceivedAt" FROM "Runs" WHERE "PlayerId" = 1000 AND "Ranked" ORDER BY "Score" DESC LIMIT 10;
+  SELECT "Id", "Score", "ReceivedAt" FROM "Runs" WHERE "PlayerId" = 1000 AND "Board" = 'endless' AND "Ranked" ORDER BY "Score" DESC LIMIT 10;
   UPDATE "Runs" SET "Ranked" = false WHERE "Id" = '<Id from the first statement>';
   ```
 
