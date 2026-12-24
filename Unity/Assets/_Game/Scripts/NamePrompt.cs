@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// Signs the player in when the game starts, and asks once for a name, between two runs. A run waits for the prompt only if there is
+/// Signs the player in when the game starts, and asks once for a name, before a run. A run waits for the prompt only if there is
 /// something to ask; without a connection it starts at once.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
@@ -13,7 +13,7 @@ public sealed class NamePrompt : MonoBehaviour
     private Label problem;
     private TextField field;
     private Button save, keep;
-    private Action startRun;
+    private Action then;
 
     private void OnEnable()
     {
@@ -44,10 +44,16 @@ public sealed class NamePrompt : MonoBehaviour
             start();
             return;
         }
-        startRun = start;
+        Ask(start);
+    }
+
+    /// <summary>Asks for a name, also if that was done before, and goes on after the answer. The server must have named the player.</summary>
+    public void Ask(Action after)
+    {
+        then = after;
         field.value = "";
         problem.text = "";
-        keep.text = "STAY " + account.Player.name.ToUpperInvariant();
+        keep.text = "STAY " + Account.Current.Player.name.ToUpperInvariant();
         prompt.BringToFront(); // over the test menu's button, which is added later
         prompt.AddToClassList("show");
     }
@@ -67,7 +73,7 @@ public sealed class NamePrompt : MonoBehaviour
     {
         Account.Current.SetNameAsked();
         prompt.RemoveFromClassList("show");
-        startRun();
+        then();
     }
 
     private void SetEnabled(bool on)

@@ -6,7 +6,7 @@ using Game.Core;
 using UnityEngine;
 
 /// <summary>
-/// Gets tickets for ranked runs and uploads finished runs. A run never waits for it: it takes the ticket that is at hand, or none and is
+/// Gets tickets for ranked runs, uploads finished runs and fetches the board. A run never waits for it: it takes the ticket that is at hand, or none and is
 /// unranked, and finished runs wait as files until the server has them. Call it from the main thread. docs/server.md has the server's side.
 /// </summary>
 public sealed class Leaderboard
@@ -32,6 +32,15 @@ public sealed class Leaderboard
     private readonly Func<DateTime> now;
     private Ticket ticket; // for the next run, null while there is none
     private Task fetching, uploading;
+    private string lastRun;            // the id of the run that ended last in this session
+    private bool lastRanked, added;    // added: a run came in while the others were being uploaded
+    private RunState lastState;
+    private int boardWanted, boardHad; // counted up when the board may have changed, and which count the one we have is of
+
+    private enum RunState { Waiting, Stored, Refused }
+
+    /// <summary>The board as last fetched, null before that.</summary>
+    public Board Board { get; private set; }
 
     /// <summary>The server has newer rules than this app, so its runs cannot be ranked.</summary>
     public bool Outdated { get; private set; }
@@ -44,6 +53,32 @@ public sealed class Leaderboard
         ticketFile = Path.Combine(folder, "ticket.json");
         uploads = Path.Combine(folder, "uploads");
         Try(() => { if (File.Exists(ticketFile)) ticket = Account.Parse<Ticket>(File.ReadAllText(ticketFile)); });
+    }
+
+    /// <summary>What to tell the player before a run: whether <see cref="NextRun"/> would be a ranked one.</summary>
+    public string NextRunNotice =>
+        Usable(ticket) ? "Ranked"
+        : Outdated ? "Update needed: not ranked"
+        : fetching is { IsCompleted: false } ? "Connecting ..."
+        : "Offline: not ranked";
+
+    /// <summary>What the last run means for the player's place. Changes by itself when the server answers, so ask every frame.</summary>
+    public string LastRunNotice
+    {
+        get
+        {
+            bool ranked = lastRanked && lastState != RunState.Refused;
+            if (ranked && lastState == RunState.Waiting)
+                return uploading is { IsCompleted: false } ? "Sending your run ..." : "Not sent yet: your place comes with the connection";
+            string why = ranked ? "" : Outdated ? "Not ranked: update needed\n" : lastRanked ? "Not ranked: the server refused the run\n" : "Not ranked: no connection at the start\n";
+            if (Board == null || boardHad != boardWanted) return ranked ? "Your run is stored" : why.TrimEnd();
+            if (Board.Mine is not Row mine) return why + "No ranked run yet";
+
+            bool best = Board.me.run == lastRun;
+            string place = best ? $"New best: #{mine.place} on the leaderboard" : $"#{mine.place} on the leaderboard with your best, {mine.score}";
+            if (Array.Find(Board.rows, r => r.place == mine.place - 1) is not Row next) return why + place;
+            return why + place + (next.score == mine.score ? $"\nLevel with #{next.place}, who was first" : $"\n{next.score - mine.score} behind #{next.place}");
+        }
     }
 
     /// <summary>Test runs have a board of their own.</summary>
@@ -73,24 +108,51 @@ public sealed class Leaderboard
         {
             board = board, version = Application.version, platform = Application.platform.ToString(), replay = Convert.ToBase64String(replay.Encode()),
         };
+        lastRun = Guid.NewGuid().ToString();
+        lastRanked = replay.Setup.TicketId != "";
+        lastState = RunState.Waiting;
+        added = true;
+        boardWanted++;
         Try(() =>
         {
             Directory.CreateDirectory(uploads);
             // The file name is the run's id: sent twice, it is still one run. Moved into place, so that a file cut off halfway is never sent.
-            string file = Path.Combine(uploads, Guid.NewGuid() + ".json");
+            string file = Path.Combine(uploads, lastRun + ".json");
             File.WriteAllText(file + ".new", JsonUtility.ToJson(upload));
             File.Move(file + ".new", file);
         });
         Sync();
     }
 
-    /// <summary>Fetches a ticket if there is none and sends the waiting runs. Cheap when there is nothing to do; what fails is left for the next call.</summary>
+    /// <summary>Fetches a ticket if there is none, sends the waiting runs and then fetches the board if it may have changed. Cheap when there is nothing to do; what fails is left for the next call.</summary>
     public Task Sync()
     {
         // Side by side: a quick retry must not wait for its ticket behind slow uploads.
         if (fetching is not { IsCompleted: false }) fetching = FetchTicket();
-        if (uploading is not { IsCompleted: false }) uploading = UploadRuns();
+        if (uploading is not { IsCompleted: false }) uploading = UploadAll();
         return Task.WhenAll(fetching, uploading);
+    }
+
+    /// <summary>Fetches the board. False without an answer.</summary>
+    public async Task<bool> FetchBoard()
+    {
+        int wanted = boardWanted;
+        var (status, body) = await Account.Current.Send("GET", "/v1/boards/" + board);
+        if (status != 200 || Account.Parse<Board>(body) is not { rows: not null } fresh) return false;
+        if (wanted < boardHad) return true; // a later one was faster
+        boardHad = wanted;
+        Board = fresh;
+        return true;
+    }
+
+    private async Task UploadAll()
+    {
+        do
+        {
+            added = false;
+            await UploadRuns();
+            if (!added && boardHad != boardWanted) await FetchBoard();
+        } while (added);
     }
 
     private async Task UploadRuns()
@@ -109,7 +171,10 @@ public sealed class Leaderboard
             bool stored = status == 200 && body.Contains("\"score\""), refused = status is 400 or 413 or 422;
             if (stored) Debug.Log($"Run {id} uploaded: {body}");
             else Debug.LogWarning($"Run {id} {(refused ? "refused" : "not uploaded yet")}: {status} {body}");
-            if (stored || refused) Try(() => File.Delete(file));
+            if (!stored && !refused) continue;
+            Try(() => File.Delete(file));
+            boardWanted++;
+            if (id == lastRun) lastState = stored ? RunState.Stored : RunState.Refused;
         }
     }
 
@@ -149,4 +214,18 @@ public sealed class Leaderboard
         public int rulesVersion;
         public long fetched; // ours: when, on this phone's clock
     }
+
+    [Serializable] public sealed class Me { public int place; public string run; }
+    [Serializable] public sealed class Row { public int place, tag, score; public string name; }
+}
+
+/// <summary>The top of the board and the players around me, by place. Between the two there can be a gap.</summary>
+[Serializable]
+public sealed class Board
+{
+    public Leaderboard.Me me; // place 0 without a ranked run: JsonUtility makes an empty one of null
+    public Leaderboard.Row[] rows;
+
+    /// <summary>The player's own line, null without a ranked run.</summary>
+    public Leaderboard.Row Mine => Array.Find(rows, r => r.place == me?.place);
 }

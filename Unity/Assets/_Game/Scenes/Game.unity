@@ -4914,6 +4914,8 @@ GameObject:
   - component: {fileID: 1364043081}
   - component: {fileID: 1364043082}
   - component: {fileID: 1364043083}
+  - component: {fileID: 1364043085}
+  - component: {fileID: 1364043084}
   m_Layer: 0
   m_Name: HUD
   m_TagString: Untagged
@@ -5014,6 +5016,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7c06421e402090d47b0eaa978ea80690, type: 3}
   m_Name: 
   m_EditorClassIdentifier: QuickTrick.Game::NamePrompt
+--- !u!114 &1364043084
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1364043077}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c54d6f7887d093b4194272092bacf7ab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: QuickTrick.Game::BoardScreen
+--- !u!114 &1364043085
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1364043077}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3375f5731c47c6043a4fab7c9abe7cee, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: QuickTrick.Game::StartScreen
+  runner: {fileID: 1211405893}
 --- !u!1 &1431303221
 GameObject:
   m_ObjectHideFlags: 0

@@ -58,6 +58,7 @@ public sealed class RiderPoseTests
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         Time.captureDeltaTime = FrameSeconds;
         runner = Object.FindAnyObjectByType<GameRunner>();
+        runner.StartRun(); // instead of PLAY
         body = GameObject.Find("Rider").transform.Find("Body");
         figure = body.Find("Figure");
         board = figure.Find("Board");

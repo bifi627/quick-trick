@@ -189,7 +189,7 @@ public sealed class AccountTests
     }
 
     [UnityTest]
-    public IEnumerator The_name_is_asked_once_before_the_second_run([Values(true, false)] bool accept)
+    public IEnumerator The_name_is_asked_once_before_the_first_run([Values(true, false)] bool accept)
     {
         RunLog.FilePath = Path.Combine(Application.temporaryCachePath, "account-test-runs.jsonl");
         Account.Current = Start();
@@ -198,13 +198,13 @@ public sealed class AccountTests
         var runner = Object.FindAnyObjectByType<GameRunner>();
         VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
         VisualElement prompt = ui.Q("name-prompt");
-        Assert.That(prompt.ClassListContains("show"), Is.False, "the first run does not wait");
+        yield return null;
+        Assert.That(prompt.ClassListContains("show"), Is.False, "the start screen comes first");
 
         Simulation first = runner.Sim;
-        yield return EndRun(runner);
-        yield return Press(ui.Q("retry"));
+        yield return Press(ui.Q("play"));
         Assert.That(prompt.ClassListContains("show"));
-        Assert.That(runner.Sim, Is.SameAs(first), "the next run waits for the answer");
+        Assert.That(runner.Sim, Is.SameAs(first), "the run waits for the answer");
         Assert.That(ui.Q<Button>("name-keep").text, Is.EqualTo("STAY RIDER-4821"));
 
         if (accept)
@@ -237,7 +237,11 @@ public sealed class AccountTests
         Time.captureDeltaTime = 1f / 30f;
         var runner = Object.FindAnyObjectByType<GameRunner>();
         VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+        yield return null;
+        Simulation waiting = runner.Sim;
+        yield return Press(ui.Q("play"));
         Simulation first = runner.Sim;
+        Assert.That(first, Is.Not.SameAs(waiting));
         yield return EndRun(runner);
         yield return Press(ui.Q("retry"));
         Assert.That(runner.Sim, Is.Not.SameAs(first));

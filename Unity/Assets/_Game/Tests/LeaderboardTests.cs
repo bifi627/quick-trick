@@ -21,6 +21,7 @@ public sealed class LeaderboardTests
     private bool online;
     private int tickets, rules;
     private (long, string) answer;   // to an upload
+    private Func<string> standings;  // the board as the server has it, null for no answer
     private Task wait;               // holds the answers to uploads back
     private List<string> asked;      // the bodies of the ticket requests
     private List<(string Id, string Body)> uploads;
@@ -36,6 +37,7 @@ public sealed class LeaderboardTests
         online = true;
         tickets = 0;
         rules = GameConfig.RulesVersion;
+        standings = null;
         answer = (200, "{\"score\":1,\"ranked\":true}");
         asked = new List<string>();
         uploads = new List<(string, string)>();
@@ -69,6 +71,7 @@ public sealed class LeaderboardTests
             await wait;
             return answer;
         }
+        if (method == "GET" && url.EndsWith("/v1/boards/test")) return standings == null ? (503L, "") : (200L, standings());
         return (200L, "{\"name\":\"Rider-4821\",\"tag\":1000}");
     }
 
@@ -192,6 +195,103 @@ public sealed class LeaderboardTests
         Assert.That((uploads.Count, Waiting), Is.EqualTo((2, 0)));
     }
 
+    /// <summary>A board as the server answers it: places with their scores, and the player's own place and run.</summary>
+    private static string Standings(int mine, string run, params (int Place, int Score)[] rows) =>
+        $"{{\"me\":{(mine == 0 ? "null" : $"{{\"place\":{mine},\"run\":\"{run}\"}}")},\"rows\":["
+        + string.Join(",", rows.Select(r => $"{{\"place\":{r.Place},\"name\":\"P{r.Place}\",\"tag\":{1000 + r.Place},\"score\":{r.Score}}}")) + "]}";
+
+    [Test]
+    public async Task After_a_ranked_run_the_place_the_gap_and_a_new_best_are_told()
+    {
+        await board.Sync();
+        var slow = new TaskCompletionSource<bool>();
+        wait = slow.Task;
+        standings = () => Standings(12, uploads[0].Id, (11, 5000), (12, 4700));
+        board.Add(new Replay(board.NextRun()));
+        Assert.That(board.LastRunNotice, Is.EqualTo("Sending your run ..."));
+        slow.SetResult(true);
+        await board.Sync();
+        Assert.That(board.LastRunNotice, Is.EqualTo("New best: #12 on the leaderboard\n300 behind #11"));
+
+        // The next run is weaker: the place stays that of the best one.
+        standings = () => Standings(2, uploads[0].Id, (1, 4700), (2, 4700));
+        board.Add(new Replay(board.NextRun()));
+        await board.Sync();
+        Assert.That(uploads.Count, Is.EqualTo(2));
+        Assert.That(board.LastRunNotice, Is.EqualTo("#2 on the leaderboard with your best, 4700\nLevel with #1, who was first"));
+
+        standings = () => Standings(1, uploads[2].Id, (1, 9000), (2, 4700));
+        board.Add(new Replay(board.NextRun()));
+        await board.Sync();
+        Assert.That(board.LastRunNotice, Is.EqualTo("New best: #1 on the leaderboard"));
+    }
+
+    [Test]
+    public async Task A_run_that_does_not_count_says_why_and_still_shows_the_place()
+    {
+        LogAssert.ignoreFailingMessages = true;
+        online = false;
+        Assert.That(board.NextRunNotice, Is.EqualTo("Offline: not ranked"));
+        board.Add(new Replay(board.NextRun()));
+        await board.Sync();
+        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: no connection at the start"));
+
+        online = true;
+        standings = () => Standings(3, "an earlier run", (2, 900), (3, 800));
+        await board.Sync();
+        Assert.That(board.NextRunNotice, Is.EqualTo("Ranked"));
+        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: no connection at the start\n#3 on the leaderboard with your best, 800\n100 behind #2"));
+
+        answer = (422, "{}");
+        standings = () => Standings(0, null);
+        board.Add(new Replay(board.NextRun()));
+        await board.Sync();
+        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: the server refused the run\nNo ranked run yet"));
+
+        rules = GameConfig.RulesVersion + 1; // a run with an older ticket, sent after the server was updated
+        board.NextRun();
+        await board.Sync();
+        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: update needed\nNo ranked run yet"));
+    }
+
+    [UnityTest]
+    public IEnumerator The_list_shows_the_top_and_me_and_the_name_can_be_changed_there()
+    {
+        LogAssert.ignoreFailingMessages = true;
+        Leaderboard.Current = board;
+        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        yield return null;
+        VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+        VisualElement list = ui.Q("board");
+        var rows = ui.Q<ScrollView>("board-rows");
+
+        ui.Q("board-open").SetEnabled(true); // without waiting for the end of a run
+        yield return Press(ui.Q("board-open"));
+        Assert.That(list.ClassListContains("show"));
+        Assert.That((ui.Q<Label>("board-note").text, rows.childCount), Is.EqualTo(("No connection. Please try again.", 0)));
+        yield return Press(ui.Q("board-close"));
+        Assert.That(list.ClassListContains("show"), Is.False);
+
+        standings = () => Standings(62, "x", Enumerable.Range(1, 50).Concat(Enumerable.Range(57, 11)).Select(i => (i, 1000 - i)).ToArray());
+        ui.Q("board-open").SetEnabled(true); // without waiting for the end of a run
+        yield return Press(ui.Q("board-open"));
+        yield return null;
+        yield return null;
+        Assert.That(rows.childCount, Is.EqualTo(61));
+        VisualElement mine = rows.Query(className: "me").ToList().Single();
+        Assert.That(mine.Query<Label>().ToList().Select(l => l.text), Is.EqualTo(new[] { "62", "P62 #1062", "938" }));
+        Assert.That(rows.Query(className: "after-gap").ToList().Single().Q<Label>().text, Is.EqualTo("57"));
+        Assert.That(rows.contentViewport.worldBound.Contains(mine.worldBound.center), "scrolled to my line");
+
+        yield return Press(ui.Q("board-name"));
+        Assert.That(ui.Q("name-prompt").ClassListContains("show"));
+        ui.Q<TextField>("name-field").value = "Dennis";
+        standings = () => Standings(1, "x", (1, 5));
+        yield return Press(ui.Q("name-save"));
+        Assert.That(ui.Q("name-prompt").ClassListContains("show"), Is.False);
+        Assert.That(rows.childCount, Is.EqualTo(1), "the list is fetched again, with the new name");
+    }
+
     [UnityTest]
     public IEnumerator A_ranked_run_that_loses_the_connection_ends_normally_and_is_uploaded_later()
     {
@@ -202,16 +302,22 @@ public sealed class LeaderboardTests
         while (!fetched.IsCompleted) yield return null;
         Leaderboard.Current = board;
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        yield return null;
+        Assert.That(Object.FindAnyObjectByType<UIDocument>().rootVisualElement.Q<Label>("first-run").text, Is.EqualTo("Ranked"));
         online = false;
         Time.captureDeltaTime = 1f / 30f;
         var runner = Object.FindAnyObjectByType<GameRunner>();
         VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+        Account.Current.SetNameAsked();
+        yield return Press(ui.Q("play"));
         Assert.That(runner.Record.Seed, Is.EqualTo(4000000001), "the ticket's track");
 
         while (!runner.CanRestart) yield return null;
         Assert.That((RunLog.Runs.Count, Waiting, uploads.Count), Is.EqualTo((1, 1, 0)));
+        yield return null;
+        Assert.That(ui.Q<Label>("rank").text, Is.EqualTo("Not sent yet: your place comes with the connection"));
+        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Next run - Offline: not ranked"));
         Simulation first = runner.Sim;
-        Account.Current.SetNameAsked();
         ui.Q<Button>("retry").SetEnabled(true);
         yield return Press(ui.Q("retry"));
         Assert.That(runner.Sim, Is.Not.SameAs(first), "retry works without a connection");
@@ -241,7 +347,10 @@ public sealed class LeaderboardTests
         runner.StartRun();
         while (!runner.CanRestart) yield return null;
         yield return null;
-        Assert.That(ui.Q<Label>("why").text, Does.EndWith("\nUpdate to appear on the leaderboard"));
+        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Next run - test: not ranked"));
+        runner.StartMetres = 0f;
+        yield return null;
+        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Next run - Update needed: not ranked"));
         Assert.That((uploads.Count, Waiting), Is.EqualTo((0, 0)));
     }
 

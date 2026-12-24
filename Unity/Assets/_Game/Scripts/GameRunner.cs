@@ -44,7 +44,9 @@ public sealed class GameRunner : MonoBehaviour
     public GameConfig Config { get; private set; }
     public float SlopeHalfWidth => slopeHalfWidth;
     /// <summary>True while a menu is open: time stands still and touches do not steer.</summary>
-    public bool Paused { get; set; }
+    public bool Paused { get => paused || Waiting; set => paused = value; }
+    /// <summary>True from the start of the app to the first run. The scene shows a run that stands still and never counts.</summary>
+    public bool Waiting { get; private set; }
     /// <summary>For trying things out: the next run starts at the speed a normal run has after this many metres. Such a run is not saved.</summary>
     public float StartMetres { get; set; }
     /// <summary>False for a run that started faster than normal.</summary>
@@ -56,6 +58,7 @@ public sealed class GameRunner : MonoBehaviour
     /// <summary>True once the run is over and <see cref="Restart"/> would start a new one.</summary>
     public bool CanRestart => Sim.State == RiderState.Over && overSeconds >= restartDelay;
 
+    private bool paused;
     private RunRecorder recorder; // the way into the rules for all of the player's inputs
     private bool replayable;
     private double accumulator;
@@ -81,7 +84,8 @@ public sealed class GameRunner : MonoBehaviour
         // Android renders at 30 fps unless told otherwise (checked: Application.targetFrameRate, Unity 6000.6 docs).
         Application.targetFrameRate = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
 
-        StartRun();
+        Begin(new RunSetup { Seed = RandomSeed() }, null); // no ticket: there may be none yet, and it is for a run that is played
+        Waiting = true;
     }
 
     private void OnEnable()
@@ -110,7 +114,15 @@ public sealed class GameRunner : MonoBehaviour
         // A new track every run. Only a run that will be uploaded may use up a ticket.
         RunSetup setup = Counts && track == null
             ? Leaderboard.Current.NextRun()
-            : new RunSetup { Seed = (uint)UnityEngine.Random.Range(int.MinValue, int.MaxValue), StartMetres = Math.Max(0f, StartMetres) };
+            : new RunSetup { Seed = RandomSeed(), StartMetres = Math.Max(0f, StartMetres) };
+        Waiting = false;
+        Begin(setup, track);
+    }
+
+    private static uint RandomSeed() => (uint)UnityEngine.Random.Range(int.MinValue, int.MaxValue);
+
+    private void Begin(RunSetup setup, ITrackSource track)
+    {
         Config = setup.CreateConfig();
         Debug.Log($"Track seed {setup.Seed}, {(setup.TicketId == "" ? "no ticket" : "ticket " + setup.TicketId)}"); // rebuilds the same track when something looks wrong
         Record = new RunRecord { Seed = setup.Seed, Tricks = setup.Tricks, Version = Application.version };

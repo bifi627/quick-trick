@@ -22,14 +22,36 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #over-title.good { color: rgb(120, 240, 140); }
 #final-score { font-size: 160px; }
 #gap { font-size: 48px; color: rgb(255, 210, 70); }
+#rank { font-size: 48px; margin: 16px 0; -unity-text-align: middle-center; color: rgb(150, 210, 255); }
 #why { font-size: 44px; margin-bottom: 40px; }
-#stats { width: 840px; margin-bottom: 48px; }
-.row { flex-direction: row; justify-content: space-between; border-bottom-width: 2px; border-bottom-color: rgba(255, 255, 255, 0.2); }
+#stats { width: 840px; margin-bottom: 48px; flex-shrink: 100; overflow: hidden; } /* on a short screen the last rows are cut off */
+.row { flex-shrink: 0; flex-direction: row; justify-content: space-between; border-bottom-width: 2px; border-bottom-color: rgba(255, 255, 255, 0.2); }
 .row Label { font-size: 44px; -unity-font-style: normal; }
 Button { font-size: 48px; -unity-font-style: bold; color: white; background-color: rgb(60, 80, 110); border-width: 0; border-radius: 24px; padding: 32px 40px; margin: 12px; }
 Button:active { background-color: rgb(90, 115, 150); }
 #retry { width: 840px; font-size: 80px; background-color: rgb(230, 110, 40); }
 #retry:active { background-color: rgb(255, 140, 70); }
+
+#board-open { width: 840px; }
+.next-run { font-size: 44px; }
+
+#start { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
+#start.show { display: flex; }
+#start-title { font-size: 128px; margin-bottom: 96px; }
+#play { width: 840px; font-size: 96px; background-color: rgb(230, 110, 40); }
+#play:active { background-color: rgb(255, 140, 70); }
+
+#board { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding: 120px 0 80px 0; align-items: center; background-color: rgb(20, 28, 42); }
+#board.show { display: flex; }
+#board-title { font-size: 96px; }
+#board-note { font-size: 44px; margin: 16px 0; }
+#board-rows { width: 900px; flex-grow: 1; flex-basis: 0; margin-bottom: 32px; }
+.board-row { flex-direction: row; padding: 16px; border-bottom-width: 2px; border-bottom-color: rgba(255, 255, 255, 0.2); }
+.board-row.me { background-color: rgb(60, 80, 110); }
+.board-row.after-gap { margin-top: 64px; border-top-width: 2px; border-top-color: rgba(255, 255, 255, 0.2); }
+.board-row Label { font-size: 44px; -unity-font-style: normal; }
+.board-place { width: 140px; }
+.board-player { flex-grow: 1; flex-basis: 0; white-space: normal; }
 
 /* From the top, not centred: the phone's keyboard covers the lower half. */
 #name-prompt { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding-top: 240px; align-items: center; background-color: rgb(20, 28, 42); }
