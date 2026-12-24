@@ -9,7 +9,7 @@ public sealed class RunLimits
     /// <summary>Replays played at the same time.</summary>
     public int ParallelReplays { get; init; } = 2;
     public int TicketHours { get; init; } = 24;
-    /// <summary>Of each player, for tickets and for uploads separately.</summary>
+    /// <summary>Of each player, for each of tickets, uploads and boards.</summary>
     public int RequestsPerHour { get; init; } = 300;
 }
 
