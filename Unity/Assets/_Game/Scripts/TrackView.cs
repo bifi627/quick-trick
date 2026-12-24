@@ -29,7 +29,8 @@ public sealed class TrackView : MonoBehaviour
     private readonly HashSet<TrackObject> alive = new HashSet<TrackObject>();
     private readonly List<TrackObject> gone = new List<TrackObject>();
     private Stack<Renderer>[] free;
-    private GameObject finish;
+    private Transform finish;
+    private readonly List<Renderer> finishParts = new List<Renderer>();
 
     private const float FinishAhead = 170f; // metres before the finish line at which it appears, about where the drawn slope ends
 
@@ -43,8 +44,8 @@ public sealed class TrackView : MonoBehaviour
     /// <summary>A chequered strip across the slope at z 0, and a gate of the same pattern over it.</summary>
     private void BuildFinish()
     {
-        finish = new GameObject("Finish");
-        finish.transform.SetParent(transform, false);
+        finish = new GameObject("Finish").transform;
+        finish.SetParent(transform, false);
         var chequer = new Texture2D(2, 2) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
         chequer.SetPixels(new[] { Color.white, Color.black, Color.black, Color.white });
         chequer.Apply();
@@ -53,7 +54,8 @@ public sealed class TrackView : MonoBehaviour
         void Part(Vector3 position, Vector3 size, Vector2 face)
         {
             Renderer part = Create(ObjectType.Barrier); // a box
-            part.transform.SetParent(finish.transform, false);
+            part.transform.SetParent(finish, false);
+            finishParts.Add(part);
             part.transform.localPosition = position;
             part.transform.localScale = size;
             part.material.color = Color.white;
@@ -71,8 +73,8 @@ public sealed class TrackView : MonoBehaviour
     {
         double finishAt = runner.Challenge?.Rules.FinishAt ?? double.PositiveInfinity; // infinite on a generated track too
         bool near = finishAt - runner.Sim.Distance < FinishAhead;
-        finish.SetActive(near);
-        if (near) finish.transform.position = new Vector3(0f, 0f, (float)finishAt);
+        foreach (Renderer part in finishParts) part.enabled = near; // not SetActive, as below
+        if (near) finish.position = new Vector3(0f, 0f, (float)finishAt);
 
         alive.Clear();
         foreach (TrackObject o in runner.Sim.Objects)
