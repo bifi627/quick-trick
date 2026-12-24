@@ -31,7 +31,7 @@ public sealed class Leaderboard
     private readonly string board, ticketFile, uploads;
     private readonly Func<DateTime> now;
     private Ticket ticket; // for the next run, null while there is none
-    private Task syncing;
+    private Task fetching, uploading;
 
     /// <summary>The server has newer rules than this app, so its runs cannot be ranked.</summary>
     public bool Outdated { get; private set; }
@@ -85,12 +85,16 @@ public sealed class Leaderboard
     }
 
     /// <summary>Fetches a ticket if there is none and sends the waiting runs. Cheap when there is nothing to do; what fails is left for the next call.</summary>
-    public Task Sync() => syncing is { IsCompleted: false } ? syncing : syncing = SyncNow();
-
-    private async Task SyncNow()
+    public Task Sync()
     {
-        if (!Usable(ticket) && !Outdated) await FetchTicket();
+        // Side by side: a quick retry must not wait for its ticket behind slow uploads.
+        if (fetching is not { IsCompleted: false }) fetching = FetchTicket();
+        if (uploading is not { IsCompleted: false }) uploading = UploadRuns();
+        return Task.WhenAll(fetching, uploading);
+    }
 
+    private async Task UploadRuns()
+    {
         var waiting = new List<string>();
         Try(() => { if (Directory.Exists(uploads)) waiting.AddRange(Directory.GetFiles(uploads, "*.json")); });
         foreach (string file in waiting)
@@ -111,6 +115,7 @@ public sealed class Leaderboard
 
     private async Task FetchTicket()
     {
+        if (Usable(ticket) || Outdated) return;
         var (status, body) = await Account.Current.Send("POST", "/v1/tickets", JsonUtility.ToJson(new TicketRequest { board = board }));
         if (status != 200 || Account.Parse<Ticket>(body) is not { ticketId: { Length: > 0 } } fresh) return;
         Outdated = fresh.rulesVersion > GameConfig.RulesVersion;

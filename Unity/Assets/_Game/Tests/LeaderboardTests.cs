@@ -21,6 +21,7 @@ public sealed class LeaderboardTests
     private bool online;
     private int tickets, rules;
     private (long, string) answer;   // to an upload
+    private Task wait;               // holds the answers to uploads back
     private List<string> asked;      // the bodies of the ticket requests
     private List<(string Id, string Body)> uploads;
     private Leaderboard board;
@@ -31,6 +32,7 @@ public sealed class LeaderboardTests
         account = Path.Combine(Application.temporaryCachePath, "test-account.json");
         File.Delete(account);
         now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        wait = Task.CompletedTask;
         online = true;
         tickets = 0;
         rules = GameConfig.RulesVersion;
@@ -51,22 +53,23 @@ public sealed class LeaderboardTests
         Leaderboard.Current = NoNetwork.Runs();
     }
 
-    private Task<(long, string)> Answer(string method, string url, string contentType, string body, string token)
+    private async Task<(long, string)> Answer(string method, string url, string contentType, string body, string token)
     {
-        if (!online) return Task.FromResult((0L, (string)null));
-        if (url.Contains("googleapis.com")) return Task.FromResult((200L, "{\"idToken\":\"id\",\"refreshToken\":\"refresh\",\"expiresIn\":\"36000000\"}"));
+        if (!online) return (0L, (string)null);
+        if (url.Contains("googleapis.com")) return (200L, "{\"idToken\":\"id\",\"refreshToken\":\"refresh\",\"expiresIn\":\"36000000\"}");
         if (method == "POST" && url.EndsWith("/v1/tickets"))
         {
             asked.Add(body);
             string name = Regex.Match(body, "\"board\":\"(.*?)\"").Groups[1].Value;
-            return Task.FromResult((200L, $"{{\"ticketId\":\"t{++tickets}\",\"board\":\"{name}\",\"mode\":\"endless\",\"challengeId\":\"\",\"seed\":{4000000000 + tickets},\"rulesVersion\":{rules}}}"));
+            return (200L, $"{{\"ticketId\":\"t{++tickets}\",\"board\":\"{name}\",\"mode\":\"endless\",\"challengeId\":\"\",\"seed\":{4000000000 + tickets},\"rulesVersion\":{rules}}}");
         }
         if (method == "PUT" && url.Contains("/v1/runs/"))
         {
             uploads.Add((url.Substring(url.LastIndexOf('/') + 1), body));
-            return Task.FromResult(answer);
+            await wait;
+            return answer;
         }
-        return Task.FromResult((200L, "{\"name\":\"Rider-4821\",\"tag\":1000}"));
+        return (200L, "{\"name\":\"Rider-4821\",\"tag\":1000}");
     }
 
     private static Replay Sent(string body) =>
@@ -85,6 +88,20 @@ public sealed class LeaderboardTests
 
         Assert.That((first.TicketId, first.Seed), Is.EqualTo(("t1", 4000000001)));
         Assert.That((second.TicketId, second.Seed), Is.EqualTo(("t2", 4000000002)));
+    }
+
+    [Test]
+    public async Task A_slow_upload_does_not_hold_up_the_next_ticket()
+    {
+        await board.Sync();
+        var slow = new TaskCompletionSource<bool>();
+        wait = slow.Task;
+        board.Add(new Replay(board.NextRun()));
+        Assert.That(board.NextRun().TicketId, Is.EqualTo("t2"));
+        Assert.That(board.NextRun().TicketId, Is.EqualTo("t3"));
+        slow.SetResult(true);
+        await board.Sync();
+        Assert.That((uploads.Count, Waiting), Is.EqualTo((1, 0)));
     }
 
     [Test]
