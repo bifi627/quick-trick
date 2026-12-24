@@ -18,7 +18,7 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 
 - **200**: stored, now or by an earlier upload with this id.
 - **401, 408, 429 or 5xx**: try again later. 503 when all replay slots stayed busy for two seconds, or when the run has newer rules than the server, which is then still being deployed.
-- **Any other 4xx**: refused for good, nothing stored, the reason in `detail`. A damaged, too large or too long replay; no game over at the end; another start distance; old rules; another seed than the ticket's; a ticket that is another player's, used, expired, or younger than the run is long. A run that uploads more than 24 hours after its ticket was given out is therefore lost for the server (decided on 24 December 2026).
+- **400, 413 or 422**: refused for good, nothing stored, the reason in `detail`. Installed apps drop a run only for these three and send it again after any other answer. A damaged, too large or too long replay; no game over at the end; another start distance; old rules; another seed than the ticket's; a ticket that is another player's, used, expired, or younger than the run is long. A run that uploads more than 24 hours after its ticket was given out is therefore lost for the server (decided on 24 December 2026).
 
 If the end hash in the file differs from the server's, the run counts all the same with the server's score, and the log has a line `Replay mismatch: run ... ended ... there and ... here`. To look into it, save the run's `Replay` column as a file and run `tools/check-replay.cs`. If the server's replay does not even reach game over, the line is logged too, but the run is refused (decided on 24 December 2026), and only the phone still has the file.
 

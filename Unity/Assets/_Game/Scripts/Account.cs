@@ -173,14 +173,14 @@ public sealed class Account
     }
 
     /// <summary>Null for anything that is not JSON, such as a hotel's sign-in page.</summary>
-    private static T Parse<T>(string json) where T : class
+    public static T Parse<T>(string json) where T : class
     {
         try { return JsonUtility.FromJson<T>(json); }
         catch (ArgumentException) { return null; }
     }
 
     /// <summary>Android copies an app's data to Google's backup and to a new phone. The refresh token must stay here, so it goes where Android does not do that.</summary>
-    private static string PrivateFolder()
+    public static string PrivateFolder()
     {
 #if UNITY_ANDROID && !UNITY_EDITOR
         using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
