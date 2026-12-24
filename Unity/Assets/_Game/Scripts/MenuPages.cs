@@ -1,9 +1,11 @@
+using Game.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// The two pages before a run: the landing page with the game modes, and the page of the one mode there is, with PLAY and Ranked or Practice.
+/// The pages before a run: the landing page with the game modes, the page of endless with PLAY and Ranked or Practice, and the Quests page
+/// with every challenge.
 /// Also shows the icons top right, which the end screen shares, and answers Android's back gesture.
 /// </summary>
 [RequireComponent(typeof(UIDocument), typeof(NamePrompt), typeof(SettingsPanel))]
@@ -13,10 +15,12 @@ public sealed class MenuPages : MonoBehaviour
     [SerializeField] private GameRunner runner;
     [SerializeField] private RiderView rider;
 
-    private VisualElement hud, landing, mode, corner, board;
-    private Button endless, modeBack, play, ranked, practice, home;
+    private enum Page { Landing, Endless, Quests }
+
+    private VisualElement hud, landing, mode, questPage, corner, board;
+    private Button endless, quests, modeBack, questsBack, play, ranked, practice, home;
     private Label note;
-    private bool modeChosen; // false: the landing page
+    private Page page;
 
     private void OnEnable()
     {
@@ -24,27 +28,35 @@ public sealed class MenuPages : MonoBehaviour
         hud = root.Q("hud");
         landing = root.Q("landing");
         mode = root.Q("mode");
+        questPage = root.Q("quests-page");
         corner = root.Q("corner");
         board = root.Q("board-open"); // BoardScreen opens the list
         note = root.Q<Label>("kind-note");
         endless = root.Q<Button>("endless");
+        quests = root.Q<Button>("quests");
         modeBack = root.Q<Button>("mode-back");
+        questsBack = root.Q<Button>("quests-back");
         play = root.Q<Button>("play");
         ranked = root.Q<Button>("ranked");
         practice = root.Q<Button>("practice");
         home = root.Q<Button>("home");
-        endless.clicked += ChooseMode;
-        modeBack.clicked += LeaveMode;
+        endless.clicked += OpenEndless;
+        quests.clicked += OpenQuests;
+        modeBack.clicked += OpenLanding;
+        questsBack.clicked += OpenLanding;
         play.clicked += Play;
         ranked.clicked += ChooseRanked;
         practice.clicked += ChoosePractice;
         home.clicked += Home;
+        ListQuests(root.Q("quest-list"));
     }
 
     private void OnDisable()
     {
-        endless.clicked -= ChooseMode;
-        modeBack.clicked -= LeaveMode;
+        endless.clicked -= OpenEndless;
+        quests.clicked -= OpenQuests;
+        modeBack.clicked -= OpenLanding;
+        questsBack.clicked -= OpenLanding;
         play.clicked -= Play;
         ranked.clicked -= ChooseRanked;
         practice.clicked -= ChoosePractice;
@@ -60,14 +72,15 @@ public sealed class MenuPages : MonoBehaviour
     private void LateUpdate()
     {
         bool waiting = runner.Waiting;
-        bool over = runner.Sim.State == Game.Core.RiderState.Over;
+        bool over = runner.Sim.State == RiderState.Over;
         hud.EnableInClassList("hide", waiting || over);
-        landing.EnableInClassList("show", waiting && !modeChosen);
-        mode.EnableInClassList("show", waiting && modeChosen);
-        rider.FacesCamera = waiting && !modeChosen;
+        landing.EnableInClassList("show", waiting && page == Page.Landing);
+        mode.EnableInClassList("show", waiting && page == Page.Endless);
+        questPage.EnableInClassList("show", waiting && page == Page.Quests);
+        rider.FacesCamera = waiting && page == Page.Landing;
         corner.EnableInClassList("show", waiting || over);
         corner.SetEnabled(waiting || runner.CanRestart); // a late steering tap must not open anything
-        board.EnableInClassList("hide", waiting && !modeChosen);
+        board.EnableInClassList("hide", waiting ? page != Page.Endless : runner.Challenge != null); // only endless has one
 
         // Locked on Practice while no ranked run is possible. The choice is kept, so it goes back to Ranked by itself.
         bool canRank = runner.CanRank;
@@ -77,16 +90,32 @@ public sealed class MenuPages : MonoBehaviour
         note.text = canRank ? "" : runner.NextRunNotice;
     }
 
-    /// <summary>Leaves the run for the mode's page.</summary>
+    /// <summary>Leaves the run for its mode's page.</summary>
     public void Home()
     {
-        modeChosen = true;
+        page = runner.Challenge != null ? Page.Quests : Page.Endless;
         runner.ShowWaiting();
     }
 
-    private void ChooseMode() => modeChosen = true;
+    private void OpenLanding() => page = Page.Landing;
 
-    private void LeaveMode() => modeChosen = false;
+    private void OpenEndless() => page = Page.Endless;
+
+    private void OpenQuests() => page = Page.Quests;
+
+    /// <summary>Every quest with a button per challenge.</summary>
+    private void ListQuests(VisualElement list)
+    {
+        list.Clear();
+        foreach (Quest quest in Quests.All)
+        {
+            var name = new Label(quest.Name) { pickingMode = PickingMode.Ignore };
+            name.AddToClassList("quest-name");
+            list.Add(name);
+            foreach (Challenge challenge in quest.Challenges)
+                list.Add(new Button(() => runner.StartChallenge(challenge.Id)) { name = "challenge-" + challenge.Id, text = challenge.Name });
+        }
+    }
 
     private void ChooseRanked() => runner.Practice = false;
 
@@ -110,7 +139,7 @@ public sealed class MenuPages : MonoBehaviour
         else if (test.Shown) test.Close();
         else if (runner.CanRestart) Home();
         else if (!runner.Waiting) GetComponent<PauseScreen>().Back();
-        else if (modeChosen) LeaveMode();
+        else if (page != Page.Landing) OpenLanding();
         else Application.Quit();
     }
 }

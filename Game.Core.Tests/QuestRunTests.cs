@@ -75,7 +75,7 @@ public class QuestRunTests
     [Test]
     public void A_generated_track_is_the_same_every_time_and_ends_when_the_goals_are_met()
     {
-        var challenge = new Challenge("generated", Config, new RunRules(heartLoss: false, goals: Coins(12)), seed: 5);
+        var challenge = new Challenge("generated", "Generated", Config, new RunRules(heartLoss: false, goals: Coins(12)), seed: 5);
         (Simulation sim, List<GameEvent> events) Run()
         {
             var sim = new Simulation(challenge.CreateConfig(), challenge.CreateTrack(), challenge.Rules);
@@ -93,7 +93,7 @@ public class QuestRunTests
     [Test]
     public void A_generated_track_ends_at_game_over_without_completing()
     {
-        var challenge = new Challenge("generated", Config, new RunRules(goals: Coins(10000)), seed: 5);
+        var challenge = new Challenge("generated", "Generated", Config, new RunRules(goals: Coins(10000)), seed: 5);
         var sim = new Simulation(challenge.CreateConfig(), challenge.CreateTrack(), challenge.Rules);
         List<GameEvent> events = Play(sim);
 
@@ -149,6 +149,52 @@ public class QuestRunTests
         var sim = new Simulation(Config, new FixedTrack(Ramp(30), Ramp(100)), new RunRules(finishAt: 200, goals: [new Goal(GoalKind.Ramps, ramps)]));
         Play(sim);
         sim.Completed.Should().Be(completed);
+    }
+
+    [Test]
+    public void The_progress_toward_every_goal_can_be_read_during_the_run()
+    {
+        Goal[] goals = [.. Coins(3), new Goal(GoalKind.Ramps, 1), new Goal(GoalKind.CleanLanding, 5, Trick.Grab)];
+        var sim = new Simulation(Config, new FixedTrack(Coin(20), Coin(30), Ramp(100)), new RunRules(finishAt: 200, goals: goals));
+        while (sim.Distance < 50) sim.Step(0);
+
+        sim.GoalCounts.Should().Equal(2, 0, 0);
+        goals.Select((goal, i) => goal.Progress(sim.GoalCounts[i])).Should().Equal("2 / 3 coins", "0 / 1 ramps", "0 / 5 clean Grabs");
+    }
+
+    [Test]
+    public void A_skipped_challenge_ends_at_once_and_counts_as_completed()
+    {
+        Simulation sim = Start("steer");
+        sim.Step(0);
+        sim.Events.Clear();
+        sim.Skip();
+        sim.Skip();
+
+        (sim.State, sim.Completed).Should().Be((RiderState.Over, true));
+        sim.Events.Should().Equal([new GameEvent(EventType.Finish)]);
+    }
+
+    [Test]
+    public void A_skip_after_the_end_changes_nothing()
+    {
+        Simulation sim = Start("steer");
+        Play(sim);
+        sim.Skip();
+        sim.Completed.Should().BeFalse();
+    }
+
+    [Test]
+    public void The_next_challenge_is_the_one_after_it_in_the_same_quest()
+    {
+        Challenge Make(string id) => new(id, id, Config, new RunRules(goals: Coins(1)), seed: 1);
+        Challenge a = Make("a"), b = Make("b");
+        var quest = new Quest("q", "Q", [a, b], []);
+
+        quest.After("a").Should().BeSameAs(b);
+        quest.After("b").Should().BeNull();
+        quest.After("other").Should().BeNull();
+        Quests.After("steer").Should().BeNull("it is the only challenge so far");
     }
 
     // The real challenges.

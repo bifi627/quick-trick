@@ -1,10 +1,12 @@
+using System.Linq;
 using Game.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 using EventType = Game.Core.EventType;
 
 /// <summary>
-/// Shows score, multiplier, hearts, time and distance of the run, a short word for each landing, and where the steering zone ends.
+/// Shows score, multiplier, hearts, time and distance of the run, the goals of a challenge, a short word for each landing, where the
+/// steering zone ends, and a challenge's prompt.
 /// Reads the run after <see cref="GameRunner"/> has stepped it; never changes it.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
@@ -14,8 +16,8 @@ public sealed class Hud : MonoBehaviour
     [Tooltip("Seconds a pop-up word stays on screen.")]
     [SerializeField] private float popupSeconds = 0.9f;
 
-    private Label score, multiplier, time, distance, popup;
-    private VisualElement hearts;
+    private Label score, multiplier, time, distance, popup, goals, promptLine;
+    private VisualElement hearts, prompt, finger;
     private Simulation shownRun;
     private float popupLeft;
     private int shownGrind;
@@ -29,7 +31,12 @@ public sealed class Hud : MonoBehaviour
         time = root.Q<Label>("time");
         distance = root.Q<Label>("distance");
         popup = root.Q<Label>("popup");
+        goals = root.Q<Label>("goals");
         hearts = root.Q("hearts");
+        prompt = root.Q("prompt");
+        promptLine = root.Q<Label>("prompt-line");
+        finger = root.Q("finger");
+        prompt.style.height = Length.Percent(runner.SteerZone * 100f);
         root.Q("steer-line").style.bottom = Length.Percent(runner.SteerZone * 100f);
         shownRun = null;
     }
@@ -46,11 +53,35 @@ public sealed class Hud : MonoBehaviour
         distance.text = $"{(int)sim.Distance} m";
         for (int i = 0; i < hearts.childCount; i++) hearts[i].EnableInClassList("lost", i >= sim.Hearts);
 
+        goals.text = Goals(runner, onlyMissing: false, "\n");
+        goals.EnableInClassList("hide", runner.Challenge == null);
+        ShowPrompt();
+
         foreach (GameEvent e in sim.Events) Show(e);
         if (sim.State == RiderState.Grind) ShowGrind((int)(sim.GrindPoints * sim.Multiplier));
         popupLeft -= Time.deltaTime;
         holdLeft -= Time.deltaTime;
         if (popupLeft <= 0) popup.RemoveFromClassList("show");
+    }
+
+    /// <summary>The goals of the running challenge with their progress. Empty in an endless run.</summary>
+    public static string Goals(GameRunner runner, bool onlyMissing, string between)
+    {
+        if (runner.Challenge == null) return "";
+        return string.Join(between, runner.Challenge.Rules.Goals
+            .Select((goal, i) => (goal, count: runner.Sim.GoalCounts[i]))
+            .Where(g => !onlyMissing || g.count < g.goal.Count)
+            .Select(g => g.goal.Progress(g.count)));
+    }
+
+    // ponytail: only the steering gesture exists. Another one needs its own place and path for the finger.
+    private void ShowPrompt()
+    {
+        bool shown = runner.Prompt != null && !runner.InMenu;
+        prompt.EnableInClassList("show", shown);
+        if (!shown) return;
+        promptLine.text = runner.Prompt.Line;
+        finger.style.left = Length.Percent(50f + 50f * Mathf.Sin(Time.unscaledTime * 3f)); // the game's own time stands still
     }
 
     /// <summary>What the rails of the open combo are worth so far. Counts up while riding one; nothing is banked until the landing.</summary>

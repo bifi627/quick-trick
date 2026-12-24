@@ -77,7 +77,7 @@ public sealed class SpeedMenu : MonoBehaviour
 
     private void Show(bool shown)
     {
-        if (!shown && runner.StartMetres != startBefore)
+        if (!shown && runner.StartMetres != startBefore && runner.Challenge == null) // a challenge has its own speed and goes on
         {
             // The menu stays open under the name prompt, which can be left without an answer.
             GetComponent<NamePrompt>().Before(runner.NextIsRanked, StartRun);

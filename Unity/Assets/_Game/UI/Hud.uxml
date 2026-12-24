@@ -3,11 +3,18 @@
     <ui:VisualElement name="hud" picking-mode="Ignore">
         <ui:VisualElement name="hearts" picking-mode="Ignore" />
         <ui:Label name="score" text="0" picking-mode="Ignore" />
+        <ui:Label name="goals" picking-mode="Ignore" />
         <ui:Button name="pause" class="icon" />
         <ui:VisualElement name="numbers" picking-mode="Ignore">
             <ui:Label name="multiplier" text="x1" picking-mode="Ignore" />
             <ui:Label name="time" text="0:00" picking-mode="Ignore" />
             <ui:Label name="distance" text="0 m" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="prompt" picking-mode="Ignore">
+            <ui:Label name="prompt-line" picking-mode="Ignore" />
+            <ui:VisualElement name="finger-path" picking-mode="Ignore">
+                <ui:VisualElement name="finger" picking-mode="Ignore" />
+            </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="steer-line" picking-mode="Ignore">
             <ui:VisualElement class="steer-mark" picking-mode="Ignore" />
@@ -32,25 +39,35 @@
     <ui:VisualElement name="pause-screen">
         <ui:Label name="countdown" picking-mode="Ignore" />
         <ui:Button name="resume" text="RESUME" />
+        <ui:Button name="skip" text="SKIP CHALLENGE" />
         <ui:Button name="abort" text="ABORT RUN" />
         <ui:Button name="pause-settings" text="SETTINGS" />
     </ui:VisualElement>
     <ui:VisualElement name="landing" class="page">
         <ui:Label class="page-title" text="QUICK TRICK" picking-mode="Ignore" />
-        <ui:Button name="endless">
-            <ui:Label name="endless-title" text="ENDLESS" picking-mode="Ignore" />
+        <ui:Button name="endless" class="card">
+            <ui:Label class="card-title" text="ENDLESS" picking-mode="Ignore" />
             <ui:Label class="next-run" text="Ride until your hearts run out" picking-mode="Ignore" />
+        </ui:Button>
+        <ui:Button name="quests" class="card">
+            <ui:Label class="card-title" text="QUESTS" picking-mode="Ignore" />
+            <ui:Label class="next-run" text="Learn it one challenge at a time" picking-mode="Ignore" />
         </ui:Button>
     </ui:VisualElement>
     <ui:VisualElement name="mode" class="page">
         <ui:Label class="page-title" text="ENDLESS" picking-mode="Ignore" />
-        <ui:Button name="mode-back" class="icon" />
+        <ui:Button name="mode-back" class="icon back" />
         <ui:Button name="play" text="PLAY" />
         <ui:VisualElement name="kind" class="buttons" picking-mode="Ignore">
             <ui:Button name="ranked" text="RANKED" />
             <ui:Button name="practice" text="PRACTICE" />
         </ui:VisualElement>
         <ui:Label name="kind-note" class="next-run" picking-mode="Ignore" />
+    </ui:VisualElement>
+    <ui:VisualElement name="quests-page" class="page">
+        <ui:Label class="page-title" text="QUESTS" picking-mode="Ignore" />
+        <ui:Button name="quests-back" class="icon back" />
+        <ui:VisualElement name="quest-list" picking-mode="Ignore" />
     </ui:VisualElement>
     <ui:VisualElement name="corner" picking-mode="Ignore">
         <ui:Button name="board-open" class="icon" />

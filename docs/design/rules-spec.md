@@ -132,15 +132,17 @@ Decided by Dennis in December 2026; the prototype has nothing like it. The words
   - **Allowed tricks.** Any other trick is locked and refused. `Simulation.Allows` tells a locked trick from a refusal for another reason. This is a rule of the run, not of the mode; endless allows all tricks for now.
   - **Heart loss** on or off. When off, a bail or crash happens as always (stumble, lost combo, multiplier back to 1) and only the heart stays.
 - **The end.** A map ends at its finish line, and the goals are judged there. A generated track ends in the step in which the last goal is met. Either way the run can end earlier by game over. All goals must be met in the one run; a game over never completes a challenge, not even in the step or after the step that met the goals.
+- **Skip** ends a challenge at once as completed, whatever its goals say (`Simulation.Skip`). After the end it does nothing.
+- **Prompts** are part of the challenge's data (where, one line, a gesture) but not of the rules: the app takes no steps until the player has made the input, so a prompt changes nothing in the run.
 - **The finish line cuts off whatever is going on.** A combo still open there is not banked, so a map needs room after its last ramp.
 - **Goals** count the run's events:
   - coins picked up;
   - ramps taken: every jump off a ramp;
   - clean landings with a given trick: landings that bank a combo with that trick in it. Two Grabs in one combo are one landing. Spin left and spin right are different tricks here.
 
-| Challenge | Track | Rules | Goal |
-| --- | --- | --- | --- |
-| `steer` (quest `first-steps`) | Map, 460 m, 23 s: 8 lines of 5 coins, all beside the middle | 20 m/s flat, no heart loss, no tricks | 20 of the 40 coins |
+| Challenge | Track | Rules | Goal | Prompts |
+| --- | --- | --- | --- | --- |
+| `steer` (quest `first-steps`) | Map, 460 m, 23 s: 8 lines of 5 coins, all beside the middle | 20 m/s flat, no heart loss, no tricks | 20 of the 40 coins | At 10 m: drag left and right |
 
 The numbers are placeholders.
 

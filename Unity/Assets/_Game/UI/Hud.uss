@@ -7,6 +7,8 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 .heart { width: 56px; height: 56px; margin-right: 16px; border-radius: 28px; background-color: rgb(230, 60, 80); }
 .heart.lost { background-color: rgba(255, 255, 255, 0.25); }
 #score { position: absolute; top: 120px; left: 0; right: 0; font-size: 80px; -unity-text-align: upper-center; }
+#goals { position: absolute; top: 240px; left: 50%; translate: -50% 0; padding: 12px 32px; border-radius: 24px; font-size: 56px; background-color: rgba(20, 28, 42, 0.4); }
+#goals.hide { display: none; }
 #pause { position: absolute; top: 110px; right: 36px; background-image: url("Pause.png"); } /* where the menu pages have their cog */
 #numbers { position: absolute; top: 258px; right: 48px; min-width: 220px; padding: 12px 24px; border-radius: 24px; background-color: rgba(20, 28, 42, 0.4); }
 #numbers Label { font-size: 48px; -unity-text-align: middle-right; }
@@ -14,6 +16,13 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 /* Hud sets how high it is. */
 #steer-line { position: absolute; left: 0; right: 0; height: 16px; translate: 0 50%; flex-direction: row; justify-content: space-between; }
 .steer-mark { width: 72px; background-color: rgb(20, 28, 42); border-width: 3px; border-color: white; } /* two colours: shows on snow and beside it */
+
+/* Covers the steering zone; Hud sets its height. Touches go to GameRunner, which waits for the input. */
+#prompt { display: none; position: absolute; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
+#prompt.show { display: flex; }
+#prompt-line { margin-bottom: 104px; font-size: 64px; }
+#finger-path { width: 50%; height: 12px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.5); }
+#finger { position: absolute; top: 50%; width: 140px; height: 140px; translate: -50% -50%; border-radius: 70px; border-width: 10px; border-color: white; background-color: rgb(230, 110, 40); }
 
 #popup { position: absolute; top: 32%; left: 0; right: 0; font-size: 96px; -unity-text-align: middle-center; opacity: 0; scale: 0.8 0.8; transition: opacity 0.12s, scale 0.12s; }
 #popup.show { opacity: 1; scale: 1 1; }
@@ -27,6 +36,7 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #pause-screen #resume:active { background-color: rgb(255, 140, 70); }
 #pause-screen.counting { background-color: rgba(0, 0, 0, 0); }
 #pause-screen.counting Button { display: none; }
+#skip.hide { display: none; }
 #countdown { display: none; font-size: 320px; }
 #pause-screen.counting #countdown { display: flex; }
 
@@ -38,6 +48,7 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #gap { font-size: 48px; color: rgb(255, 210, 70); }
 #rank { font-size: 48px; margin: 16px 0; max-width: 1000px; white-space: normal; -unity-text-align: middle-center; color: rgb(150, 210, 255); }
 #why { font-size: 44px; margin-bottom: 24px; }
+#over.challenge #final-score, #over.challenge #gap, #over.challenge #rank, #over.challenge #stats, #over.challenge #next-run, #over.challenge #share { display: none; }
 #stats { width: 840px; margin-bottom: 32px; flex-shrink: 100; overflow: hidden; } /* on a short screen the last rows are cut off */
 .row { flex-shrink: 0; flex-direction: row; justify-content: space-between; border-bottom-width: 2px; border-bottom-color: rgba(255, 255, 255, 0.2); }
 .row Label { font-size: 40px; -unity-font-style: normal; }
@@ -52,12 +63,14 @@ Button:active { background-color: rgb(90, 115, 150); }
 .page { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding: 310px 0 120px 0; align-items: center; background-color: rgba(20, 28, 42, 0.4); }
 .page.show { display: flex; }
 .page-title { font-size: 128px; margin-bottom: auto; }
-#endless { width: 840px; padding: 64px 40px; align-items: center; background-color: rgb(230, 110, 40); }
-#endless:active { background-color: rgb(255, 140, 70); }
-#endless-title { font-size: 96px; }
+.card { width: 840px; padding: 64px 40px; align-items: center; background-color: rgb(230, 110, 40); }
+.card:active { background-color: rgb(255, 140, 70); }
+.card-title { font-size: 96px; }
+#quest-list { width: 864px; }
+.quest-name { font-size: 64px; margin: 24px 12px 0 12px; }
 #kind Button.chosen { background-color: rgb(150, 210, 255); color: rgb(20, 28, 42); }
 #kind-note { height: 64px; }
-#mode-back { position: absolute; top: 110px; left: 36px; background-image: url("Back.png"); }
+.back { position: absolute; top: 110px; left: 36px; background-image: url("Back.png"); }
 
 #corner { display: none; position: absolute; top: 110px; right: 36px; flex-direction: row; }
 #corner.show { display: flex; }

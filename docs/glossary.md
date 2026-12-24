@@ -2,7 +2,7 @@
 
 The words this project uses for runs, quests and tasks, agreed with Dennis in December 2026. When code, docs, issues or pull requests talk about runs, quests and tasks, they use these words with exactly these meanings. The rules' own words (clean, sloppy, bail, combo, multiplier) are defined in `docs/design/rules-spec.md`.
 
-Only endless runs exist in the game today. Quest mode, challenges and quests are being built under issue #16. Tasks are defined here and not planned yet.
+Quest mode is being built under issue #16: one challenge can be played so far, and nothing is saved or unlocked yet. Tasks are defined here and not planned yet.
 
 | Term | Meaning |
 | --- | --- |
