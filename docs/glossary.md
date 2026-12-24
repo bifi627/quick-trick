@@ -1,0 +1,28 @@
+# Glossary
+
+The words this project uses for runs, quests and tasks, agreed with Dennis in December 2026. When code, docs, issues or pull requests talk about runs, quests and tasks, they use these words with exactly these meanings. The rules' own words (clean, sloppy, bail, combo, multiplier) are defined in `docs/design/rules-spec.md`.
+
+Only endless runs exist in the game today. Quest mode, challenges and quests are being built under issue #16. Tasks are defined here and not planned yet.
+
+| Term | Meaning |
+| --- | --- |
+| **Run** | One play from start to end, in one mode. |
+| **Mode** | `endless` or `quest`. Decides which track a run gets and where its result goes. A quest run never counts for the endless run log, the personal best or the leaderboard. |
+| **Track** | What the rider rides on. Either a **map** (hand-built, fixed objects, ends at a finish line) or **generated** (from the generator and a seed). |
+| **Predefined track** | A track that is the same for every player: a map, or a generated track with a fixed seed. |
+| **Goal** | One countable condition over what happens in runs: "collect 10 coins", "land 5 clean Grabs", "bank 3,000 points". The building block of challenges and tasks. |
+| **Challenge** | A single run on a predefined track with one or more goals. All goals must be met in that run, otherwise the player plays it again. `RunSetup.ChallengeId` is the field for the challenge a quest run plays. Each challenge sets its own rules: hearts, allowed tricks, speed. The track is predefined so that the challenge is the same for every player. |
+| **Quest** | An ordered series of challenges with a reward at the end. A quest opens when the one before it is done. |
+| **Task** | A goal with a scope (within one run, or across runs) and a reward. Not tied to a track; counts in endless runs only. Examples: 50 Grabs in one run, 200 coins across runs. |
+| **Reward** | What a finished quest or task gives. The only kind so far is a trick unlock, given by quests. What a task rewards is not decided. |
+| **Prompt** | The hint inside a challenge at the moment an input is needed: one line and a gesture, with the game frozen until the player does it. Not a card to read. |
+
+## How they fit together
+
+```
+Quest      = Challenge, Challenge, ... -> Reward
+Challenge  = predefined Track + rules + Goal, Goal, ... (+ Prompts)
+Task       = Goal + scope + Reward
+```
+
+The guided start is the first quest. "Lesson" and "tutorial" are not terms here: a challenge that teaches something is still a challenge.

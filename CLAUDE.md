@@ -13,6 +13,7 @@ A web prototype has validated the core loop with real players. This repository i
 | `docs/design/rules-spec.md` | The game rules as implemented in the prototype, with every number. |
 | `docs/playtest-feedback.md` | What real players said. The reason milestone 1 looks the way it does. |
 | `docs/design/game-design.md` | The full design document. Part 4 is a brainstorm, not a plan. |
+| `docs/glossary.md` | What run, mode, track, goal, challenge, quest and task mean here. Use the words this way. |
 | `docs/learning-guide.md` | How to work with Dennis so he learns the field while the game gets built. |
 | `reference/` | The prototype's source, the simulated playtest and golden test cases. Read-only reference. |
 
