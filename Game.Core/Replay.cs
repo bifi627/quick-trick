@@ -8,20 +8,22 @@ namespace Game.Core
     /// <summary>Everything that decides a run apart from the player's inputs.</summary>
     public sealed class RunSetup
     {
-        public const string Endless = "endless"; // the only mode so far
+        public const string Endless = "endless";
+        public const string Quest = "quest"; // a run of the challenge in ChallengeId, which decides track, numbers and rules
 
         public string Mode = Endless;
-        public uint Seed; // of the track
+        public uint Seed; // of the track; not used in a quest run, whose challenge brings its own track
         public int RulesVersion = GameConfig.RulesVersion;
         /// <summary>The run starts at the speed a normal run has after this many metres. 0 is a normal run; more is a test run.</summary>
         public double StartMetres;
         public string Tricks = "grab,spin,flip"; // unlocked, written as in RunRecord
         public string TicketId = "";    // empty until the server hands them out
-        public string ChallengeId = "";
+        public string ChallengeId = ""; // the challenge a quest run plays, see Quests
 
         /// <summary>The numbers this run is played with.</summary>
         public GameConfig CreateConfig()
         {
+            if (Mode == Quest) return Quests.Find(ChallengeId).CreateConfig();
             var config = new GameConfig();
             if (StartMetres > 0)
             {
@@ -33,7 +35,11 @@ namespace Game.Core
             return config;
         }
 
-        public ITrackSource CreateTrack(GameConfig config) => new RowTrack(new SeededRandom(Seed), config);
+        public ITrackSource CreateTrack(GameConfig config) =>
+            Mode == Quest ? Quests.Find(ChallengeId).CreateTrack() : new RowTrack(new SeededRandom(Seed), config);
+
+        /// <summary>What the run allows and when it ends.</summary>
+        public RunRules CreateRules() => Mode == Quest ? Quests.Find(ChallengeId).Rules : new RunRules();
     }
 
     /// <summary>
