@@ -79,22 +79,24 @@ namespace Game.Core
         private readonly uint seed;
 
         /// <summary>On a map. The rules need a finish line.</summary>
-        public Challenge(string id, GameConfig config, RunRules rules, TrackObject[] map)
+        public Challenge(string id, GameConfig config, RunRules rules, TrackObject[] map) : this(id, config, rules)
         {
             if (double.IsInfinity(rules.FinishAt)) throw new ArgumentException("A map needs a finish line.");
-            Id = id;
-            this.config = config;
-            Rules = rules;
             this.map = map;
         }
 
         /// <summary>On a generated track.</summary>
-        public Challenge(string id, GameConfig config, RunRules rules, uint seed)
+        public Challenge(string id, GameConfig config, RunRules rules, uint seed) : this(id, config, rules)
         {
+            this.seed = seed;
+        }
+
+        private Challenge(string id, GameConfig config, RunRules rules)
+        {
+            if (rules.Goals.Count == 0) throw new ArgumentException("A challenge needs a goal, or it can never be completed.");
             Id = id;
             this.config = config;
             Rules = rules;
-            this.seed = seed;
         }
 
         public GameConfig CreateConfig() => config.Clone();
