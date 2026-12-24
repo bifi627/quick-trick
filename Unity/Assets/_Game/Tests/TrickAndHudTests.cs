@@ -70,6 +70,7 @@ public sealed class TrickAndHudTests
         InputSystem.settings = settings;
         screen = InputSystem.AddDevice<Touchscreen>();
         var runner = Object.FindAnyObjectByType<GameRunner>();
+        runner.StartRun(); // instead of PLAY
         Transform body = GameObject.Find("Rider").transform.Find("Body");
         VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
 

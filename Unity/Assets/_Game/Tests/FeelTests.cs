@@ -18,6 +18,7 @@ public sealed class FeelTests
         Time.captureDeltaTime = 1f / 60f;
         yield return new WaitForEndOfFrame();
         var runner = Object.FindAnyObjectByType<GameRunner>();
+        runner.StartRun(); // instead of PLAY
         var sound = Object.FindAnyObjectByType<SoundView>();
         var snow = GameObject.Find("Snow").GetComponent<ParticleSystem>(); // by name: the streaks are particles too
         float view = Camera.main.fieldOfView;

@@ -148,6 +148,7 @@ public sealed class SpeedTests
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         Time.captureDeltaTime = 1f / 60f;
         runner = Object.FindAnyObjectByType<GameRunner>();
+        runner.StartRun(); // instead of PLAY
         speed = Object.FindAnyObjectByType<SpeedFeel>();
     }
 

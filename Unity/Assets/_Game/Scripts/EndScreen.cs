@@ -2,7 +2,7 @@ using Game.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-/// <summary>The screen after a run: score, gap to the personal best, what ended the run, the run's numbers, and the buttons.</summary>
+/// <summary>The screen after a run: score, gap to the personal best, place on the leaderboard, what ended the run, the run's numbers, and the buttons.</summary>
 [RequireComponent(typeof(UIDocument))]
 public sealed class EndScreen : MonoBehaviour
 {
@@ -12,8 +12,8 @@ public sealed class EndScreen : MonoBehaviour
     [SerializeField] private NamePrompt namePrompt;
 
     private VisualElement screen, stats;
-    private Label title, score, gap, why;
-    private Button retry, share, sound, version;
+    private Label title, score, gap, rank, why, next;
+    private Button retry, board, share, sound, version;
     private RunRecord shown;
 
     private void OnEnable()
@@ -24,8 +24,11 @@ public sealed class EndScreen : MonoBehaviour
         title = root.Q<Label>("over-title");
         score = root.Q<Label>("final-score");
         gap = root.Q<Label>("gap");
+        rank = root.Q<Label>("rank");
         why = root.Q<Label>("why");
+        next = root.Q<Label>("next-run");
         retry = root.Q<Button>("retry");
+        board = root.Q<Button>("board-open"); // BoardScreen opens the list
         share = root.Q<Button>("share");
         sound = root.Q<Button>("sound");
         version = root.Q<Button>("version");
@@ -49,9 +52,13 @@ public sealed class EndScreen : MonoBehaviour
         screen.EnableInClassList("show", over);
         // All of them wait: a late steering tap must not mute the game or open the share sheet either.
         retry.SetEnabled(runner.CanRestart);
+        board.SetEnabled(runner.CanRestart);
         share.SetEnabled(runner.CanRestart);
         sound.SetEnabled(runner.CanRestart);
-        if (over && shown != runner.Record) Fill(shown = runner.Record);
+        if (!over) return;
+        if (shown != runner.Record) Fill(shown = runner.Record);
+        rank.text = runner.Counts ? Leaderboard.Current.LastRunNotice : ""; // the server's answer can come at any time
+        next.text = "Next run - " + (runner.StartMetres > 0f ? "test: not ranked" : Leaderboard.Current.NextRunNotice);
     }
 
     private void Retry() => namePrompt.Before(runner.Restart);
@@ -66,7 +73,6 @@ public sealed class EndScreen : MonoBehaviour
         score.text = run.Score.ToString();
         gap.text = !runner.Counts ? "Not saved" : best ? "" : run.Score == runner.BestBefore ? "Level with your best" : $"{runner.BestBefore - run.Score} short of your best";
         why.text = run.EndedBy == "Bail" ? $"Bailed: the tricks needed {run.ShortBy:0.00} s more air" : $"Hit a {run.EndedBy.ToLowerInvariant()}";
-        if (Leaderboard.Current.Outdated) why.text += "\nUpdate to appear on the leaderboard";
         share.text = "SHARE RESULTS";
 
         stats.Clear();
