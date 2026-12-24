@@ -12,8 +12,9 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
+using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
-/// <summary>The menu pages, the settings and the way back, against a stand-in for our server.</summary>
+/// <summary>The menu pages, the settings, the pause and the way back, against a stand-in for our server.</summary>
 public sealed class MenuTests
 {
     private bool online;
@@ -21,6 +22,7 @@ public sealed class MenuTests
     private string uploaded; // the body of the last upload
     private int soundBefore, vibrationBefore;
     private Keyboard keyboard;
+    private Touchscreen touchscreen;
     private InputSettings savedSettings;
     private RenderTexture target;
     private GameRunner runner;
@@ -61,6 +63,8 @@ public sealed class MenuTests
         if (target != null) Object.Destroy(target);
         if (keyboard != null) InputSystem.RemoveDevice(keyboard);
         keyboard = null;
+        if (touchscreen != null) InputSystem.RemoveDevice(touchscreen);
+        touchscreen = null;
         if (savedSettings == null) return;
         InputSettings copy = InputSystem.settings;
         InputSystem.settings = savedSettings;
@@ -115,7 +119,10 @@ public sealed class MenuTests
         Assert.That(!Shown("mode") && Displayed("hud") && !Displayed("corner"));
         Simulation run = runner.Sim;
         yield return Back();
-        Assert.That((runner.Sim, runner.Waiting), Is.EqualTo((run, false)), "a run goes on");
+        Assert.That((runner.Sim, runner.Waiting), Is.EqualTo((run, false)), "the run is still there");
+        Assert.That(Shown("pause-screen") && runner.Paused, "back pauses it");
+        yield return Back();
+        yield return Countdown();
         while (runner.Sim.State != RiderState.Over) yield return null;
         yield return null;
         yield return Press("settings-open");
@@ -166,8 +173,7 @@ public sealed class MenuTests
             while (!runner.CanRestart) yield return null;
             yield return null;
             Assert.That(uploaded, Is.Not.Null, "the server gets it");
-            string replay = Regex.Match(uploaded, "\"replay\":\"(.*?)\"").Groups[1].Value;
-            Assert.That(Replay.Decode(System.Convert.FromBase64String(replay)).Setup.TicketId, Is.Empty);
+            Assert.That(Uploaded().Setup.TicketId, Is.Empty);
             Assert.That(ui.Q<Label>("rank").text, Does.StartWith("Practice: not ranked\n#2 on the leaderboard"));
             Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Next run - Practice: not ranked"));
             if (run == 0) yield return Press("retry");
@@ -178,6 +184,130 @@ public sealed class MenuTests
         yield return Press("ranked");
         yield return Press("play");
         Assert.That(runner.Record.Seed, Is.EqualTo(7), "the ticket's track");
+    }
+
+    [UnityTest]
+    public IEnumerator Touches_during_a_pause_and_the_countdown_reach_neither_the_run_nor_its_replay()
+    {
+        yield return Load();
+        yield return Press("endless");
+        yield return Press("play");
+
+        // A swipe that starts on the pause button. The finger stays down, so on the ground it would wait for the next ramp.
+        Vector2 button = At(ui.Q("pause"));
+        yield return Touch(1, TouchPhase.Began, button);
+        yield return Touch(1, TouchPhase.Moved, button - At(0f, 0.2f));
+        yield return null;
+        yield return Touch(1, TouchPhase.Ended, button - At(0f, 0.2f));
+
+        yield return Touch(2, TouchPhase.Began, At(0.5f, 0.1f)); // the thumb, which stays down through the pause
+        yield return Touch(2, TouchPhase.Moved, At(0.52f, 0.1f));
+        for (int i = 0; i < 20; i++) yield return null; // until the board has followed
+        yield return Press("pause");
+        Assert.That(Shown("pause-screen") && runner.Paused);
+        ulong still = runner.Sim.StateHash();
+        yield return Touch(2, TouchPhase.Moved, At(0.9f, 0.1f));
+        yield return Touch(3, TouchPhase.Began, At(0.5f, 0.6f)); // a whole swipe
+        yield return Touch(3, TouchPhase.Moved, At(0.5f, 0.8f));
+        yield return Touch(3, TouchPhase.Ended, At(0.5f, 0.8f));
+        yield return Press("pause-settings");
+        yield return Back();
+        Assert.That(Shown("pause-screen") && !Shown("settings"), "back from the settings");
+
+        yield return Press("resume");
+        yield return Touch(2, TouchPhase.Moved, At(0.1f, 0.1f));
+        yield return Touch(4, TouchPhase.Began, At(0.5f, 0.6f)); // a swipe that is held until the run goes on
+        yield return Touch(4, TouchPhase.Moved, At(0.5f, 0.8f));
+        SendToBackground();
+        yield return null;
+        Assert.That(ui.Q("resume").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "the background ends the countdown");
+        yield return Press("resume");
+        Assert.That(runner.Sim.StateHash(), Is.EqualTo(still));
+        yield return Countdown();
+
+        double x = runner.Sim.X;
+        yield return null;
+        yield return null;
+        Assert.That(runner.Sim.X, Is.EqualTo(x).Within(0.001), "the thumb is still, wherever it went meanwhile");
+        yield return Touch(2, TouchPhase.Moved, At(0.14f, 0.1f));
+        yield return null;
+        Assert.That(runner.Sim.X, Is.GreaterThan(x + 0.01), "and steers on from there");
+        yield return Touch(4, TouchPhase.Ended, At(0.5f, 0.8f));
+        yield return Touch(2, TouchPhase.Ended, At(0.14f, 0.1f));
+
+        while (!runner.CanRestart) yield return null;
+        Replay replay = Uploaded();
+        Assert.That(replay.Setup.TicketId, Is.EqualTo("t1"));
+        var (end, record) = replay.Play();
+        Assert.That((end.StateHash(), replay.EndHash), Is.EqualTo((runner.Sim.StateHash(), runner.Sim.StateHash())));
+        Assert.That(record.Score, Is.EqualTo(runner.Record.Score));
+        // The pause lifts the thumb and both held fingers go down anew after it. Nothing of the button's finger, no swipe and no trick.
+        Assert.That(replay.Inputs.Select(i => (i.Kind, i.Steers)), Is.EquivalentTo(new[]
+        {
+            (InputKind.FingerDown, true), (InputKind.FingerUp, true),
+            (InputKind.FingerDown, true), (InputKind.FingerDown, false), (InputKind.SwipeStart, false),
+            (InputKind.FingerUp, false), (InputKind.FingerUp, true),
+        }));
+    }
+
+    [UnityTest]
+    public IEnumerator Abort_asks_once_drops_the_run_and_the_next_one_has_its_own_ticket()
+    {
+        yield return Load();
+        yield return Press("endless");
+        yield return Press("play");
+        for (int i = 0; i < 10; i++) yield return null;
+        SendToBackground();
+        yield return null;
+        Assert.That(Shown("pause-screen") && runner.Paused && AudioListener.pause);
+        yield return Press("abort");
+        Assert.That(Shown("pause-screen") && !runner.Waiting, "asks first");
+        yield return Back();
+        yield return Back();
+        Assert.That(ui.Q<Button>("abort").text, Is.EqualTo("ABORT RUN"), "asks again after a countdown that back stopped");
+        yield return Press("abort");
+        yield return Press("abort");
+        Assert.That(Shown("mode") && !Shown("pause-screen") && runner.Waiting && !AudioListener.pause);
+        Assert.That((RunLog.Runs.Count, uploaded), Is.EqualTo((0, (string)null)));
+
+        yield return Press("play");
+        Assert.That(runner.Paused, Is.False);
+        while (!runner.CanRestart) yield return null;
+        Assert.That(Uploaded().Setup.TicketId, Is.EqualTo("t2"), "the first ticket went with the dropped run");
+        Assert.That(RunLog.Runs.Count, Is.EqualTo(1));
+    }
+
+    [UnityTest]
+    public IEnumerator The_background_leaves_a_run_alone_that_the_test_menu_holds()
+    {
+        yield return Load();
+        SendToBackground();
+        yield return null;
+        Assert.That(Shown("pause-screen"), Is.False, "no run, no pause");
+        yield return Press("play");
+        yield return Press("speed-open");
+        SendToBackground();
+        yield return null;
+        Assert.That((Shown("pause-screen"), runner.Paused), Is.EqualTo((false, true)));
+        yield return Press("speed-close");
+        Assert.That(runner.Paused, Is.False);
+    }
+
+    [UnityTest]
+    public IEnumerator The_marks_at_the_edges_are_where_steering_ends()
+    {
+        yield return Load();
+        yield return Press("play");
+        Vector2 line = At(ui.Q("steer-line"));
+        foreach (var (id, y, steers) in new[] { (1, line.y + 3f, false), (2, line.y - 3f, true) })
+        {
+            double x = runner.Sim.X;
+            yield return Touch(id, TouchPhase.Began, new Vector2(line.x, y));
+            yield return Touch(id, TouchPhase.Moved, new Vector2(line.x + Screen.width * 0.03f, y));
+            yield return Touch(id, TouchPhase.Ended, new Vector2(line.x + Screen.width * 0.03f, y));
+            yield return null;
+            Assert.That(runner.Sim.X > x, Is.EqualTo(steers), $"at {y}, the line is at {line.y}");
+        }
     }
 
     [UnityTest]
@@ -256,6 +386,9 @@ public sealed class MenuTests
         Assert.That(ui.Q("final-score").worldBound.Overlaps(icons), Is.False, "the score too");
     }
 
+    private Replay Uploaded() =>
+        Replay.Decode(System.Convert.FromBase64String(Regex.Match(uploaded, "\"replay\":\"(.*?)\"").Groups[1].Value));
+
     private string Chosen => string.Join(",", ui.Q("kind").Query(className: "chosen").ToList().Select(b => b.name));
 
     private bool Shown(string name) => ui.Q(name).ClassListContains("show");
@@ -275,20 +408,57 @@ public sealed class MenuTests
     /// <summary>The Escape key, which is how Android's back gesture arrives. The settings are swapped as in <see cref="TrickAndHudTests"/>.</summary>
     private IEnumerator Back()
     {
-        if (keyboard == null)
-        {
-            savedSettings = InputSystem.settings;
-            InputSettings settings = Object.Instantiate(savedSettings);
-            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            InputSystem.settings = settings;
-            keyboard = InputSystem.AddDevice<Keyboard>();
-        }
+        UseVirtualDevices();
+        keyboard ??= InputSystem.AddDevice<Keyboard>();
         InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
         yield return null;
         InputSystem.QueueStateEvent(keyboard, new KeyboardState());
         yield return null;
         yield return null;
+    }
+
+    private void UseVirtualDevices()
+    {
+        if (savedSettings != null) return;
+        savedSettings = InputSystem.settings;
+        InputSettings settings = Object.Instantiate(savedSettings);
+        settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        InputSystem.settings = settings;
+    }
+
+    private IEnumerator Touch(int id, TouchPhase phase, Vector2 position)
+    {
+        UseVirtualDevices();
+        touchscreen ??= InputSystem.AddDevice<Touchscreen>();
+        InputSystem.QueueStateEvent(touchscreen, new TouchState { touchId = id, phase = phase, position = position });
+        yield return null;
+    }
+
+    private static Vector2 At(float x, float y) => new(Screen.width * x, Screen.height * y);
+
+    /// <summary>Where the middle of an element is, as a finger sees it.</summary>
+    private Vector2 At(VisualElement element)
+    {
+        Vector2 middle = element.worldBound.center, size = ui.worldBound.size;
+        return At(middle.x / size.x, 1f - middle.y / size.y);
+    }
+
+    private static void SendToBackground() => Object.FindAnyObjectByType<PauseScreen>().SendMessage("OnApplicationPause", true);
+
+    /// <summary>Waits until the countdown is over, and checks that the run stands still meanwhile.</summary>
+    private IEnumerator Countdown()
+    {
+        Assert.That(ui.Q<Label>("countdown").text, Is.EqualTo("3"));
+        ulong still = runner.Sim.StateHash();
+        float start = Time.unscaledTime;
+        while (Shown("pause-screen"))
+        {
+            Assert.That(runner.Paused && runner.Sim.StateHash() == still);
+            yield return null;
+        }
+        Assert.That(Time.unscaledTime - start, Is.EqualTo(3f).Within(0.5f));
+        Assert.That(runner.Paused, Is.False);
     }
 
     /// <summary>As in <see cref="TrickAndHudTests"/>: submits like a keyboard, because virtual touches fail without focus.</summary>

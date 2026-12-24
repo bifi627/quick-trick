@@ -4917,6 +4917,7 @@ GameObject:
   - component: {fileID: 1364043085}
   - component: {fileID: 1364043084}
   - component: {fileID: 1364043086}
+  - component: {fileID: 1364043087}
   m_Layer: 0
   m_Name: HUD
   m_TagString: Untagged
@@ -5054,6 +5055,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ce1e974e81e3ba94cbece7834732a8b2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: QuickTrick.Game::SettingsPanel
+--- !u!114 &1364043087
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1364043077}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8dfd4522d0154f468cd7bacc356b27d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: QuickTrick.Game::PauseScreen
+  runner: {fileID: 1211405893}
 --- !u!1 &1431303221
 GameObject:
   m_ObjectHideFlags: 0

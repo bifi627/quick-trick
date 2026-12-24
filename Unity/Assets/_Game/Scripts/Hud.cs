@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 using EventType = Game.Core.EventType;
 
 /// <summary>
-/// Shows score, multiplier, hearts, time and distance of the run, and a short word for each landing.
+/// Shows score, multiplier, hearts, time and distance of the run, a short word for each landing, and where the steering zone ends.
 /// Reads the run after <see cref="GameRunner"/> has stepped it; never changes it.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
@@ -30,6 +30,7 @@ public sealed class Hud : MonoBehaviour
         distance = root.Q<Label>("distance");
         popup = root.Q<Label>("popup");
         hearts = root.Q("hearts");
+        root.Q("steer-line").style.bottom = Length.Percent(runner.SteerZone * 100f);
         shownRun = null;
     }
 

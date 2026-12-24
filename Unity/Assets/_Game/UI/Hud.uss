@@ -3,19 +3,32 @@
 #hud.hide { display: none; }
 Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); }
 
-.top { flex-direction: row; justify-content: space-between; align-items: center; padding: 120px 48px 0 48px; }
-#hearts { flex-direction: row; width: 240px; }
+#hearts { position: absolute; top: 150px; left: 48px; flex-direction: row; }
 .heart { width: 56px; height: 56px; margin-right: 16px; border-radius: 28px; background-color: rgb(230, 60, 80); }
 .heart.lost { background-color: rgba(255, 255, 255, 0.25); }
-#score { font-size: 80px; }
-#multiplier { font-size: 64px; width: 240px; -unity-text-align: middle-right; color: rgb(255, 210, 70); }
-#time { position: absolute; top: 210px; right: 48px; font-size: 48px; }
-#distance { position: absolute; top: 270px; right: 48px; font-size: 48px; }
+#score { position: absolute; top: 120px; left: 0; right: 0; font-size: 80px; -unity-text-align: upper-center; }
+#pause { position: absolute; top: 110px; right: 36px; background-image: url("Pause.png"); } /* where the menu pages have their cog */
+#numbers { position: absolute; top: 258px; right: 48px; min-width: 220px; padding: 12px 24px; border-radius: 24px; background-color: rgba(20, 28, 42, 0.4); }
+#numbers Label { font-size: 48px; -unity-text-align: middle-right; }
+#numbers #multiplier { font-size: 64px; color: rgb(255, 210, 70); }
+/* Hud sets how high it is. */
+#steer-line { position: absolute; left: 0; right: 0; height: 16px; translate: 0 50%; flex-direction: row; justify-content: space-between; }
+.steer-mark { width: 72px; background-color: rgb(20, 28, 42); border-width: 3px; border-color: white; } /* two colours: shows on snow and beside it */
 
 #popup { position: absolute; top: 32%; left: 0; right: 0; font-size: 96px; -unity-text-align: middle-center; opacity: 0; scale: 0.8 0.8; transition: opacity 0.12s, scale 0.12s; }
 #popup.show { opacity: 1; scale: 1 1; }
 #popup.good { color: rgb(120, 240, 140); }
 #popup.bad { color: rgb(255, 110, 100); }
+
+#pause-screen { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
+#pause-screen.show { display: flex; }
+#pause-screen Button { width: 840px; }
+#pause-screen #resume { font-size: 80px; background-color: rgb(230, 110, 40); }
+#pause-screen #resume:active { background-color: rgb(255, 140, 70); }
+#pause-screen.counting { background-color: rgba(0, 0, 0, 0); }
+#pause-screen.counting Button { display: none; }
+#countdown { display: none; font-size: 320px; }
+#pause-screen.counting #countdown { display: flex; }
 
 #over { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.92); }
 #over.show { display: flex; }
@@ -85,7 +98,7 @@ Button:active { background-color: rgb(90, 115, 150); }
 #name-save { font-size: 80px; background-color: rgb(230, 110, 40); }
 #name-save:active { background-color: rgb(255, 140, 70); }
 
-#speed-open { position: absolute; top: 210px; left: 36px; font-size: 36px; padding: 20px 28px; opacity: 0.7; }
+#speed-open { position: absolute; top: 230px; left: 36px; font-size: 36px; padding: 20px 28px; opacity: 0.7; }
 #speed-menu { position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
 #speed-menu Button { width: 840px; }
 #speed-close { font-size: 80px; background-color: rgb(230, 110, 40); }

@@ -1,0 +1,111 @@
+using Game.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+/// <summary>
+/// The pause button and what it opens: RESUME, which counts down before the run goes on, ABORT RUN and SETTINGS.
+/// Also opens by itself when the app goes to the background during a run.
+/// </summary>
+[RequireComponent(typeof(UIDocument), typeof(SettingsPanel))]
+public sealed class PauseScreen : MonoBehaviour
+{
+    private const float CountdownSeconds = 3f; // one per number shown
+
+    [SerializeField] private GameRunner runner;
+
+    private VisualElement screen;
+    private Label count;
+    private Button pause, resume, abort, settings;
+    private float runsAt; // when the countdown ends, in unscaled time; 0 while there is none
+    private bool sure;    // ABORT RUN was tapped once
+
+    private void OnEnable()
+    {
+        VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+        screen = root.Q("pause-screen");
+        count = root.Q<Label>("countdown");
+        pause = root.Q<Button>("pause");
+        resume = root.Q<Button>("resume");
+        abort = root.Q<Button>("abort");
+        settings = root.Q<Button>("pause-settings");
+        pause.clicked += Pause;
+        resume.clicked += Resume;
+        abort.clicked += Abort;
+        settings.clicked += GetComponent<SettingsPanel>().Open;
+        runner.OnPauseButton = at => pause.worldBound.Contains(
+            RuntimePanelUtils.ScreenToPanel(pause.panel, new Vector2(at.x, Screen.height - at.y))); // the panel counts from the top
+    }
+
+    private void OnDisable()
+    {
+        pause.clicked -= Pause;
+        resume.clicked -= Resume;
+        abort.clicked -= Abort;
+        settings.clicked -= GetComponent<SettingsPanel>().Open;
+        runner.OnPauseButton = null;
+        AudioListener.pause = false; // global: must not outlive this scene
+    }
+
+    // Called on Android when the app goes to the background and when it comes back. Not OnApplicationFocus: the phone's keyboard
+    // sends that one too (checked: script reference of both, Unity 6000.7).
+    private void OnApplicationPause(bool away)
+    {
+        if (away) Pause();
+    }
+
+    private void Update()
+    {
+        if (runsAt == 0f) return;
+        float left = runsAt - Time.unscaledTime; // the game's own time stands still
+        if (left <= 0f) Close();
+        else count.text = Mathf.CeilToInt(left).ToString();
+    }
+
+    /// <summary>The back gesture during a run: pauses, or goes on like RESUME.</summary>
+    public void Back()
+    {
+        if (screen.ClassListContains("show") && runsAt == 0f) Resume();
+        else Pause();
+    }
+
+    /// <summary>Stops the run, or the countdown. Does nothing without a run, and while the test menu holds it.</summary>
+    private void Pause()
+    {
+        if (runner.Sim.State == RiderState.Over || (runner.Paused && runsAt == 0f)) return;
+        runner.Paused = true;
+        AudioListener.pause = true; // or a rail's scrape would go on
+        runsAt = 0f;
+        sure = false;
+        abort.text = "ABORT RUN";
+        screen.RemoveFromClassList("counting");
+        screen.BringToFront(); // over the test menu's button, which is added later
+        screen.AddToClassList("show");
+    }
+
+    private void Resume()
+    {
+        runsAt = Time.unscaledTime + CountdownSeconds;
+        count.text = CountdownSeconds.ToString("0");
+        screen.AddToClassList("counting");
+    }
+
+    private void Abort()
+    {
+        if (!sure)
+        {
+            sure = true;
+            abort.text = "RUN IS LOST - TAP AGAIN";
+            return;
+        }
+        Close();
+        GetComponent<MenuPages>().Home();
+    }
+
+    private void Close()
+    {
+        runsAt = 0f;
+        screen.RemoveFromClassList("show");
+        AudioListener.pause = false;
+        runner.Paused = false;
+    }
+}
