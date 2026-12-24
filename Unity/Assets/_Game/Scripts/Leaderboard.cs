@@ -70,7 +70,7 @@ public sealed class Leaderboard
             bool ranked = lastRanked && lastState != RunState.Refused;
             if (ranked && lastState == RunState.Waiting)
                 return uploading is { IsCompleted: false } ? "Sending your run ..." : "Not sent yet: your place comes with the connection";
-            string why = ranked ? "" : lastRanked ? "Not ranked: the server refused the run\n" : Outdated ? "Not ranked: update needed\n" : "Not ranked: it started offline\n";
+            string why = ranked ? "" : Outdated ? "Not ranked: update needed\n" : lastRanked ? "Not ranked: the server refused the run\n" : "Not ranked: no connection at the start\n";
             if (Board == null || boardHad != boardWanted) return ranked ? "Your run is stored" : why.TrimEnd();
             if (Board.Mine is not Row mine) return why + "No ranked run yet";
 
@@ -151,8 +151,8 @@ public sealed class Leaderboard
         {
             added = false;
             await UploadRuns();
+            if (!added && boardHad != boardWanted) await FetchBoard();
         } while (added);
-        if (boardHad != boardWanted) await FetchBoard();
     }
 
     private async Task UploadRuns()

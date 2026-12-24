@@ -234,19 +234,24 @@ public sealed class LeaderboardTests
         Assert.That(board.NextRunNotice, Is.EqualTo("Offline: not ranked"));
         board.Add(new Replay(board.NextRun()));
         await board.Sync();
-        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: it started offline"));
+        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: no connection at the start"));
 
         online = true;
         standings = () => Standings(3, "an earlier run", (2, 900), (3, 800));
         await board.Sync();
         Assert.That(board.NextRunNotice, Is.EqualTo("Ranked"));
-        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: it started offline\n#3 on the leaderboard with your best, 800\n100 behind #2"));
+        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: no connection at the start\n#3 on the leaderboard with your best, 800\n100 behind #2"));
 
         answer = (422, "{}");
         standings = () => Standings(0, null);
         board.Add(new Replay(board.NextRun()));
         await board.Sync();
         Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: the server refused the run\nNo ranked run yet"));
+
+        rules = GameConfig.RulesVersion + 1; // a run with an older ticket, sent after the server was updated
+        board.NextRun();
+        await board.Sync();
+        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: update needed\nNo ranked run yet"));
     }
 
     [UnityTest]

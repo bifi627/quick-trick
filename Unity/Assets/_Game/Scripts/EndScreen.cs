@@ -57,6 +57,8 @@ public sealed class EndScreen : MonoBehaviour
         sound.SetEnabled(runner.CanRestart);
         if (!over) return;
         if (shown != runner.Record) Fill(shown = runner.Record);
+        // The player only once the server has named them in this session, so a tester can see that it did.
+        version.text = "Version " + Application.version + (Account.Current.Player is Player player ? " - " + player : "");
         rank.text = runner.Counts ? Leaderboard.Current.LastRunNotice : ""; // the server's answer can come at any time
         next.text = "Next run - " + (runner.StartMetres > 0f ? "test: not ranked" : Leaderboard.Current.NextRunNotice);
     }
@@ -65,8 +67,6 @@ public sealed class EndScreen : MonoBehaviour
 
     private void Fill(RunRecord run)
     {
-        // The player only once the server has named them in this session, so a tester can see that it did.
-        version.text = "Version " + Application.version + (Account.Current.Player is Player player ? " - " + player : "");
         bool best = runner.Counts && run.Score > runner.BestBefore;
         title.text = best ? "NEW BEST" : runner.Counts ? "RUN OVER" : "TEST RUN";
         title.EnableInClassList("good", best);

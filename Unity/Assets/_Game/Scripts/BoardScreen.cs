@@ -47,7 +47,7 @@ public sealed class BoardScreen : MonoBehaviour
         if (this == null) return; // the scene is gone
         rename.SetEnabled(Account.Current.Player != null);
         if (loaded) Fill(Leaderboard.Current.Board);
-        else note.text = "No connection. Please try again.";
+        else if (rows.childCount == 0) note.text = "No connection. Please try again.";
     }
 
     private void Fill(Board board)
