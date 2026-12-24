@@ -30,8 +30,8 @@ public sealed class RiderView : MonoBehaviour
     [SerializeField] private float maxLean = 25f, maxTurn = 35f;
 
     [Header("Menu pages")]
-    [Tooltip("Seconds the rider takes to turn from the camera to the track, and back.")]
-    [SerializeField] private float faceSeconds = 0.7f;
+    [Tooltip("Seconds the rider takes to turn from the camera to the track, and back. 0 is at once.")]
+    public float faceSeconds = 0.7f;
     [Tooltip("Degrees the rider turns for it. The figure stands sideways on the board, so a quarter turn shows their face.")]
     [SerializeField] private float faceDegrees = 90f;
 
@@ -122,7 +122,7 @@ public sealed class RiderView : MonoBehaviour
         Turn();
         Tilt(sim);
         // On real time, because the game's own time stands still on the menu pages.
-        facing = Mathf.MoveTowards(facing, FacesCamera ? 1f : 0f, Time.unscaledDeltaTime / Mathf.Max(faceSeconds, 0.01f));
+        facing = Mathf.MoveTowards(facing, FacesCamera ? 1f : 0f, faceSeconds > 0f ? Time.unscaledDeltaTime / faceSeconds : 1f);
         rider.rotation = Quaternion.Euler(tilt) * Quaternion.Euler(0f, faceDegrees * Mathf.SmoothStep(0f, 1f, facing), 0f);
 
         if (sim.Invulnerable <= 0) wasHit = false;

@@ -35,7 +35,7 @@ public sealed class FeelView : MonoBehaviour
     [SerializeField] private float menuPitch = 15f;
     [Tooltip("Degrees of the field of view. Less brings the rider closer.")]
     [SerializeField] private float menuView = 64f;
-    [Tooltip("Seconds the camera takes from the menu pages to the run's view, and back.")]
+    [Tooltip("Seconds the camera takes from the menu pages to the run's view, and back. 0 is at once.")]
     public float menuSeconds = 1f;
 
     [Header("Slow motion after a bail or crash")]
@@ -81,6 +81,7 @@ public sealed class FeelView : MonoBehaviour
                 // Time stands still from here on, so nothing would ease back to the middle.
                 lean = zoom = 0f;
                 cam.CancelDamping();
+                snow.Clear(); // or the last run's flakes would hang in the air
             }
         }
         foreach (GameEvent e in sim.Events) React(e);
@@ -101,7 +102,7 @@ public sealed class FeelView : MonoBehaviour
         float jolt = runner.Paused ? 0f : shake + Mathf.Max(0f, rush - 0.6f) * rushTremble;
         cam.Lens.Dutch = -lean * leanDegrees + Random.Range(-1f, 1f) * jolt * shakeDegrees;
         // On real time, because the game's own time stands still on the menu pages.
-        close = Mathf.MoveTowards(close, runner.Waiting ? 1f : 0f, real / Mathf.Max(menuSeconds, 0.01f));
+        close = Mathf.MoveTowards(close, runner.Waiting ? 1f : 0f, menuSeconds > 0f ? real / menuSeconds : 1f);
         float near = Mathf.SmoothStep(0f, 1f, close);
         cam.transform.localRotation = Quaternion.Slerp(angle, Quaternion.Euler(menuPitch, 0f, 0f), near);
         cam.Lens.FieldOfView = Mathf.Lerp(fov + zoom + rush * rushZoom, menuView, near);

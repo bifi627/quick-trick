@@ -107,6 +107,7 @@ public sealed class ContactTests
     private IEnumerator Play(params TrackObject[] track)
     {
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        Object.FindAnyObjectByType<RiderView>().faceSeconds = 0f; // the turn from the menu pages would count as a turn of the board
         Time.captureDeltaTime = 1f / 60f;
         runner = Object.FindAnyObjectByType<GameRunner>();
         rider = GameObject.Find("Rider").transform;
