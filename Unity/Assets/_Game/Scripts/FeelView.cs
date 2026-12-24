@@ -115,7 +115,7 @@ public sealed class FeelView : MonoBehaviour
             for (; sprayDue >= 1f; sprayDue--)
                 Emit(new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(0.5f, 2.5f), -3f), sparkColor);
         }
-        if (sim.State != RiderState.Ground || sim.Stumble > 0) return;
+        if (runner.Waiting || sim.State != RiderState.Ground || sim.Stumble > 0) return;
         float plume = speed.Rush * speed.strength.plume;
         sprayDue += (spray + carveSpray * Mathf.Abs(lean)) * (1f + 3f * plume) * dt;
         for (; sprayDue >= 1f; sprayDue--)
