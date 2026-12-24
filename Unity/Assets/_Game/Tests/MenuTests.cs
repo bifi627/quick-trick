@@ -399,6 +399,7 @@ public sealed class MenuTests
         yield return Press("endless");
         yield return Press("play");
         Assert.That((runner.Challenge, runner.Record.Seed, ui.Q<Label>("goals").text), Is.EqualTo(((Challenge)null, 7u, "")));
+        Assert.That(GameObject.Find("Finish"), Is.Null, "endless has no finish line");
         yield return Press("pause");
         Assert.That(Displayed("skip"), Is.False, "only a challenge can be skipped");
         yield return Press("resume");
@@ -417,8 +418,18 @@ public sealed class MenuTests
         yield return Press("quests");
         yield return Press("challenge-steer");
         Simulation run = runner.Sim;
-        while (run.State != RiderState.Over) // at once, instead of 23 seconds of virtual touches
+        void Ride() => // to the next coin; at once, instead of 23 seconds of virtual touches
             run.Step(((run.Objects.FirstOrDefault(o => o.Type == ObjectType.Coin && o.Z > run.Distance)?.X ?? run.X) - run.X) * 0.06);
+        while (run.GoalCounts[0] < 19) Ride();
+        yield return null;
+        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("19 / 20 coins"));
+        while (run.GoalCounts[0] < 20) Ride();
+        yield return null;
+        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("Get to the finish!"));
+        while (run.Distance < 400) Ride();
+        yield return null;
+        Assert.That(GameObject.Find("Finish").transform.position.z, Is.EqualTo(460f), "the line is where the run ends");
+        while (run.State != RiderState.Over) Ride();
         while (!runner.CanRestart) yield return null;
         yield return null;
         Assert.That((run.Completed, ui.Q<Label>("over-title").text, ui.Q<Button>("retry").text), Is.EqualTo((true, "DONE", "CONTINUE")));

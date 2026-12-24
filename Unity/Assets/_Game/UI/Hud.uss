@@ -7,7 +7,8 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 .heart { width: 56px; height: 56px; margin-right: 16px; border-radius: 28px; background-color: rgb(230, 60, 80); }
 .heart.lost { background-color: rgba(255, 255, 255, 0.25); }
 #score { position: absolute; top: 120px; left: 0; right: 0; font-size: 80px; -unity-text-align: upper-center; }
-#goals { position: absolute; top: 240px; left: 50%; translate: -50% 0; padding: 12px 32px; border-radius: 24px; font-size: 56px; background-color: rgba(20, 28, 42, 0.4); }
+#goals { position: absolute; top: 240px; left: 50%; translate: -50% 0; padding: 12px 20px; border-radius: 24px; font-size: 56px; background-color: rgba(20, 28, 42, 0.4); }
+#goals.good { color: rgb(120, 240, 140); }
 #goals.hide { display: none; }
 #pause { position: absolute; top: 110px; right: 36px; background-image: url("Pause.png"); } /* where the menu pages have their cog */
 #numbers { position: absolute; top: 258px; right: 48px; min-width: 220px; padding: 12px 24px; border-radius: 24px; background-color: rgba(20, 28, 42, 0.4); }

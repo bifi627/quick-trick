@@ -53,7 +53,9 @@ public sealed class Hud : MonoBehaviour
         distance.text = $"{(int)sim.Distance} m";
         for (int i = 0; i < hearts.childCount; i++) hearts[i].EnableInClassList("lost", i >= sim.Hearts);
 
-        goals.text = Goals(runner, onlyMissing: false, "\n");
+        bool toFinish = runner.Challenge != null && !double.IsInfinity(runner.Challenge.Rules.FinishAt) && Goals(runner, onlyMissing: true, "") == "";
+        goals.text = toFinish ? "Get to the finish!" : Goals(runner, onlyMissing: false, "\n");
+        goals.EnableInClassList("good", toFinish);
         goals.EnableInClassList("hide", runner.Challenge == null);
         ShowPrompt();
 
