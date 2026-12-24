@@ -9,6 +9,7 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 | `PUT /v1/player/name` with `{"name":"..."}` | yes | the same with the new name, or 400 with a sentence for the player in `detail` |
 | `POST /v1/tickets` with `{"board":"endless"}` or `"test"` | yes | `{"ticketId":"...","board":"endless","mode":"endless","challengeId":"","seed":123,"rulesVersion":2}` |
 | `PUT /v1/runs/<run id>` with `{"board":"...","version":"...","platform":"...","replay":"<base64>"}` | yes | `{"score":4711,"ranked":true}`: the server's score |
+| `GET /v1/boards/endless` or `/test` | yes | `{"me":{"place":62,"run":"<run id>"},"rows":[{"place":1,"name":"Dennis","tag":1000,"score":4711}, ...]}`; `me` is null without a ranked run |
 
 **Players.** The app signs in with Firebase Authentication, anonymously, and sends the ID token as `Authorization: Bearer`. The server checks signature, issuer, audience and expiry with ASP.NET's JWT bearer handling, which fetches Google's keys itself, and answers 401 otherwise. It keeps one row per Firebase uid. A new player has a generated name, so declining the name prompt needs no request. The tag shown after a name ("Dennis #1000") is the row's id: unique, never changes, starts at 1000. Names are not unique; their rules (2 to 16 letters, digits, spaces and `- _ .`) are in `PlayerName`. There is no word filter for now (decided on 23 December 2026: a simple word list refuses harmless names and is easy to get around). Endpoints for the app go into the `/v1` group in `Program.cs`, which demands a token, and get the player with `db.PlayerFor(user)`.
 
@@ -22,7 +23,9 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 
 If the end hash in the file differs from the server's, the run counts all the same with the server's score, and the log has a line `Replay mismatch: run ... ended ... there and ... here`. To look into it, save the run's `Replay` column as a file and run `tools/check-replay.cs`. If the server's replay does not even reach game over, the line is logged too, but the run is refused (decided on 24 December 2026), and only the phone still has the file.
 
-**Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for tickets and for uploads. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
+**Boards.** A board is not a table: it is the best ranked run of each player among the `Runs` with its `board` key, computed for each request (`Board.cs`). Of equal scores the one the server received first is ahead, so every player has their own place. `rows` holds the first 50 places and five players on each side of the asking one; with a gap between them, `place` jumps. The player ahead of me is the row with `me.place` - 1. `me.run` is the run that counts for me: the app compares it with the run it just sent to know whether that one was a new best. The index `IX_Runs_Board` holds all the query reads, so the replays stay untouched; measured on 24 December 2026 with 50,000 runs of 4,500 players: 15 ms.
+
+**Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for each of tickets, uploads and boards. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
 
 **Versioned paths.** Endpoints for the app start with `/v1` (`app.MapGroup("/v1")`, no package), because old versions of the app stay installed: a change they cannot handle becomes `/v2` beside `/v1`. `/health` is for Railway and for us and has no version. `RulesVersion` is something else: it says whether a run can be ranked.
 
@@ -52,6 +55,29 @@ A commit on `main` that touches `Server/`, `Game.Core/` or `Directory.Build.prop
 The game's release workflow has no part in this, and Railway's "Wait for CI" stays off: it waits for every workflow on the commit, so a failed Android release would block the server.
 
 On its very first start the log shows an error about the missing table `__EFMigrationsHistory`, and on every start `Cannot load library libgssapi_krb5.so.2` (Kerberos sign-in, which we do not use). Both are harmless.
+
+## Removing a name or a score
+
+Open a connection: in Railway, service `Postgres`, Variables, copy `DATABASE_PUBLIC_URL` (it contains the password), then
+
+```
+docker run --rm -it postgres:18-alpine psql "<DATABASE_PUBLIC_URL>"
+```
+
+The number after a name on the board is the player's id. Both changes show the next time somebody opens the board.
+
+- **A name**, here of player #1000. They can choose a new one in the app.
+
+  ```sql
+  UPDATE "Players" SET "Name" = 'Rider-' || "Id" WHERE "Id" = 1000;
+  ```
+
+- **A score.** Find the run, then take it off the board. The run stays stored, `true` brings it back, and the player's next best run takes its place. For all runs of a player, use `WHERE "PlayerId" = 1000` in the second statement.
+
+  ```sql
+  SELECT "Id", "Board", "Score", "ReceivedAt" FROM "Runs" WHERE "PlayerId" = 1000 AND "Ranked" ORDER BY "Score" DESC LIMIT 10;
+  UPDATE "Runs" SET "Ranked" = false WHERE "Id" = '<Id from the first statement>';
+  ```
 
 ## Railway setup
 

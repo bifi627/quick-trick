@@ -106,6 +106,7 @@ public partial class ServerTests
         (await Client(token).PutAsJsonAsync("/v1/player/name", new { name = "Dennis" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await Client(token).PostAsJsonAsync("/v1/tickets", new { board = "test" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await Client(token).PutAsJsonAsync($"/v1/runs/{Guid.NewGuid()}", new { board = "test" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Client(token).GetAsync("/v1/boards/test")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Test]

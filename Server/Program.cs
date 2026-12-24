@@ -38,5 +38,6 @@ var v1 = app.MapGroup("/v1").RequireAuthorization();
 v1.MapPlayer();
 v1.MapTickets();
 v1.MapRuns();
+v1.MapBoards();
 
 app.Run();
