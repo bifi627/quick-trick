@@ -2,7 +2,8 @@ using Game.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-/// <summary>The screen after a run: score, gap to the personal best, place on the leaderboard, what ended the run, the run's numbers, and the buttons.</summary>
+/// <summary>The screen after a run: score, gap to the personal best, place on the leaderboard, what ended the run, the run's numbers, and the buttons.
+/// After a challenge: whether it is done, what was missing, and the way on or back into it.</summary>
 [RequireComponent(typeof(UIDocument))]
 public sealed class EndScreen : MonoBehaviour
 {
@@ -49,14 +50,28 @@ public sealed class EndScreen : MonoBehaviour
         share.SetEnabled(runner.CanRestart);
         if (!over) return;
         if (shown != runner.Record) Fill(shown = runner.Record);
+        if (runner.Challenge != null) return;
         rank.text = runner.Counts ? Leaderboard.Current.LastRunNotice : ""; // the server's answer can come at any time
         next.text = "Next run - " + runner.NextRunNotice;
     }
 
-    private void Retry() => namePrompt.Before(runner.NextIsRanked, runner.Restart);
+    private void Retry()
+    {
+        if (runner.Challenge == null) namePrompt.Before(runner.NextIsRanked, runner.Restart);
+        else if (!runner.Sim.Completed) runner.Restart();
+        else if (Quests.After(runner.Challenge.Id) is Challenge following) runner.StartChallenge(following.Id);
+        else GetComponent<MenuPages>().Home();
+    }
 
     private void Fill(RunRecord run)
     {
+        screen.EnableInClassList("challenge", runner.Challenge != null);
+        retry.text = "RETRY";
+        if (runner.Challenge != null)
+        {
+            FillChallenge(runner.Sim);
+            return;
+        }
         bool best = runner.Counts && run.Score > runner.BestBefore;
         title.text = best ? "NEW BEST" : runner.Counts ? "RUN OVER" : "TEST RUN";
         title.EnableInClassList("good", best);
@@ -77,6 +92,15 @@ public sealed class EndScreen : MonoBehaviour
         Row("Perfect hits", $"{run.PerfectHits} of {run.Jumps}");
         Row("Clean / sloppy / bails", $"{run.Clean} / {run.Sloppy} / {run.Bails}");
         Row("Obstacles hit", run.Crashes);
+    }
+
+    private void FillChallenge(Simulation run)
+    {
+        string missing = Hud.Goals(runner, onlyMissing: true, ", ");
+        title.text = !run.Completed ? "NOT YET" : missing == "" ? "DONE" : "SKIPPED";
+        title.EnableInClassList("good", run.Completed);
+        why.text = run.Completed ? runner.Challenge.Name : run.Hearts <= 0 ? "Out of hearts" : "Only " + missing;
+        retry.text = run.Completed ? "CONTINUE" : "PLAY AGAIN";
     }
 
     private void Row(string name, object value)

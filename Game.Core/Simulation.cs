@@ -62,8 +62,11 @@ namespace Game.Core
         public double AirElapsed { get; private set; }
         public double AirTotal { get; private set; }
 
-        /// <summary>A quest run ended with all of its goals met. Never true after a game over.</summary>
+        /// <summary>A quest run ended with all of its goals met, or was skipped. Never true after a game over.</summary>
         public bool Completed { get; private set; }
+
+        /// <summary>How often each of the rules' goals has happened so far, in the same order.</summary>
+        public IReadOnlyList<int> GoalCounts => goalCounts;
 
         /// <summary>The ramp the rider is on, on the way up to its lip, or null.</summary>
         public TrackObject? Ramp { get; private set; }
@@ -109,8 +112,19 @@ namespace Game.Core
             for (int i = 0; i < goalCounts.Length; i++) met &= goalCounts[i] >= rules.Goals[i].Count;
             bool ends = double.IsInfinity(rules.FinishAt) ? met : Distance >= rules.FinishAt;
             if (!ends) return;
+            Finish(met);
+        }
+
+        /// <summary>Ends a quest run here as completed, whatever its goals say.</summary>
+        public void Skip()
+        {
+            if (State != RiderState.Over) Finish(true);
+        }
+
+        private void Finish(bool completed)
+        {
             State = RiderState.Over;
-            Completed = met;
+            Completed = completed;
             Events.Add(new GameEvent(EventType.Finish));
         }
 

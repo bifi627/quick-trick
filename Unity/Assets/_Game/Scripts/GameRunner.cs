@@ -47,16 +47,25 @@ public sealed class GameRunner : MonoBehaviour
     public float SteerZone => steerZone;
     /// <summary>Whether a place on the screen is on the pause button. Touches that start there are not the run's.</summary>
     public Func<Vector2, bool> OnPauseButton { get; set; }
-    /// <summary>True while a menu is open: time stands still and touches do not reach the run or its replay.</summary>
+    /// <summary>
+    /// True while time stands still and touches do not reach the run or its replay. Set by a menu that opens or closes.
+    /// A prompt holds the run apart from that, so a menu that closes over one does not start the run.
+    /// </summary>
     public bool Paused
     {
-        get => paused || Waiting;
+        get => InMenu || Prompt != null;
         set
         {
             if (value && !paused) LiftFingers();
             paused = value;
         }
     }
+    /// <summary>True while a menu holds the run, whether or not a prompt does too.</summary>
+    public bool InMenu => paused || Waiting;
+    /// <summary>The prompt that waits for its input, or null.</summary>
+    public Prompt Prompt { get; private set; }
+    /// <summary>What this run plays, or null in an endless run.</summary>
+    public Challenge Challenge { get; private set; }
     /// <summary>True while no run was started: on the menu pages. The scene shows a run that stands still and never counts.</summary>
     public bool Waiting { get; private set; }
     /// <summary>The player's choice: runs take no ticket and are not ranked. It holds until they choose again or the app closes.</summary>
@@ -69,7 +78,7 @@ public sealed class GameRunner : MonoBehaviour
     public string NextRunNotice => StartMetres > 0f ? "test: not ranked" : NextIsRanked || !CanRank ? Leaderboard.Current.NextRunNotice : "Practice: not ranked";
     /// <summary>For trying things out: the next run starts at the speed a normal run has after this many metres. Such a run is not saved.</summary>
     public float StartMetres { get; set; }
-    /// <summary>False for a run that started faster than normal.</summary>
+    /// <summary>False for a run that started faster than normal and for a quest run: it is not saved, not uploaded and never the best.</summary>
     public bool Counts { get; private set; }
     /// <summary>The running count of this run. Complete and saved once the run is over.</summary>
     public RunRecord Record { get; private set; }
@@ -79,6 +88,7 @@ public sealed class GameRunner : MonoBehaviour
     public bool CanRestart => Sim.State == RiderState.Over && overSeconds >= restartDelay;
 
     private bool paused;
+    private int promptsShown; // of this run's challenge
     private RunRecorder recorder; // the way into the rules for all of the player's inputs
     private bool replayable;
     private double accumulator;
@@ -128,12 +138,30 @@ public sealed class GameRunner : MonoBehaviour
         EnhancedTouchSupport.Disable();
     }
 
+    /// <summary>Plays again after the end: the same challenge, or an endless run on a new track.</summary>
     public void Restart()
     {
-        if (CanRestart) StartRun();
+        if (!CanRestart) return;
+        if (Challenge != null) StartChallenge(Challenge.Id);
+        else StartRun();
     }
 
-    /// <summary>Starts a run on a new random track, or on the given one, which is how a test gets a track it knows.</summary>
+    /// <summary>Starts a quest run.</summary>
+    public void StartChallenge(string id)
+    {
+        Counts = false;
+        Waiting = false;
+        Begin(new RunSetup { Mode = RunSetup.Quest, ChallengeId = id }, null);
+    }
+
+    /// <summary>Ends a quest run as completed. The end is then shown like any other.</summary>
+    public void Skip()
+    {
+        Prompt = null; // or time would stand still at the end screen
+        Sim.Skip();
+    }
+
+    /// <summary>Starts an endless run on a new random track, or on the given one, which is how a test gets a track it knows.</summary>
     public void StartRun(ITrackSource track = null)
     {
         Counts = StartMetres <= 0f;
@@ -149,12 +177,15 @@ public sealed class GameRunner : MonoBehaviour
 
     private void Begin(RunSetup setup, ITrackSource track)
     {
+        Challenge = setup.Mode == RunSetup.Quest ? Quests.Find(setup.ChallengeId) : null;
+        Prompt = null;
+        promptsShown = 0;
         Config = setup.CreateConfig();
-        Debug.Log($"Track seed {setup.Seed}, {(setup.TicketId == "" ? "no ticket" : "ticket " + setup.TicketId)}"); // rebuilds the same track when something looks wrong
+        Debug.Log(Challenge != null ? $"Challenge {Challenge.Id}" : $"Track seed {setup.Seed}, {(setup.TicketId == "" ? "no ticket" : "ticket " + setup.TicketId)}"); // rebuilds the same track when something looks wrong
         Record = new RunRecord { Seed = setup.Seed, Tricks = setup.Tricks, Version = Application.version };
         BestBefore = RunLog.Best;
         saved = false;
-        Sim = new Simulation(Config, track ?? setup.CreateTrack(Config));
+        Sim = new Simulation(Config, track ?? setup.CreateTrack(Config), setup.CreateRules());
         recorder = new RunRecorder(Sim, setup);
         down.Clear();
         moved.Clear();
@@ -191,8 +222,9 @@ public sealed class GameRunner : MonoBehaviour
                 recorder.Step(dragPerStep);
                 current = Snapshot();
                 currentPose = Pose();
+                if (ShowPrompt()) break;
             }
-            accumulator -= steps * Simulation.FixedStepSeconds;
+            accumulator = Prompt != null ? 0 : accumulator - steps * Simulation.FixedStepSeconds; // a prompt drops the rest of the frame
         }
         Record.Add(Sim.Events); // all from this frame: the list was cleared above
         if (Sim.State == RiderState.Over && !saved)
@@ -214,14 +246,43 @@ public sealed class GameRunner : MonoBehaviour
         body.localRotation = Quaternion.Slerp(previousPose, currentPose, alpha);
     }
 
+    /// <summary>Freezes the run if the rider has reached the place of the challenge's next prompt.</summary>
+    private bool ShowPrompt()
+    {
+        if (Challenge == null || promptsShown == Challenge.Prompts.Count || Sim.State == RiderState.Over) return false;
+        if (Sim.Distance < Challenge.Prompts[promptsShown].At) return false;
+        LiftFingers();
+        steerTouch = -1; // a finger that is down already has to make the input anew
+        Prompt = Challenge.Prompts[promptsShown++];
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the player has made the prompt's input. A steering finger is followed from where it was first seen, and that is
+    /// kept: once the prompt is gone, the whole drag reaches the rules.
+    /// </summary>
+    private bool PromptAnswered()
+    {
+        foreach (Touch touch in Touch.activeTouches)
+        {
+            if (touch.startScreenPosition.y > Screen.height * steerZone) { swiped.Add(touch.touchId); continue; }
+            if (touch.touchId != steerTouch) { steerTouch = touch.touchId; steerLastX = touch.screenPosition.x; }
+            return Mathf.Abs(touch.screenPosition.x - steerLastX) >= Screen.width * swipeMin;
+        }
+        steerTouch = -1;
+        return false;
+    }
+
     /// <summary>
     /// Adds this frame's steering to <see cref="pendingDrag"/> and queues swiped tricks.
     /// A touch that starts in the steering zone steers; one that starts above it can swipe one trick.
     /// </summary>
     private void ReadTouches()
     {
+        if (Prompt != null && !InMenu && PromptAnswered()) Prompt = null;
         if (Paused)
         {
+            if (!InMenu) return; // PromptAnswered has seen the fingers
             // A finger that stays down must not steer or swipe by what it moved meanwhile.
             steerTouch = -1;
             foreach (Touch touch in Touch.activeTouches) swiped.Add(touch.touchId);

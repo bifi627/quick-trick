@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -351,6 +352,171 @@ public sealed class MenuTests
         Assert.That((Shown("pause-screen"), runner.Paused), Is.EqualTo((false, true)));
         yield return Press("speed-close");
         Assert.That(runner.Paused, Is.False);
+    }
+
+    [UnityTest]
+    public IEnumerator A_challenge_has_its_own_rules_leaves_no_trace_and_is_played_again_when_not_met()
+    {
+        yield return Load();
+        yield return Press("quests");
+        Assert.That(Shown("quests-page") && !Shown("landing") && !Displayed("board-open"));
+        yield return Back();
+        Assert.That(Shown("landing") && !Shown("quests-page"), "back from the Quests page");
+        yield return Press("quests");
+        yield return Press("challenge-steer");
+        Assert.That((Shown("quests-page"), Displayed("hud"), runner.Waiting), Is.EqualTo((false, true, false)));
+        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("0 / 20 coins"));
+        yield return Steer(0.3f); // the first line of coins is at 0.3 and the second is not
+
+        Simulation run = runner.Sim;
+        ((List<TrackObject>)run.Objects).Add(new TrackObject(ObjectType.Rock, 0.3, 100, 0.085)); // the challenge itself has nothing to hit
+        while (runner.Record.Crashes == 0) yield return null;
+        yield return null;
+        Assert.That(run.Hearts, Is.EqualTo(runner.Config.Hearts), "costs no heart");
+        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("5 / 20 coins"));
+        Assert.That(new[] { Trick.Grab, Trick.SpinLeft, Trick.SpinRight, Trick.Flip }.Any(run.Allows), Is.False);
+        while (!runner.CanRestart) yield return null;
+        yield return null;
+        Assert.That(run.Distance, Is.InRange(460, 461), "ends at the finish line");
+        Assert.That(run.Completed, Is.False);
+        Assert.That((ui.Q<Label>("over-title").text, ui.Q<Label>("why").text), Is.EqualTo(("NOT YET", $"Only {run.GoalCounts[0]} / 20 coins")), "not the rock");
+        Assert.That(Displayed("final-score") || Displayed("stats") || Displayed("share") || Displayed("rank") || Displayed("board-open"), Is.False);
+        Assert.That(run.Score, Is.GreaterThan(400));
+        Assert.That((RunLog.Runs.Count, RunLog.Best, uploaded), Is.EqualTo((0, 0, (string)null)));
+
+        Assert.That(ui.Q<Button>("retry").text, Is.EqualTo("PLAY AGAIN"));
+        yield return Press("retry");
+        Assert.That(runner.Sim, Is.Not.SameAs(run));
+        Assert.That((runner.Challenge?.Id, runner.Waiting, Shown("over")), Is.EqualTo(("steer", false, false)));
+        Assert.That((runner.Sim.Speed, runner.Sim.Allows(Trick.Grab)), Is.EqualTo((20d, false)), "with its rules again");
+
+        // Endless afterwards is as ever: the ticket is still there, and the run counts.
+        yield return Press("pause");
+        yield return Press("abort");
+        yield return Press("abort");
+        Assert.That(Shown("quests-page") && runner.Waiting, "abort leads to the page the challenge came from");
+        yield return Back();
+        yield return Press("endless");
+        yield return Press("play");
+        Assert.That((runner.Challenge, runner.Record.Seed, ui.Q<Label>("goals").text), Is.EqualTo(((Challenge)null, 7u, "")));
+        Assert.That(FinishShown(), Is.False, "endless has no finish line");
+        yield return Press("pause");
+        Assert.That(Displayed("skip"), Is.False, "only a challenge can be skipped");
+        yield return Press("resume");
+        yield return Countdown();
+        while (!runner.CanRestart) yield return null;
+        yield return null;
+        Assert.That(ui.Q<Label>("over-title").text, Is.EqualTo("NEW BEST"), "a quest run was not one");
+        Assert.That((ui.Q<Button>("retry").text, Displayed("final-score"), RunLog.Runs.Count), Is.EqualTo(("RETRY", true, 1)));
+        Assert.That(Uploaded().Setup.TicketId, Is.EqualTo("t1"));
+    }
+
+    [UnityTest]
+    public IEnumerator A_challenge_that_is_met_or_skipped_leads_on()
+    {
+        yield return Load();
+        yield return Press("quests");
+        yield return Press("challenge-steer");
+        Simulation run = runner.Sim;
+        void Ride() => // to the next coin; at once, instead of 23 seconds of virtual touches
+            run.Step(((run.Objects.FirstOrDefault(o => o.Type == ObjectType.Coin && o.Z > run.Distance)?.X ?? run.X) - run.X) * 0.06);
+        yield return Steer(0.3f);
+        while (run.GoalCounts[0] < 19) Ride();
+        yield return null;
+        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("19 / 20 coins"));
+        while (run.GoalCounts[0] < 20) Ride();
+        yield return null;
+        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("Get to the finish!"));
+        while (run.Distance < 400) Ride();
+        yield return null;
+        Assert.That(GameObject.Find("Finish").transform.position.z, Is.EqualTo(460f), "the line is where the run ends");
+        Assert.That(FinishShown());
+        while (run.State != RiderState.Over) Ride();
+        while (!runner.CanRestart) yield return null;
+        yield return null;
+        Assert.That((run.Completed, ui.Q<Label>("over-title").text, ui.Q<Button>("retry").text), Is.EqualTo((true, "DONE", "CONTINUE")));
+        yield return Press("retry");
+        Assert.That(Shown("quests-page") && runner.Waiting && !Shown("over"), "it is the last one of its quest");
+        Assert.That((RunLog.Runs.Count, uploaded), Is.EqualTo((0, (string)null)));
+
+        yield return Press("challenge-steer");
+        while (runner.Prompt == null) yield return null; // the prompt holds the run, and must not hold its end
+        yield return Press("pause");
+        yield return Press("skip");
+        Assert.That((runner.Sim.Completed, Shown("pause-screen"), AudioListener.pause), Is.EqualTo((true, false, false)));
+        while (!runner.CanRestart) yield return null;
+        yield return null;
+        Assert.That((ui.Q<Label>("over-title").text, ui.Q<Button>("retry").text), Is.EqualTo(("SKIPPED", "CONTINUE")));
+        yield return Press("retry");
+        Assert.That(Shown("quests-page") && runner.Waiting);
+    }
+
+    [UnityTest]
+    public IEnumerator A_prompt_holds_the_run_through_a_pause_until_its_input_is_made_and_that_input_steers()
+    {
+        yield return Load();
+        yield return Press("quests");
+        yield return Press("challenge-steer");
+        while (runner.Prompt == null) yield return null;
+        yield return null;
+        Assert.That(runner.Sim.Distance, Is.InRange(10, 11));
+        Assert.That(Shown("prompt"));
+        Assert.That(ui.Q<Label>("prompt-line").text, Is.EqualTo(runner.Challenge.Prompts[0].Line));
+        Assert.That(ui.Q("finger").worldBound.yMin, Is.GreaterThan(ui.Q("steer-line").worldBound.center.y), "in the steering zone");
+        float finger = ui.Q("finger").worldBound.x;
+        ulong still = runner.Sim.StateHash();
+        void Holds(string why) => Assert.That((runner.Paused, runner.Sim.StateHash()), Is.EqualTo((true, still)), why);
+
+        // Neither a tap in the zone nor a drag above it is the input.
+        yield return Touch(1, TouchPhase.Began, At(0.5f, 0.1f));
+        yield return Touch(1, TouchPhase.Ended, At(0.5f, 0.1f));
+        yield return Touch(2, TouchPhase.Began, At(0.5f, 0.6f));
+        yield return Touch(2, TouchPhase.Moved, At(0.8f, 0.6f));
+        yield return Touch(2, TouchPhase.Ended, At(0.8f, 0.6f));
+        yield return null;
+        Holds("other touches");
+        Assert.That(ui.Q("finger").worldBound.x, Is.Not.EqualTo(finger), "the finger moves while time stands still");
+
+        yield return Press("pause");
+        Assert.That(Shown("pause-screen") && !Shown("prompt"));
+        yield return Touch(3, TouchPhase.Began, At(0.5f, 0.1f)); // the right input at the wrong time; the finger stays down
+        yield return Touch(3, TouchPhase.Moved, At(0.9f, 0.1f));
+        yield return Press("resume");
+        yield return null;
+        Assert.That(!Shown("pause-screen") && Shown("prompt"), "back to the prompt, without a countdown");
+        Holds("the drag during the pause");
+        SendToBackground();
+        yield return null;
+        Assert.That(Shown("pause-screen"), "the background pauses during a prompt too");
+        yield return Back();
+        Assert.That(!Shown("pause-screen") && Shown("prompt"), "the back gesture closes the pause");
+        yield return Press("speed-open");
+        yield return Press("speed-close");
+        Holds("the pauses");
+
+        yield return Touch(3, TouchPhase.Moved, At(0.8f, 0.1f)); // the same finger, 0.1 to the left of where the pause left it
+        yield return null;
+        Assert.That((runner.Paused, runner.Prompt, Shown("prompt")), Is.EqualTo((false, (Prompt)null, false)));
+        for (int i = 0; i < 30; i++) yield return null;
+        Assert.That(runner.Sim.Distance, Is.GreaterThan(20));
+        Assert.That(runner.Sim.X, Is.EqualTo(-0.26).Within(0.01), "all of the drag counts: 0.1 screens are 0.2 half-widths, times 1.3");
+
+        // A pause after the prompt counts down as ever.
+        yield return Press("pause");
+        still = runner.Sim.StateHash();
+        yield return Press("resume");
+        yield return Countdown();
+    }
+
+    private static bool FinishShown() => GameObject.Find("Finish").GetComponentsInChildren<Renderer>().Any(r => r.enabled);
+
+    /// <summary>Waits for the prompt and drags the rider to this place.</summary>
+    private IEnumerator Steer(float x)
+    {
+        while (runner.Prompt == null) yield return null;
+        yield return Touch(9, TouchPhase.Began, At(0.5f, 0.1f));
+        yield return Touch(9, TouchPhase.Moved, At(0.5f + x / 1.3f / 2f, 0.1f));
+        yield return Touch(9, TouchPhase.Ended, At(0.5f + x / 1.3f / 2f, 0.1f));
     }
 
     [UnityTest]
