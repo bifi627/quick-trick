@@ -14,7 +14,7 @@ public sealed class MenuPages : MonoBehaviour
     [SerializeField] private RiderView rider;
 
     private VisualElement hud, landing, mode, corner, board;
-    private Button endless, play, ranked, practice, home;
+    private Button endless, modeBack, play, ranked, practice, home;
     private Label note;
     private bool modeChosen; // false: the landing page
 
@@ -28,11 +28,13 @@ public sealed class MenuPages : MonoBehaviour
         board = root.Q("board-open"); // BoardScreen opens the list
         note = root.Q<Label>("kind-note");
         endless = root.Q<Button>("endless");
+        modeBack = root.Q<Button>("mode-back");
         play = root.Q<Button>("play");
         ranked = root.Q<Button>("ranked");
         practice = root.Q<Button>("practice");
         home = root.Q<Button>("home");
         endless.clicked += ChooseMode;
+        modeBack.clicked += LeaveMode;
         play.clicked += Play;
         ranked.clicked += ChooseRanked;
         practice.clicked += ChoosePractice;
@@ -42,6 +44,7 @@ public sealed class MenuPages : MonoBehaviour
     private void OnDisable()
     {
         endless.clicked -= ChooseMode;
+        modeBack.clicked -= LeaveMode;
         play.clicked -= Play;
         ranked.clicked -= ChooseRanked;
         practice.clicked -= ChoosePractice;
@@ -83,6 +86,8 @@ public sealed class MenuPages : MonoBehaviour
 
     private void ChooseMode() => modeChosen = true;
 
+    private void LeaveMode() => modeChosen = false;
+
     private void ChooseRanked() => runner.Practice = false;
 
     private void ChoosePractice()
@@ -105,7 +110,7 @@ public sealed class MenuPages : MonoBehaviour
         else if (test.Shown) test.Close();
         else if (runner.CanRestart) Home();
         else if (!runner.Waiting) GetComponent<PauseScreen>().Back();
-        else if (modeChosen) modeChosen = false;
+        else if (modeChosen) LeaveMode();
         else Application.Quit();
     }
 }

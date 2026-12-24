@@ -57,6 +57,7 @@ Button:active { background-color: rgb(90, 115, 150); }
 #endless-title { font-size: 96px; }
 #kind Button.chosen { background-color: rgb(150, 210, 255); color: rgb(20, 28, 42); }
 #kind-note { height: 64px; }
+#mode-back { position: absolute; top: 110px; left: 36px; background-image: url("Back.png"); }
 
 #corner { display: none; position: absolute; top: 110px; right: 36px; flex-direction: row; }
 #corner.show { display: flex; }

@@ -101,6 +101,9 @@ public sealed class MenuTests
         Assert.That(Displayed("board-open"));
         yield return Back();
         Assert.That(Shown("landing") && !Shown("mode"), "back from the mode page");
+        yield return Press("endless");
+        yield return Press("mode-back");
+        Assert.That(Shown("landing") && !Shown("mode"), "the back button does the same");
 
         yield return Press("endless");
         yield return Press("settings-open");
