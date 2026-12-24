@@ -2,7 +2,7 @@
 
 The words this project uses for runs, quests and tasks, agreed with Dennis in December 2026. When code, docs, issues or pull requests talk about runs, quests and tasks, they use these words with exactly these meanings. The rules' own words (clean, sloppy, bail, combo, multiplier) are defined in `docs/design/rules-spec.md`.
 
-Quest mode is being built under issue #16: one challenge can be played so far, and nothing is saved or unlocked yet. Tasks are defined here and not planned yet.
+Quest mode is being built under issue #16: the tutorial teaches everything up to Grab, and progress is saved. Tasks are defined here and not planned yet.
 
 | Term | Meaning |
 | --- | --- |
@@ -12,17 +12,19 @@ Quest mode is being built under issue #16: one challenge can be played so far, a
 | **Predefined track** | A track that is the same for every player: a map, or a generated track with a fixed seed. |
 | **Goal** | One countable condition over what happens in runs: "collect 10 coins", "land 5 clean Grabs", "bank 3,000 points". The building block of challenges and tasks. |
 | **Challenge** | A single run on a predefined track with one or more goals. All goals must be met in that run, otherwise the player plays it again. `RunSetup.ChallengeId` is the field for the challenge a quest run plays. Each challenge sets its own rules: hearts, allowed tricks, speed. The track is predefined so that the challenge is the same for every player. |
-| **Quest** | An ordered series of challenges with a reward at the end. A quest opens when the one before it is done. |
+| **Quest** | An ordered series of challenges that may give a reward. A quest opens when the one before it is finished. Only a tutorial can be skipped. |
 | **Task** | A goal with a scope (within one run, or across runs) and a reward. Not tied to a track; counts in endless runs only. Examples: 50 Grabs in one run, 200 coins across runs. |
-| **Reward** | What a finished quest or task gives. The only kind so far is a trick unlock, given by quests. What a task rewards is not decided. |
+| **Tutorial** | A quest that gates a feature of the app and can be skipped as a whole after a confirming tap. A skipped tutorial counts as finished. The first one gates Endless. |
+| **Reward** | What a finished quest or task gives. The kind planned is a trick unlock; no quest gives one yet. What a task rewards is not decided. |
 | **Prompt** | The hint inside a challenge at the moment an input is needed: one line and a gesture, with the game frozen until the player does it. Not a card to read. |
 
 ## How they fit together
 
 ```
-Quest      = Challenge, Challenge, ... -> Reward
+Quest      = Challenge, Challenge, ... (-> Reward)
+Tutorial   = Quest that gates a feature
 Challenge  = predefined Track + rules + Goal, Goal, ... (+ Prompts)
 Task       = Goal + scope + Reward
 ```
 
-The guided start is the first quest. "Lesson" and "tutorial" are not terms here: a challenge that teaches something is still a challenge.
+The guided start is the first tutorial. "Lesson" is not a term here: a challenge that teaches something is still a challenge.

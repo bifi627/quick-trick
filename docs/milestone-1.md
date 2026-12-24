@@ -8,9 +8,9 @@ This is not a port of the prototype. It is the first five minutes of the real ga
 
 ## In scope
 
-1. **Guided start.** Steering first, then a first ramp, then one trick, each taught by doing it, with no text cards to read.
+1. **Guided start.** The tutorial quest: steering, then obstacles, then ramps, then the tricks one by one, each taught by doing it, with no text cards to read.
 2. **Core loop.** Steer, ramp, air budget, tricks, clean / sloppy / bail landings, hearts, multiplier, coins, rocks, trees and barriers.
-3. **Trick unlocks.** The player starts with no tricks or one, and earns the others (Grab, Spin, Flip) over the first few runs. This is the tutorial and the first piece of progression at the same time.
+3. **Progression.** Endless opens when the tutorial is finished or skipped, with all tricks. (Changed by Dennis on 25 December 2026; the first plan was to unlock tricks over the first runs.)
 4. **One zone from hand-built chunks.** A set of authored track pieces stitched together in varied order, with difficulty rising through denser and harder chunks, not through speed alone.
 5. **A leaderboard.** Simple: a name, a score, a list.
 6. **Run records.** Each finished run stores length, score, bails, crashes, control layout and unlocked tricks, in a form that can be exported or sent, so the next playtest produces numbers.
@@ -64,9 +64,9 @@ Each step ends with something that runs. Follow `docs/learning-guide.md` through
 
 *Done when:* two runs in a row feel visibly different, and the generator runs in tests.
 
-### 4. Guided start and unlocks
+### 4. Guided start
 
-**Changed (Dennis, December 2026): the guided start is the first quest of a quest mode beside endless, and tricks are quest rewards.** The player learns in a series of challenges on predefined tracks, not in a stretch at the start of the first endless run, and further tricks unlock by finishing the next quest, not by goals in endless runs. The words are in `docs/glossary.md`, the plan in issues #16 and #17. Of the original list below, "Persist progress locally" and the *Done when* still hold; the other three points are replaced.
+**Changed (Dennis, December 2026): the guided start is the first quest of a quest mode beside endless, and endless opens when it is finished.** The player learns in a series of challenges on predefined tracks, not in a stretch at the start of the first endless run, and no trick is locked in an endless run. The words are in `docs/glossary.md`, the plan in issue #16. Of the original list below, "Persist progress locally" and the *Done when* still hold; the other three points are replaced.
 
 - First run: a short scripted stretch. Steer around one rock. Go over one ramp with no trick available. Then the first trick is handed over and the next ramp asks for it, with the input shown on screen at that moment.
 - Further tricks unlock after simple goals in the following runs, each introduced on its own ramp.
@@ -91,7 +91,7 @@ Each step ends with something that runs. Follow `docs/learning-guide.md` through
 ### 7. Simulated player groups
 
 - Port the group definitions from `reference/playtest/playtest.js` to tests against `Game.Core` and store a first baseline.
-- They will need adapting to chunks and unlocks. Keep the groups and their meaning stable; that continuity is what makes them useful.
+- They will need adapting to chunks. Keep the groups and their meaning stable; that continuity is what makes them useful.
 
 ### 8. Distribution
 
