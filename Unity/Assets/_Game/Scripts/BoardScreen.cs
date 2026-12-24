@@ -1,14 +1,14 @@
 using UnityEngine;
 using UnityEngine.UIElements;
 
-/// <summary>The leaderboard as a list, opened from the end screen: the top, and the players around me. The name can be changed here.</summary>
-[RequireComponent(typeof(UIDocument), typeof(NamePrompt))]
+/// <summary>The leaderboard as a list, opened with the pedestal icon: the top, and the players around me.</summary>
+[RequireComponent(typeof(UIDocument))]
 public sealed class BoardScreen : MonoBehaviour
 {
     private VisualElement screen;
     private ScrollView rows;
     private Label note;
-    private Button open, close, rename;
+    private Button open, close;
 
     private void OnEnable()
     {
@@ -18,22 +18,19 @@ public sealed class BoardScreen : MonoBehaviour
         note = root.Q<Label>("board-note");
         open = root.Q<Button>("board-open");
         close = root.Q<Button>("board-close");
-        rename = root.Q<Button>("board-name");
         open.clicked += Open;
         close.clicked += Close;
-        rename.clicked += Rename;
     }
 
     private void OnDisable()
     {
         open.clicked -= Open;
         close.clicked -= Close;
-        rename.clicked -= Rename;
     }
 
-    private void Close() => screen.RemoveFromClassList("show");
+    public bool Shown => screen.ClassListContains("show");
 
-    private void Rename() => GetComponent<NamePrompt>().Ask(Open); // the list again, with the new name
+    public void Close() => screen.RemoveFromClassList("show");
 
     private async void Open()
     {
@@ -41,11 +38,8 @@ public sealed class BoardScreen : MonoBehaviour
         screen.AddToClassList("show");
         rows.Clear();
         note.text = "Loading ...";
-        rename.SetEnabled(false);
-        if (Account.Current.Player == null) await Account.Current.Connect(); // for the name
         bool loaded = await Leaderboard.Current.FetchBoard();
         if (this == null) return; // the scene is gone
-        rename.SetEnabled(Account.Current.Player != null);
         if (loaded) Fill(Leaderboard.Current.Board);
         else if (rows.childCount == 0) note.text = "No connection. Please try again.";
     }

@@ -45,8 +45,16 @@ public sealed class GameRunner : MonoBehaviour
     public float SlopeHalfWidth => slopeHalfWidth;
     /// <summary>True while a menu is open: time stands still and touches do not steer.</summary>
     public bool Paused { get => paused || Waiting; set => paused = value; }
-    /// <summary>True from the start of the app to the first run. The scene shows a run that stands still and never counts.</summary>
+    /// <summary>True while no run was started: on the menu pages. The scene shows a run that stands still and never counts.</summary>
     public bool Waiting { get; private set; }
+    /// <summary>The player's choice: runs take no ticket and are not ranked. It holds until they choose again or the app closes.</summary>
+    public bool Practice { get; set; }
+    /// <summary>True if the next run can be a ranked one, whatever the player chose.</summary>
+    public bool CanRank => StartMetres <= 0f && Leaderboard.Current.HasTicket;
+    /// <summary>True if the next run will be a ranked one.</summary>
+    public bool NextIsRanked => CanRank && !Practice;
+    /// <summary>What to tell the player before a run: whether it will be ranked, and if not, why.</summary>
+    public string NextRunNotice => StartMetres > 0f ? "test: not ranked" : NextIsRanked || !CanRank ? Leaderboard.Current.NextRunNotice : "Practice: not ranked";
     /// <summary>For trying things out: the next run starts at the speed a normal run has after this many metres. Such a run is not saved.</summary>
     public float StartMetres { get; set; }
     /// <summary>False for a run that started faster than normal.</summary>
@@ -84,6 +92,12 @@ public sealed class GameRunner : MonoBehaviour
         // Android renders at 30 fps unless told otherwise (checked: Application.targetFrameRate, Unity 6000.6 docs).
         Application.targetFrameRate = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
 
+        ShowWaiting();
+    }
+
+    /// <summary>Back to standing still for the menu pages. A run that was not over is dropped.</summary>
+    public void ShowWaiting()
+    {
         Begin(new RunSetup { Seed = RandomSeed() }, null); // no ticket: there may be none yet, and it is for a run that is played
         Waiting = true;
     }
@@ -111,8 +125,8 @@ public sealed class GameRunner : MonoBehaviour
     public void StartRun(ITrackSource track = null)
     {
         Counts = StartMetres <= 0f;
-        // A new track every run. Only a run that will be uploaded may use up a ticket.
-        RunSetup setup = Counts && track == null
+        // A new track every run. Only a run that can be ranked may use up a ticket.
+        RunSetup setup = Counts && !Practice && track == null
             ? Leaderboard.Current.NextRun()
             : new RunSetup { Seed = RandomSeed(), StartMetres = Math.Max(0f, StartMetres) };
         Waiting = false;
@@ -175,7 +189,7 @@ public sealed class GameRunner : MonoBehaviour
             Record.Finish(Sim);
             Record.Date = DateTime.UtcNow.ToString("s") + "Z";
             if (Counts) RunLog.Add(Record, replayable ? recorder.Replay : null);
-            if (Counts && replayable) Leaderboard.Current.Add(recorder.Replay);
+            if (Counts && replayable) Leaderboard.Current.Add(recorder.Replay, Practice);
         }
         if (Time.unscaledTime >= nextSync)
         {

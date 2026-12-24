@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 /// <summary>
 /// A test menu to try the speed effects on the phone: one button per effect that steps through its strengths, and the speed a run starts at.
-/// The run stands still while it is open. Seven quick taps on the version on the end screen show or hide its button, and the phone
+/// The run stands still while it is open. Seven quick taps on the version in the settings show or hide its button, and the phone
 /// remembers that; until then it is hidden in copies installed from a store. The settings are not remembered after the app closes.
 /// </summary>
 [RequireComponent(typeof(UIDocument), typeof(NamePrompt))]
@@ -43,6 +43,7 @@ public sealed class SpeedMenu : MonoBehaviour
         Row("Start speed as at", new[] { 0f, 1000f, 2000f, 3000f }, m => $"{m:0} m", () => runner.StartMetres,
             v => runner.StartMetres = v);
         panel.Add(new Button(() => Show(false)) { name = "speed-close", text = "PLAY" });
+        startBefore = runner.StartMetres;
         Show(false);
     }
 
@@ -53,6 +54,10 @@ public sealed class SpeedMenu : MonoBehaviour
         panel.RemoveFromHierarchy();
         runner.Paused = false;
     }
+
+    public bool Shown => panel.style.display == DisplayStyle.Flex;
+
+    public void Close() => Show(false);
 
     private static bool Available
     {
@@ -72,18 +77,23 @@ public sealed class SpeedMenu : MonoBehaviour
 
     private void Show(bool shown)
     {
+        if (!shown && runner.StartMetres != startBefore)
+        {
+            // The menu stays open under the name prompt, which can be left without an answer.
+            GetComponent<NamePrompt>().Before(runner.NextIsRanked, StartRun);
+            return;
+        }
         panel.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
         open.style.display = shown || !Available ? DisplayStyle.None : DisplayStyle.Flex;
         if (shown) startBefore = runner.StartMetres;
-        if (shown || runner.StartMetres == startBefore) runner.Paused = shown;
-        else if (runner.StartMetres > 0f) StartRun();
-        else GetComponent<NamePrompt>().Before(StartRun); // back to a run that can be ranked; the old one stands still meanwhile
+        runner.Paused = shown;
     }
 
     private void StartRun()
     {
         runner.StartRun();
-        runner.Paused = false;
+        startBefore = runner.StartMetres;
+        Show(false);
     }
 
     private void Effect(string label, Func<float> get, Action<float> set) =>

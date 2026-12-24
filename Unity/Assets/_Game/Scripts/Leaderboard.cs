@@ -33,7 +33,7 @@ public sealed class Leaderboard
     private Ticket ticket; // for the next run, null while there is none
     private Task fetching, uploading;
     private string lastRun;            // the id of the run that ended last in this session
-    private bool lastRanked, added;    // added: a run came in while the others were being uploaded
+    private bool lastRanked, lastPractice, added; // added: a run came in while the others were being uploaded
     private RunState lastState;
     private int boardWanted, boardHad; // counted up when the board may have changed, and which count the one we have is of
 
@@ -55,9 +55,12 @@ public sealed class Leaderboard
         Try(() => { if (File.Exists(ticketFile)) ticket = Account.Parse<Ticket>(File.ReadAllText(ticketFile)); });
     }
 
+    /// <summary>True if <see cref="NextRun"/> would be a ranked one.</summary>
+    public bool HasTicket => Usable(ticket);
+
     /// <summary>What to tell the player before a run: whether <see cref="NextRun"/> would be a ranked one.</summary>
     public string NextRunNotice =>
-        Usable(ticket) ? "Ranked"
+        HasTicket ? "Ranked"
         : Outdated ? "Update needed: not ranked"
         : fetching is { IsCompleted: false } ? "Connecting ..."
         : "Offline: not ranked";
@@ -70,7 +73,7 @@ public sealed class Leaderboard
             bool ranked = lastRanked && lastState != RunState.Refused;
             if (ranked && lastState == RunState.Waiting)
                 return uploading is { IsCompleted: false } ? "Sending your run ..." : "Not sent yet: your place comes with the connection";
-            string why = ranked ? "" : Outdated ? "Not ranked: update needed\n" : lastRanked ? "Not ranked: the server refused the run\n" : "Not ranked: no connection at the start\n";
+            string why = ranked ? "" : lastPractice ? "Practice: not ranked\n" : Outdated ? "Not ranked: update needed\n" : lastRanked ? "Not ranked: the server refused the run\n" : "Not ranked: no connection at the start\n";
             if (Board == null || boardHad != boardWanted) return ranked ? "Your run is stored" : why.TrimEnd();
             if (Board.Mine is not Row mine) return why + "No ranked run yet";
 
@@ -102,7 +105,8 @@ public sealed class Leaderboard
     }
 
     /// <summary>Keeps a finished run until the server has it.</summary>
-    public void Add(Replay replay)
+    /// <param name="practice">The player chose not to be ranked. Only for the words on the end screen: the run is unranked because it has no ticket.</param>
+    public void Add(Replay replay, bool practice = false)
     {
         var upload = new Upload
         {
@@ -110,6 +114,7 @@ public sealed class Leaderboard
         };
         lastRun = Guid.NewGuid().ToString();
         lastRanked = replay.Setup.TicketId != "";
+        lastPractice = practice;
         lastState = RunState.Waiting;
         added = true;
         boardWanted++;

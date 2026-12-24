@@ -119,7 +119,6 @@ public sealed class TrickAndHudTests
         Assert.That(ui.Q<Label>("distance").text, Is.EqualTo(runner.Record.Metres + " m"));
         Assert.That(ui.Q<Label>("over-title").text, Is.EqualTo("RUN OVER"), "no new best");
         Assert.That(ui.Q("stats").childCount, Is.GreaterThan(5));
-        Assert.That(ui.Q<Button>("version").text, Is.EqualTo("Version " + Application.version), "a tester can name the build");
         Assert.That(File.ReadAllLines(logFile), Has.Length.EqualTo(3), "the run was saved, once");
         RunLog.FilePath = logFile; // read it again from disk
         Assert.That(RunLog.Runs, Has.Count.EqualTo(2), "the broken line is skipped");
@@ -154,10 +153,13 @@ public sealed class TrickAndHudTests
 
         for (float t = 0; t < 1f; t += Time.deltaTime) yield return null; // game time: slow motion runs after the last crash
         float volume = AudioListener.volume;
+        yield return Press(ui.Q("settings-open"));
+        Assert.That(ui.Q<Button>("version").text, Is.EqualTo("Version " + Application.version), "a tester can name the build");
         yield return Press(ui.Q("sound"));
         Assert.That(AudioListener.volume, Is.EqualTo(1f - volume), "the sound button switches");
         yield return Press(ui.Q("sound"));
         Assert.That(AudioListener.volume, Is.EqualTo(volume));
+        yield return Press(ui.Q("settings-close"));
         yield return Tap();
         Assert.That(runner.Sim, Is.SameAs(ended), "a tap beside the buttons does nothing");
         yield return Press(ui.Q("retry"));
