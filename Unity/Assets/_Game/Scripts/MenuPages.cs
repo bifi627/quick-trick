@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 /// Also shows the icons top right, which the end screen shares, and answers Android's back gesture.
 /// </summary>
 [RequireComponent(typeof(UIDocument), typeof(NamePrompt), typeof(SettingsPanel))]
-[RequireComponent(typeof(BoardScreen), typeof(SpeedMenu))]
+[RequireComponent(typeof(BoardScreen), typeof(SpeedMenu), typeof(PauseScreen))]
 public sealed class MenuPages : MonoBehaviour
 {
     [SerializeField] private GameRunner runner;
@@ -56,10 +56,11 @@ public sealed class MenuPages : MonoBehaviour
     private void LateUpdate()
     {
         bool waiting = runner.Waiting;
-        hud.EnableInClassList("hide", waiting);
+        bool over = runner.Sim.State == Game.Core.RiderState.Over;
+        hud.EnableInClassList("hide", waiting || over);
         landing.EnableInClassList("show", waiting && !modeChosen);
         mode.EnableInClassList("show", waiting && modeChosen);
-        corner.EnableInClassList("show", waiting || runner.Sim.State == Game.Core.RiderState.Over);
+        corner.EnableInClassList("show", waiting || over);
         corner.SetEnabled(waiting || runner.CanRestart); // a late steering tap must not open anything
         board.EnableInClassList("hide", waiting && !modeChosen);
 
@@ -89,7 +90,7 @@ public sealed class MenuPages : MonoBehaviour
 
     private void Play() => GetComponent<NamePrompt>().Before(runner.NextIsRanked, () => runner.StartRun());
 
-    /// <summary>One step back from whatever is on top. From the landing page it leaves the app; during a run it does nothing yet.</summary>
+    /// <summary>One step back from whatever is on top. From the landing page it leaves the app; during a run it pauses.</summary>
     private void Back()
     {
         var prompt = GetComponent<NamePrompt>();
@@ -101,7 +102,7 @@ public sealed class MenuPages : MonoBehaviour
         else if (list.Shown) list.Close();
         else if (test.Shown) test.Close();
         else if (runner.CanRestart) Home();
-        else if (!runner.Waiting) return;
+        else if (!runner.Waiting) GetComponent<PauseScreen>().Back();
         else if (modeChosen) modeChosen = false;
         else Application.Quit();
     }

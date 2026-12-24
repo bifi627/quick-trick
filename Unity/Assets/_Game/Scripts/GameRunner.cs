@@ -43,8 +43,20 @@ public sealed class GameRunner : MonoBehaviour
     /// <summary>The numbers of this run. To read only: the rules work on their own copy.</summary>
     public GameConfig Config { get; private set; }
     public float SlopeHalfWidth => slopeHalfWidth;
-    /// <summary>True while a menu is open: time stands still and touches do not steer.</summary>
-    public bool Paused { get => paused || Waiting; set => paused = value; }
+    /// <summary>Share of the screen height, from the bottom, where a touch steers.</summary>
+    public float SteerZone => steerZone;
+    /// <summary>Whether a place on the screen is on the pause button. Touches that start there are not the run's.</summary>
+    public Func<Vector2, bool> OnPauseButton { get; set; }
+    /// <summary>True while a menu is open: time stands still and touches do not reach the run or its replay.</summary>
+    public bool Paused
+    {
+        get => paused || Waiting;
+        set
+        {
+            if (value && !paused) LiftFingers();
+            paused = value;
+        }
+    }
     /// <summary>True while no run was started: on the menu pages. The scene shows a run that stands still and never counts.</summary>
     public bool Waiting { get; private set; }
     /// <summary>The player's choice: runs take no ticket and are not ranked. It holds until they choose again or the app closes.</summary>
@@ -166,7 +178,7 @@ public sealed class GameRunner : MonoBehaviour
         ReadTouches();
         if (Sim.State == RiderState.Over) overSeconds += Time.deltaTime;
 
-        accumulator += Mathf.Min(Time.deltaTime, MaxFrameSeconds);
+        if (!Paused) accumulator += Mathf.Min(Time.deltaTime, MaxFrameSeconds); // the time scale follows a frame later
         int steps = (int)(accumulator / Simulation.FixedStepSeconds);
         if (steps > 0)
         {
@@ -208,16 +220,19 @@ public sealed class GameRunner : MonoBehaviour
     /// </summary>
     private void ReadTouches()
     {
-        NoteFingers();
         if (Paused)
         {
-            steerTouch = -1; // a finger that stays down must not steer by what it moved meanwhile
+            // A finger that stays down must not steer or swipe by what it moved meanwhile.
+            steerTouch = -1;
+            foreach (Touch touch in Touch.activeTouches) swiped.Add(touch.touchId);
             return;
         }
+        NoteFingers();
         bool steering = false;
         foreach (Touch touch in Touch.activeTouches)
         {
             if (touch.began) swiped.Remove(touch.touchId);
+            if (OnPauseButton?.Invoke(touch.startScreenPosition) == true) continue;
             if (touch.startScreenPosition.y > Screen.height * steerZone)
             {
                 // One trick per touch, as soon as the finger has travelled far enough and the rules accept it.
@@ -244,6 +259,7 @@ public sealed class GameRunner : MonoBehaviour
     {
         foreach (Touch touch in Touch.activeTouches)
         {
+            if (OnPauseButton?.Invoke(touch.startScreenPosition) == true) continue;
             int finger = touch.finger.index;
             bool steers = touch.startScreenPosition.y <= Screen.height * steerZone;
             if (down.Add(touch.touchId)) recorder.Note(InputKind.FingerDown, finger, steers); // not touch.began: a finger may be held from before the run
@@ -254,6 +270,15 @@ public sealed class GameRunner : MonoBehaviour
             down.Remove(touch.touchId);
             moved.Remove(touch.touchId);
         }
+    }
+
+    /// <summary>For the replay a pause lifts all fingers. One that is still down afterwards goes down anew.</summary>
+    private void LiftFingers()
+    {
+        foreach (Touch touch in Touch.activeTouches)
+            if (down.Contains(touch.touchId)) recorder.Note(InputKind.FingerUp, touch.finger.index, touch.startScreenPosition.y <= Screen.height * steerZone);
+        down.Clear();
+        moved.Clear();
     }
 
     /// <summary>Up is Grab, left and right spin that way, down is Flip. Null while the finger has moved less than <paramref name="min"/>.</summary>
