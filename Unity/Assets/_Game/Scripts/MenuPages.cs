@@ -11,6 +11,7 @@ using UnityEngine.UIElements;
 public sealed class MenuPages : MonoBehaviour
 {
     [SerializeField] private GameRunner runner;
+    [SerializeField] private RiderView rider;
 
     private VisualElement hud, landing, mode, corner, board;
     private Button endless, play, ranked, practice, home;
@@ -60,6 +61,7 @@ public sealed class MenuPages : MonoBehaviour
         hud.EnableInClassList("hide", waiting || over);
         landing.EnableInClassList("show", waiting && !modeChosen);
         mode.EnableInClassList("show", waiting && modeChosen);
+        rider.FacesCamera = waiting && !modeChosen;
         corner.EnableInClassList("show", waiting || over);
         corner.SetEnabled(waiting || runner.CanRestart); // a late steering tap must not open anything
         board.EnableInClassList("hide", waiting && !modeChosen);

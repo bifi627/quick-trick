@@ -29,6 +29,12 @@ public sealed class RiderView : MonoBehaviour
     [SerializeField] private float leanPerSpeed = 2.5f;
     [SerializeField] private float maxLean = 25f, maxTurn = 35f;
 
+    [Header("Menu pages")]
+    [Tooltip("Seconds the rider takes to turn from the camera to the track, and back.")]
+    [SerializeField] private float faceSeconds = 0.7f;
+    [Tooltip("Degrees the rider turns for it. The figure stands sideways on the board, so a quarter turn shows their face.")]
+    [SerializeField] private float faceDegrees = 90f;
+
     // Figure measures in metres; they match the parts in the scene.
     private const float StandHeight = 0.76f, CrouchHeight = 0.36f; // hips above the feet
     private const float Bone = 0.42f;                             // thigh and shin
@@ -67,6 +73,9 @@ public sealed class RiderView : MonoBehaviour
 
     private enum Reaction { None, Cheer, Wobble, Fall }
 
+    /// <summary>True on the landing page: the rider stands with their face to the camera instead of the track.</summary>
+    public bool FacesCamera { get; set; } = true;
+
     private Simulation shownRun;
     private Renderer[] parts;
     private Transform rider, body;
@@ -76,6 +85,7 @@ public sealed class RiderView : MonoBehaviour
     private float reactionTime;
     private bool wasHit;
     private Vector3 tilt;           // of the whole rider, in degrees: nose down, turn right, lean left
+    private float facing = 1f;      // 0: the track, 1: the camera
     private Vector3 lastPosition;
     private Quaternion shownTurn;   // body and figure together, as last drawn
     private Quaternion cutTurn;     // the turn a landing cut short
@@ -111,6 +121,9 @@ public sealed class RiderView : MonoBehaviour
         PlaceLimbs();
         Turn();
         Tilt(sim);
+        // On real time, because the game's own time stands still on the menu pages.
+        facing = Mathf.MoveTowards(facing, FacesCamera ? 1f : 0f, Time.unscaledDeltaTime / Mathf.Max(faceSeconds, 0.01f));
+        rider.rotation = Quaternion.Euler(tilt) * Quaternion.Euler(0f, faceDegrees * Mathf.SmoothStep(0f, 1f, facing), 0f);
 
         if (sim.Invulnerable <= 0) wasHit = false;
         bool hidden = wasHit && reaction != Reaction.Fall && sim.State == RiderState.Ground
@@ -201,7 +214,6 @@ public sealed class RiderView : MonoBehaviour
         float turn = 1f - Mathf.Exp(-12f * dt); // slow enough to swallow the finger's jitter
         tilt.y = Mathf.Lerp(tilt.y, target.y, turn);
         tilt.z = Mathf.Lerp(tilt.z, target.z, turn);
-        rider.rotation = Quaternion.Euler(tilt);
     }
 
     /// <summary>Turns the whole figure for a fall or a wobble, starting from wherever the cut trick left it.</summary>

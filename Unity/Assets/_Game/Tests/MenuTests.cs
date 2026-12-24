@@ -159,6 +159,63 @@ public sealed class MenuTests
     }
 
     [UnityTest]
+    public IEnumerator The_camera_stays_close_on_the_menu_pages_and_moves_only_between_them_and_a_run()
+    {
+        yield return Load();
+        Transform rider = GameObject.Find("Rider").transform, face = GameObject.Find("Goggles").transform;
+        var end = new WaitForEndOfFrame(); // after the camera has moved
+        float Distance() => Vector3.Distance(Camera.main.transform.position, rider.position);
+        float Facing() => Vector3.Dot(face.position - rider.position, Vector3.back); // more than 0: toward the camera
+        yield return end;
+        float close = Distance();
+        Assert.That(Facing(), Is.GreaterThan(0.05f), "faces the player on the landing page");
+
+        yield return Press("endless");
+        yield return end;
+        Assert.That(Facing(), Is.GreaterThan(0f), "turns, and does not jump");
+        yield return new WaitForSecondsRealtime(1f);
+        yield return end;
+        Assert.That(Facing(), Is.LessThan(0f), "faces the track on the mode page");
+        Assert.That(Distance(), Is.EqualTo(close).Within(0.01f), "the camera stays");
+        yield return Back();
+        yield return new WaitForSecondsRealtime(1f);
+        Assert.That(Facing(), Is.GreaterThan(0.05f), "back turns the rider back");
+        yield return Press("endless");
+        yield return new WaitForSecondsRealtime(1f);
+
+        yield return Press("play");
+        yield return end;
+        Assert.That(runner.Paused, Is.False, "the run starts at once");
+        Assert.That(Distance(), Is.LessThan(close + 1.5f), "and the camera begins where it was");
+        yield return Press("pause");
+        ulong still = runner.Sim.StateHash();
+        yield return new WaitForSecondsRealtime(1.2f);
+        yield return end;
+        float far = Distance();
+        Assert.That(far, Is.GreaterThan(close + 3f), "a pause during the move does not hold the camera");
+        Assert.That(runner.Sim.StateHash(), Is.EqualTo(still), "but it holds the run");
+        yield return Press("resume");
+        yield return Countdown();
+
+        while (!runner.CanRestart) yield return null;
+        yield return null;
+        yield return Press("retry");
+        yield return end;
+        Assert.That(runner.Paused, Is.False);
+        Assert.That(Distance(), Is.EqualTo(far).Within(0.5f), "retry starts in the run's view");
+
+        while (!runner.CanRestart) yield return null;
+        yield return null;
+        yield return Press("home");
+        yield return end;
+        Assert.That(Distance(), Is.GreaterThan(close + 3f), "home begins in the run's view");
+        Assert.That(Facing(), Is.LessThan(0f));
+        yield return new WaitForSecondsRealtime(1.2f);
+        yield return end;
+        Assert.That(Distance(), Is.EqualTo(close).Within(0.01f), "and ends close to the rider");
+    }
+
+    [UnityTest]
     public IEnumerator A_practice_run_takes_no_ticket_and_retry_stays_practice()
     {
         yield return Load();

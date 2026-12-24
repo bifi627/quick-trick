@@ -183,6 +183,8 @@ MonoBehaviour:
   leanPerSpeed: 2.5
   maxLean: 25
   maxTurn: 35
+  faceSeconds: 0.7
+  faceDegrees: 90
 --- !u!1 &90157326
 GameObject:
   m_ObjectHideFlags: 0
@@ -4467,6 +4469,10 @@ MonoBehaviour:
   rushZoom: 14
   rushCloser: 0.18
   rushTremble: 0.05
+  menuOffset: {x: 0, y: 1.55, z: -3.3}
+  menuPitch: 15
+  menuView: 64
+  menuSeconds: 1
   slowSeconds: 0.25
   slowScale: 0.3
   hitColor: {r: 0.23, g: 0.29, b: 0.35, a: 1}
@@ -5043,6 +5049,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: QuickTrick.Game::StartScreen
   runner: {fileID: 1211405893}
+  rider: {fileID: 48750962}
 --- !u!114 &1364043086
 MonoBehaviour:
   m_ObjectHideFlags: 0
