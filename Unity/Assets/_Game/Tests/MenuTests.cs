@@ -137,6 +137,21 @@ public sealed class MenuTests
     }
 
     [UnityTest]
+    public IEnumerator Home_shows_the_rider_in_the_middle_again()
+    {
+        yield return Load();
+        yield return Press("play");
+        for (int i = 0; i < 100; i++) runner.Sim.Step(0.02); // to the edge of the slope
+        for (int i = 0; i < 20; i++) yield return null;
+        float x = Camera.main.transform.position.x;
+        Assert.That(x, Is.GreaterThan(1f), "the camera followed");
+        Object.FindAnyObjectByType<MenuPages>().Home();
+        yield return null;
+        yield return null;
+        Assert.That(Camera.main.transform.position.x, Is.EqualTo(0f).Within(0.01f));
+    }
+
+    [UnityTest]
     public IEnumerator A_practice_run_takes_no_ticket_and_retry_stays_practice()
     {
         yield return Load();

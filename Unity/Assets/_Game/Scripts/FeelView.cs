@@ -62,6 +62,12 @@ public sealed class FeelView : MonoBehaviour
             shownRun = sim;
             lastX = sim.X;
             shake = slowLeft = 0f;
+            if (runner.Waiting)
+            {
+                // Time stands still from here on, so nothing would ease back to the middle.
+                lean = zoom = 0f;
+                cam.CancelDamping();
+            }
         }
         foreach (GameEvent e in sim.Events) React(e);
 
