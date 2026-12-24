@@ -4,7 +4,6 @@ using Game.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.EnhancedTouch;
-using Random = UnityEngine.Random;
 using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 
 /// <summary>
@@ -37,6 +36,7 @@ public sealed class GameRunner : MonoBehaviour
 
     private const float RailRise = 25f; // how fast the board climbs onto a rail; higher is quicker
     private const float DropGravity = 30f; // m/s², for a rider who slides off the side of a ramp
+    private const float SyncSeconds = 30f; // how often to try again what the server has not got yet
     private const float MaxFrameSeconds = 0.1f; // a longer frame slows the game down instead of running a burst of steps
 
     public Simulation Sim { get; private set; }
@@ -68,6 +68,7 @@ public sealed class GameRunner : MonoBehaviour
     private Quaternion previousPose, currentPose;
     private float overSeconds;
     private bool saved;
+    private float nextSync;
     private readonly HashSet<int> swiped = new HashSet<int>(); // touches that already queued their trick
     private readonly HashSet<int> down = new HashSet<int>();   // touches whose finger down is in this run's replay
     private readonly HashSet<int> moved = new HashSet<int>();  // touches whose swipe start is in the replay
@@ -106,11 +107,13 @@ public sealed class GameRunner : MonoBehaviour
     public void StartRun(ITrackSource track = null)
     {
         Counts = StartMetres <= 0f;
-        var seed = (uint)Random.Range(int.MinValue, int.MaxValue); // a new track every run
-        var setup = new RunSetup { Seed = seed, StartMetres = Math.Max(0f, StartMetres) };
+        // A new track every run. Only a run that will be uploaded may use up a ticket.
+        RunSetup setup = Counts && track == null
+            ? Leaderboard.Current.NextRun()
+            : new RunSetup { Seed = (uint)UnityEngine.Random.Range(int.MinValue, int.MaxValue), StartMetres = Math.Max(0f, StartMetres) };
         Config = setup.CreateConfig();
-        Debug.Log($"Track seed {seed}"); // rebuilds the same track when something looks wrong
-        Record = new RunRecord { Seed = seed, Tricks = setup.Tricks, Version = Application.version };
+        Debug.Log($"Track seed {setup.Seed}, {(setup.TicketId == "" ? "no ticket" : "ticket " + setup.TicketId)}"); // rebuilds the same track when something looks wrong
+        Record = new RunRecord { Seed = setup.Seed, Tricks = setup.Tricks, Version = Application.version };
         BestBefore = RunLog.Best;
         saved = false;
         Sim = new Simulation(Config, track ?? setup.CreateTrack(Config));
@@ -160,6 +163,12 @@ public sealed class GameRunner : MonoBehaviour
             Record.Finish(Sim);
             Record.Date = DateTime.UtcNow.ToString("s") + "Z";
             if (Counts) RunLog.Add(Record, replayable ? recorder.Replay : null);
+            if (Counts && replayable) Leaderboard.Current.Add(recorder.Replay);
+        }
+        if (Time.unscaledTime >= nextSync)
+        {
+            nextSync = Time.unscaledTime + SyncSeconds;
+            Leaderboard.Current.Sync();
         }
 
         float alpha = (float)(accumulator / Simulation.FixedStepSeconds);

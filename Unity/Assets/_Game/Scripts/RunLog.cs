@@ -36,7 +36,7 @@ public static class RunLog
         }
     }
 
-    // ponytail: replays are never deleted. About 3 KB per minute of play; drop old ones once they are uploaded.
+    // ponytail: replays are never deleted. About 3 KB per minute of play; drop old ones if that adds up; the uploads are separate files.
     public static void Add(RunRecord run, Replay replay = null)
     {
         runs ??= Load();

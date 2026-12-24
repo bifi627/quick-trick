@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 /// The run stands still while it is open. Seven quick taps on the version on the end screen show or hide its button, and the phone
 /// remembers that; until then it is hidden in copies installed from a store. The settings are not remembered after the app closes.
 /// </summary>
-[RequireComponent(typeof(UIDocument))]
+[RequireComponent(typeof(UIDocument), typeof(NamePrompt))]
 public sealed class SpeedMenu : MonoBehaviour
 {
     private const string ShownKey = "test-menu";
@@ -74,9 +74,16 @@ public sealed class SpeedMenu : MonoBehaviour
     {
         panel.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
         open.style.display = shown || !Available ? DisplayStyle.None : DisplayStyle.Flex;
-        runner.Paused = shown;
         if (shown) startBefore = runner.StartMetres;
-        else if (runner.StartMetres != startBefore) runner.StartRun();
+        if (shown || runner.StartMetres == startBefore) runner.Paused = shown;
+        else if (runner.StartMetres > 0f) StartRun();
+        else GetComponent<NamePrompt>().Before(StartRun); // back to a run that can be ranked; the old one stands still meanwhile
+    }
+
+    private void StartRun()
+    {
+        runner.StartRun();
+        runner.Paused = false;
     }
 
     private void Effect(string label, Func<float> get, Action<float> set) =>

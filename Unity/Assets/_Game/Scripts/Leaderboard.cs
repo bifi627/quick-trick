@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
+using Game.Core;
+using UnityEngine;
+
+/// <summary>
+/// Gets tickets for ranked runs and uploads finished runs. A run never waits for it: it takes the ticket that is at hand, or none and is
+/// unranked, and finished runs wait as files until the server has them. Call it from the main thread. docs/server.md has the server's side.
+/// </summary>
+public sealed class Leaderboard
+{
+#if QT_TEST
+    private const bool TestBuild = true;
+#else
+    private const bool TestBuild = false;
+#endif
+    // The server takes a ticket for 24 hours, counted until the upload. The rest is for the run and a short time without connection.
+    private static readonly TimeSpan TicketLife = TimeSpan.FromHours(23);
+
+    private static Leaderboard current;
+
+    /// <summary>Tests put in one with their own folder.</summary>
+    public static Leaderboard Current
+    {
+        get => current ??= new Leaderboard(Account.PrivateFolder(), BoardFor(Application.isEditor, TestBuild));
+        set => current = value;
+    }
+
+    private readonly string board, ticketFile, uploads;
+    private readonly Func<DateTime> now;
+    private Ticket ticket; // for the next run, null while there is none
+    private Task syncing;
+
+    /// <summary>The server has newer rules than this app, so its runs cannot be ranked.</summary>
+    public bool Outdated { get; private set; }
+
+    /// <param name="folder">Where the ticket and the waiting runs are kept. They belong to the account, so they lie beside it.</param>
+    public Leaderboard(string folder, string board, Func<DateTime> now = null)
+    {
+        this.board = board;
+        this.now = now ?? (() => DateTime.UtcNow);
+        ticketFile = Path.Combine(folder, "ticket.json");
+        uploads = Path.Combine(folder, "uploads");
+        Try(() => { if (File.Exists(ticketFile)) ticket = Account.Parse<Ticket>(File.ReadAllText(ticketFile)); });
+    }
+
+    /// <summary>Test runs have a board of their own.</summary>
+    public static string BoardFor(bool editor, bool testBuild) => editor || testBuild ? "test" : "endless";
+
+    /// <summary>The start of a run that can be ranked: with the server's seed if a ticket is at hand, with a random one if not.</summary>
+    public RunSetup NextRun()
+    {
+        var setup = new RunSetup { Seed = (uint)UnityEngine.Random.Range(int.MinValue, int.MaxValue) };
+        if (Usable(ticket))
+        {
+            setup.Seed = ticket.seed;
+            setup.Mode = ticket.mode;
+            setup.TicketId = ticket.ticketId;
+            setup.ChallengeId = ticket.challengeId ?? "";
+        }
+        ticket = null; // good for one run, also if the app is closed during it
+        Try(() => File.Delete(ticketFile));
+        Sync();
+        return setup;
+    }
+
+    /// <summary>Keeps a finished run until the server has it.</summary>
+    public void Add(Replay replay)
+    {
+        var upload = new Upload
+        {
+            board = board, version = Application.version, platform = Application.platform.ToString(), replay = Convert.ToBase64String(replay.Encode()),
+        };
+        Try(() =>
+        {
+            Directory.CreateDirectory(uploads);
+            // The file name is the run's id: sent twice, it is still one run. Moved into place, so that a file cut off halfway is never sent.
+            string file = Path.Combine(uploads, Guid.NewGuid() + ".json");
+            File.WriteAllText(file + ".new", JsonUtility.ToJson(upload));
+            File.Move(file + ".new", file);
+        });
+        Sync();
+    }
+
+    /// <summary>Fetches a ticket if there is none and sends the waiting runs. Cheap when there is nothing to do; what fails is left for the next call.</summary>
+    public Task Sync() => syncing is { IsCompleted: false } ? syncing : syncing = SyncNow();
+
+    private async Task SyncNow()
+    {
+        if (!Usable(ticket) && !Outdated) await FetchTicket();
+
+        var waiting = new List<string>();
+        Try(() => { if (Directory.Exists(uploads)) waiting.AddRange(Directory.GetFiles(uploads, "*.json")); });
+        foreach (string file in waiting)
+        {
+            string json = null;
+            Try(() => json = File.ReadAllText(file));
+            if (json == null) continue;
+            string id = Path.GetFileNameWithoutExtension(file);
+            var (status, body) = await Account.Current.Send("PUT", "/v1/runs/" + id, json);
+            if (status is 0 or 429) return; // the others would fare no better
+            // Only answers our server gives for good. Anything else can come from between, such as Railway's 404 while nothing runs there.
+            bool stored = status == 200 && body.Contains("\"score\""), refused = status is 400 or 413 or 422;
+            if (stored) Debug.Log($"Run {id} uploaded: {body}");
+            else Debug.LogWarning($"Run {id} {(refused ? "refused" : "not uploaded yet")}: {status} {body}");
+            if (stored || refused) Try(() => File.Delete(file));
+        }
+    }
+
+    private async Task FetchTicket()
+    {
+        var (status, body) = await Account.Current.Send("POST", "/v1/tickets", JsonUtility.ToJson(new TicketRequest { board = board }));
+        if (status != 200 || Account.Parse<Ticket>(body) is not { ticketId: { Length: > 0 } } fresh) return;
+        Outdated = fresh.rulesVersion > GameConfig.RulesVersion;
+        fresh.fetched = now().Ticks;
+        if (!Usable(fresh)) return;
+        ticket = fresh;
+        Try(() => File.WriteAllText(ticketFile, JsonUtility.ToJson(ticket)));
+    }
+
+    private bool Usable(Ticket t)
+    {
+        if (t == null || t.rulesVersion != GameConfig.RulesVersion || t.board != board || t.mode != RunSetup.Endless) return false;
+        long age = now().Ticks - t.fetched;
+        return age >= 0 && age < TicketLife.Ticks;
+    }
+
+    /// <summary>A full disk must not stop the game.</summary>
+    private static void Try(Action file)
+    {
+        try { file(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogWarning("Leaderboard file: " + e.Message); }
+    }
+
+    // The field names are those of the JSON: JsonUtility cannot map them.
+    [Serializable] private sealed class TicketRequest { public string board; }
+    [Serializable] private sealed class Upload { public string board, version, platform, replay; }
+    [Serializable] private sealed class Ticket
+    {
+        public string ticketId, board, mode, challengeId;
+        public uint seed;
+        public int rulesVersion;
+        public long fetched; // ours: when, on this phone's clock
+    }
+}

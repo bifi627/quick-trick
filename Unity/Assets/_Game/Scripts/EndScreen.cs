@@ -66,6 +66,7 @@ public sealed class EndScreen : MonoBehaviour
         score.text = run.Score.ToString();
         gap.text = !runner.Counts ? "Not saved" : best ? "" : run.Score == runner.BestBefore ? "Level with your best" : $"{runner.BestBefore - run.Score} short of your best";
         why.text = run.EndedBy == "Bail" ? $"Bailed: the tricks needed {run.ShortBy:0.00} s more air" : $"Hit a {run.EndedBy.ToLowerInvariant()}";
+        if (Leaderboard.Current.Outdated) why.text += "\nUpdate to appear on the leaderboard";
         share.text = "SHARE RESULTS";
 
         stats.Clear();

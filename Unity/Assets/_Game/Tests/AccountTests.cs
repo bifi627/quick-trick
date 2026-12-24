@@ -19,8 +19,29 @@ public sealed class NoNetwork
     public static Account Offline() =>
         new(Path.Combine(Application.temporaryCachePath, "no-account.json"), (_, _, _, _, _) => Task.FromResult((0L, (string)null)));
 
-    [OneTimeSetUp] public void Off() => Account.Current = Offline();
-    [OneTimeTearDown] public void On() => Account.Current = null;
+    [OneTimeSetUp]
+    public void Off()
+    {
+        Account.Current = Offline();
+        Leaderboard.Current = Runs();
+    }
+
+    [OneTimeTearDown]
+    public void On()
+    {
+        Account.Current = null;
+        Leaderboard.Current = null;
+    }
+
+    /// <summary>An empty queue in a folder of its own, so that no run of a test is ever uploaded.</summary>
+    public static Leaderboard Runs(string board = "test", Func<DateTime> now = null)
+    {
+        if (Directory.Exists(RunsFolder)) Directory.Delete(RunsFolder, true);
+        Directory.CreateDirectory(RunsFolder);
+        return new Leaderboard(RunsFolder, board, now);
+    }
+
+    public static string RunsFolder => Path.Combine(Application.temporaryCachePath, "test-leaderboard");
 }
 
 /// <summary>Sign-in, a new token after the old one expired, and the name prompt, against a stand-in for Firebase and our server.</summary>
