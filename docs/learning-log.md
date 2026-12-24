@@ -83,3 +83,4 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | No-backup folder | A private folder of an Android app that is left out of Google's backup and of the move to a new phone. PlayerPrefs is copied by both. Our sign-in token is there. | A cookie that is not synced between browsers, while synced settings are |
 | ScrollView | A UI Toolkit element whose content can be larger than itself. Where to scroll is known only after the layout pass, so our list scrolls to the player's line one step later. | `overflow: auto`, and `scrollIntoView()` in `useLayoutEffect` |
 | UnityWebRequest | Unity's own HTTP client. A request without an answer has status 0 instead of throwing. | `XMLHttpRequest`, status 0 included |
+| Render texture | An image the camera or the UI draws into instead of the screen. A test uses one to lay the end screen out at 1080 x 1920, whatever size the editor window has. | A headless browser with a fixed viewport |

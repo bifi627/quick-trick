@@ -1,5 +1,6 @@
 /* Sizes are in reference pixels: the panel scales from 1080 x 2400. */
 #hud { flex-grow: 1; }
+#hud.hide { display: none; }
 Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); }
 
 .top { flex-direction: row; justify-content: space-between; align-items: center; padding: 120px 48px 0 48px; }
@@ -18,32 +19,46 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 
 #over { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.92); }
 #over.show { display: flex; }
-#over-title { font-size: 96px; }
+#over-title { font-size: 80px; } /* clear of the icons on a short screen */
 #over-title.good { color: rgb(120, 240, 140); }
-#final-score { font-size: 160px; }
+#final-score { font-size: 144px; }
 #gap { font-size: 48px; color: rgb(255, 210, 70); }
-#rank { font-size: 48px; margin: 16px 0; -unity-text-align: middle-center; color: rgb(150, 210, 255); }
-#why { font-size: 44px; margin-bottom: 40px; }
-#stats { width: 840px; margin-bottom: 48px; flex-shrink: 100; overflow: hidden; } /* on a short screen the last rows are cut off */
+#rank { font-size: 48px; margin: 16px 0; max-width: 1000px; white-space: normal; -unity-text-align: middle-center; color: rgb(150, 210, 255); }
+#why { font-size: 44px; margin-bottom: 24px; }
+#stats { width: 840px; margin-bottom: 32px; flex-shrink: 100; overflow: hidden; } /* on a short screen the last rows are cut off */
 .row { flex-shrink: 0; flex-direction: row; justify-content: space-between; border-bottom-width: 2px; border-bottom-color: rgba(255, 255, 255, 0.2); }
-.row Label { font-size: 44px; -unity-font-style: normal; }
+.row Label { font-size: 40px; -unity-font-style: normal; }
 Button { font-size: 48px; -unity-font-style: bold; color: white; background-color: rgb(60, 80, 110); border-width: 0; border-radius: 24px; padding: 32px 40px; margin: 12px; }
 Button:active { background-color: rgb(90, 115, 150); }
 #retry { width: 840px; font-size: 80px; background-color: rgb(230, 110, 40); }
 #retry:active { background-color: rgb(255, 140, 70); }
 
-#board-open { width: 840px; }
 .next-run { font-size: 44px; }
 
-#start { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
-#start.show { display: flex; }
-#start-title { font-size: 128px; margin-bottom: 96px; }
+/* The rider shows between the title and the buttons. */
+.page { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding: 310px 0 120px 0; align-items: center; background-color: rgba(20, 28, 42, 0.4); }
+.page.show { display: flex; }
+.page-title { font-size: 128px; margin-bottom: auto; }
+#endless { width: 840px; padding: 64px 40px; align-items: center; background-color: rgb(230, 110, 40); }
+#endless:active { background-color: rgb(255, 140, 70); }
+#endless-title { font-size: 96px; }
+#kind Button.chosen { background-color: rgb(150, 210, 255); color: rgb(20, 28, 42); }
+#kind-note { height: 64px; }
+
+#corner { display: none; position: absolute; top: 110px; right: 36px; flex-direction: row; }
+#corner.show { display: flex; }
+.icon { width: 112px; height: 112px; padding: 0; background-size: 72px 72px; }
+#board-open { background-image: url("Pedestal.png"); }
+#board-open.hide { display: none; }
+#settings-open { background-image: url("Cog.png"); }
+
 #play { width: 840px; font-size: 96px; background-color: rgb(230, 110, 40); }
 #play:active { background-color: rgb(255, 140, 70); }
 
 #board { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding: 120px 0 80px 0; align-items: center; background-color: rgb(20, 28, 42); }
 #board.show { display: flex; }
 #board-title { font-size: 96px; }
+#board-close { width: 840px; }
 #board-note { font-size: 44px; margin: 16px 0; }
 #board-rows { width: 900px; flex-grow: 1; flex-basis: 0; margin-bottom: 32px; }
 .board-row { flex-direction: row; padding: 16px; border-bottom-width: 2px; border-bottom-color: rgba(255, 255, 255, 0.2); }
@@ -52,6 +67,11 @@ Button:active { background-color: rgb(90, 115, 150); }
 .board-row Label { font-size: 44px; -unity-font-style: normal; }
 .board-place { width: 140px; }
 .board-player { flex-grow: 1; flex-basis: 0; white-space: normal; }
+
+#settings { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgb(20, 28, 42); }
+#settings.show { display: flex; }
+#settings Button { width: 840px; }
+#settings-title { font-size: 96px; margin-bottom: 48px; }
 
 /* From the top, not centred: the phone's keyboard covers the lower half. */
 #name-prompt { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding-top: 240px; align-items: center; background-color: rgb(20, 28, 42); }

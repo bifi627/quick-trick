@@ -75,6 +75,7 @@ public sealed class AccountTests
         File.Delete(file);
         Time.captureDeltaTime = 0f;
         Account.Current = NoNetwork.Offline();
+        Leaderboard.Current = NoNetwork.Runs();
         RunLog.FilePath = null;
     }
 
@@ -101,6 +102,7 @@ public sealed class AccountTests
             return (200, $"{{\"id_token\":\"id-{number}-{++tokens}\",\"refresh_token\":\"refresh-{number}\",\"expires_in\":\"3600\"}}");
         }
         calls.Add(url.Substring(url.IndexOf("/v1", StringComparison.Ordinal)));
+        if (url.EndsWith("/v1/tickets")) return (200, $"{{\"ticketId\":\"t\",\"board\":\"test\",\"mode\":\"endless\",\"seed\":1,\"rulesVersion\":{GameConfig.RulesVersion}}}");
         if (token == revoked) return (401, "");
         if (body != null && body.Contains("\"x\"")) return (400, "{\"detail\":\"Use 2 to 16 characters.\"}");
         string name = body == null ? "Rider-4821" : Regex.Match(body, "\"name\":\"(.*)\"").Groups[1].Value;
@@ -189,7 +191,7 @@ public sealed class AccountTests
     }
 
     [UnityTest]
-    public IEnumerator The_name_is_asked_once_before_the_first_run([Values(true, false)] bool accept)
+    public IEnumerator The_name_is_asked_once_before_the_first_ranked_run([Values(true, false)] bool accept)
     {
         RunLog.FilePath = Path.Combine(Application.temporaryCachePath, "account-test-runs.jsonl");
         Account.Current = Start();
@@ -199,7 +201,18 @@ public sealed class AccountTests
         VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
         VisualElement prompt = ui.Q("name-prompt");
         yield return null;
-        Assert.That(prompt.ClassListContains("show"), Is.False, "the start screen comes first");
+        Assert.That(prompt.ClassListContains("show"), Is.False, "the menu pages come first");
+        yield return Press(ui.Q("endless"));
+
+        // A practice run does not need it.
+        Simulation waiting = runner.Sim;
+        yield return Press(ui.Q("practice"));
+        yield return Press(ui.Q("play"));
+        Assert.That(prompt.ClassListContains("show"), Is.False);
+        Assert.That(runner.Sim, Is.Not.SameAs(waiting), "the practice run started");
+        yield return EndRun(runner);
+        yield return Press(ui.Q("home"));
+        yield return Press(ui.Q("ranked"));
 
         Simulation first = runner.Sim;
         yield return Press(ui.Q("play"));
@@ -222,7 +235,9 @@ public sealed class AccountTests
 
         Simulation second = runner.Sim;
         yield return EndRun(runner);
+        yield return Press(ui.Q("settings-open"));
         Assert.That(ui.Q<Button>("version").text, Does.EndWith(Account.Current.Player.ToString()));
+        yield return Press(ui.Q("settings-close"));
         yield return Press(ui.Q("retry"));
         Assert.That(prompt.ClassListContains("show"), Is.False, "asked only once");
         Assert.That(runner.Sim, Is.Not.SameAs(second));

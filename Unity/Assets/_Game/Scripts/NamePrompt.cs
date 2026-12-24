@@ -34,12 +34,14 @@ public sealed class NamePrompt : MonoBehaviour
         keep.clicked -= Done;
     }
 
-    /// <summary>Starts a run, after asking for the name if that is still open.</summary>
-    public void Before(Action start)
+    public bool Shown => prompt.ClassListContains("show");
+
+    /// <summary>Starts a run. Before a ranked one it asks for the name if that is still open.</summary>
+    public void Before(bool ranked, Action start)
     {
         Account account = Account.Current;
         if (account.Player == null) _ = account.Connect(); // for next time
-        if (account.Player == null || account.NameAsked)
+        if (!ranked || account.Player == null || account.NameAsked)
         {
             start();
             return;
@@ -56,6 +58,12 @@ public sealed class NamePrompt : MonoBehaviour
         keep.text = "STAY " + Account.Current.Player.name.ToUpperInvariant();
         prompt.BringToFront(); // over the test menu's button, which is added later
         prompt.AddToClassList("show");
+    }
+
+    /// <summary>Closes the prompt without an answer: nothing starts, and it will be asked again.</summary>
+    public void Cancel()
+    {
+        if (save.enabledSelf) prompt.RemoveFromClassList("show"); // not while a name is on its way to the server
     }
 
     private async void Save()

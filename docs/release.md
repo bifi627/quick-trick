@@ -8,9 +8,9 @@ Checked against the documentation of Google Play, GameCI and `r0adkll/upload-goo
 
 ## Versions
 
-`bundleVersion` in the project settings gives the first two numbers, the workflow's run number the third: `0.1.0` and run 12 become version `0.1.12`, version code `1012`. Play refuses a version code it has already seen. The end screen and the shared results show the version, so a tester can name the build. Local builds say `0.1.0`.
+`bundleVersion` in the project settings gives the first two numbers, the workflow's run number the third: `0.1.0` and run 12 become version `0.1.12`, version code `1012`. Play refuses a version code it has already seen. The settings and the shared results show the version, so a tester can name the build. Local builds say `0.1.0`.
 
-To give one tester the test menu: seven quick taps on the version on the end screen.
+To give one tester the test menu: seven quick taps on the version in the settings, then BACK.
 
 Raise the second number for a bigger update; never lower it. Change it in the Android Test build profile as well (File, Build Profiles, Android Test, Player Settings), or CI fails: the profile holds a copy of the player settings.
 
@@ -44,7 +44,7 @@ gh secret set ANDROID_KEYSTORE_PASS
 2. Download the artifact `quicktrick-0.1.N` from the finished run and unzip it.
 3. Play Console: Test and release, Testing, Internal testing, "Create new release". Upload `quicktrick.aab`, then Next, Save and publish.
 4. On the Testers tab, tick the email list and copy the join link for the testers. The first time, it can take a few hours to work.
-5. Phones that have a build installed by USB: tap SHARE RESULTS to keep the runs, then uninstall it. Android refuses an update signed with another key, in both directions.
+5. Phones that have a build installed by USB: tap SHARE to keep the runs, then uninstall it. Android refuses an update signed with another key, in both directions.
 
 ## Once: uploads from CI
 

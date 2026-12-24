@@ -18,27 +18,45 @@
             <ui:VisualElement name="stats" picking-mode="Ignore" />
             <ui:Button name="retry" text="RETRY" />
             <ui:Label name="next-run" class="next-run" picking-mode="Ignore" />
-            <ui:Button name="board-open" text="LEADERBOARD" />
             <ui:VisualElement class="buttons" picking-mode="Ignore">
-                <ui:Button name="share" text="SHARE RESULTS" />
-                <ui:Button name="sound" text="SOUND ON" />
+                <ui:Button name="home" text="HOME" />
+                <ui:Button name="share" text="SHARE" />
             </ui:VisualElement>
-            <ui:Button name="version" />
         </ui:VisualElement>
     </ui:VisualElement>
-    <ui:VisualElement name="start">
-        <ui:Label name="start-title" text="QUICK TRICK" picking-mode="Ignore" />
+    <ui:VisualElement name="landing" class="page">
+        <ui:Label class="page-title" text="QUICK TRICK" picking-mode="Ignore" />
+        <ui:Button name="endless">
+            <ui:Label name="endless-title" text="ENDLESS" picking-mode="Ignore" />
+            <ui:Label class="next-run" text="Ride until your hearts run out" picking-mode="Ignore" />
+        </ui:Button>
+    </ui:VisualElement>
+    <ui:VisualElement name="mode" class="page">
+        <ui:Label class="page-title" text="ENDLESS" picking-mode="Ignore" />
         <ui:Button name="play" text="PLAY" />
-        <ui:Label name="first-run" class="next-run" picking-mode="Ignore" />
+        <ui:VisualElement name="kind" class="buttons" picking-mode="Ignore">
+            <ui:Button name="ranked" text="RANKED" />
+            <ui:Button name="practice" text="PRACTICE" />
+        </ui:VisualElement>
+        <ui:Label name="kind-note" class="next-run" picking-mode="Ignore" />
+    </ui:VisualElement>
+    <ui:VisualElement name="corner" picking-mode="Ignore">
+        <ui:Button name="board-open" class="icon" />
+        <ui:Button name="settings-open" class="icon" />
     </ui:VisualElement>
     <ui:VisualElement name="board">
         <ui:Label name="board-title" text="LEADERBOARD" picking-mode="Ignore" />
         <ui:Label name="board-note" picking-mode="Ignore" />
         <ui:ScrollView name="board-rows" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden" />
-        <ui:VisualElement class="buttons" picking-mode="Ignore">
-            <ui:Button name="board-name" text="CHANGE NAME" />
-            <ui:Button name="board-close" text="BACK" />
-        </ui:VisualElement>
+        <ui:Button name="board-close" text="BACK" />
+    </ui:VisualElement>
+    <ui:VisualElement name="settings">
+        <ui:Label name="settings-title" text="SETTINGS" picking-mode="Ignore" />
+        <ui:Button name="sound" />
+        <ui:Button name="vibration" />
+        <ui:Button name="change-name" text="CHANGE NAME" />
+        <ui:Button name="settings-close" text="BACK" />
+        <ui:Button name="version" />
     </ui:VisualElement>
     <ui:VisualElement name="name-prompt">
         <ui:Label name="name-title" text="YOUR NAME" picking-mode="Ignore" />

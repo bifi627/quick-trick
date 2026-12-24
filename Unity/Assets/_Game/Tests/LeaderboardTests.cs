@@ -72,7 +72,8 @@ public sealed class LeaderboardTests
             return answer;
         }
         if (method == "GET" && url.EndsWith("/v1/boards/test")) return standings == null ? (503L, "") : (200L, standings());
-        return (200L, "{\"name\":\"Rider-4821\",\"tag\":1000}");
+        string player = url.EndsWith("/v1/player/name") ? Regex.Match(body, "\"name\":\"(.*)\"").Groups[1].Value : "Rider-4821";
+        return (200L, $"{{\"name\":\"{player}\",\"tag\":1000}}");
     }
 
     private static Replay Sent(string body) =>
@@ -255,7 +256,7 @@ public sealed class LeaderboardTests
     }
 
     [UnityTest]
-    public IEnumerator The_list_shows_the_top_and_me_and_the_name_can_be_changed_there()
+    public IEnumerator The_list_shows_the_top_and_me_and_the_name_can_be_changed_in_the_settings()
     {
         LogAssert.ignoreFailingMessages = true;
         Leaderboard.Current = board;
@@ -265,7 +266,7 @@ public sealed class LeaderboardTests
         VisualElement list = ui.Q("board");
         var rows = ui.Q<ScrollView>("board-rows");
 
-        ui.Q("board-open").SetEnabled(true); // without waiting for the end of a run
+        yield return Press(ui.Q("endless"));
         yield return Press(ui.Q("board-open"));
         Assert.That(list.ClassListContains("show"));
         Assert.That((ui.Q<Label>("board-note").text, rows.childCount), Is.EqualTo(("No connection. Please try again.", 0)));
@@ -273,7 +274,6 @@ public sealed class LeaderboardTests
         Assert.That(list.ClassListContains("show"), Is.False);
 
         standings = () => Standings(62, "x", Enumerable.Range(1, 50).Concat(Enumerable.Range(57, 11)).Select(i => (i, 1000 - i)).ToArray());
-        ui.Q("board-open").SetEnabled(true); // without waiting for the end of a run
         yield return Press(ui.Q("board-open"));
         yield return null;
         yield return null;
@@ -283,13 +283,15 @@ public sealed class LeaderboardTests
         Assert.That(rows.Query(className: "after-gap").ToList().Single().Q<Label>().text, Is.EqualTo("57"));
         Assert.That(rows.contentViewport.worldBound.Contains(mine.worldBound.center), "scrolled to my line");
 
-        yield return Press(ui.Q("board-name"));
+        yield return Press(ui.Q("board-close"));
+        yield return Press(ui.Q("settings-open"));
+        yield return Press(ui.Q("change-name"));
         Assert.That(ui.Q("name-prompt").ClassListContains("show"));
         ui.Q<TextField>("name-field").value = "Dennis";
-        standings = () => Standings(1, "x", (1, 5));
         yield return Press(ui.Q("name-save"));
         Assert.That(ui.Q("name-prompt").ClassListContains("show"), Is.False);
-        Assert.That(rows.childCount, Is.EqualTo(1), "the list is fetched again, with the new name");
+        Assert.That(ui.Q("settings").ClassListContains("show"), "back in the settings");
+        Assert.That(Account.Current.Player.name, Is.EqualTo("Dennis"));
     }
 
     [UnityTest]
@@ -303,12 +305,13 @@ public sealed class LeaderboardTests
         Leaderboard.Current = board;
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         yield return null;
-        Assert.That(Object.FindAnyObjectByType<UIDocument>().rootVisualElement.Q<Label>("first-run").text, Is.EqualTo("Ranked"));
         online = false;
         Time.captureDeltaTime = 1f / 30f;
         var runner = Object.FindAnyObjectByType<GameRunner>();
         VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
         Account.Current.SetNameAsked();
+        yield return Press(ui.Q("endless"));
+        Assert.That(ui.Q("ranked").ClassListContains("chosen"));
         yield return Press(ui.Q("play"));
         Assert.That(runner.Record.Seed, Is.EqualTo(4000000001), "the ticket's track");
 
@@ -359,6 +362,7 @@ public sealed class LeaderboardTests
     {
         Leaderboard.Current = board;
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        yield return null;
         yield return null;
         var runner = Object.FindAnyObjectByType<GameRunner>();
         VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
