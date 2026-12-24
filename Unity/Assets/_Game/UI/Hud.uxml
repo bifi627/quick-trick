@@ -28,6 +28,7 @@
         <ui:Label name="gap" picking-mode="Ignore" />
         <ui:Label name="rank" picking-mode="Ignore" />
         <ui:Label name="why" picking-mode="Ignore" />
+        <ui:Label name="endless-open" picking-mode="Ignore" />
         <ui:VisualElement name="stats" picking-mode="Ignore" />
         <ui:Button name="retry" text="RETRY" />
         <ui:Label name="next-run" class="next-run" picking-mode="Ignore" />
@@ -39,7 +40,6 @@
     <ui:VisualElement name="pause-screen">
         <ui:Label name="countdown" picking-mode="Ignore" />
         <ui:Button name="resume" text="RESUME" />
-        <ui:Button name="skip" text="SKIP CHALLENGE" />
         <ui:Button name="abort" text="ABORT RUN" />
         <ui:Button name="pause-settings" text="SETTINGS" />
     </ui:VisualElement>
@@ -51,8 +51,15 @@
         </ui:Button>
         <ui:Button name="quests" class="card">
             <ui:Label class="card-title" text="QUESTS" picking-mode="Ignore" />
-            <ui:Label class="next-run" text="Learn it one challenge at a time" picking-mode="Ignore" />
+            <ui:Label name="quests-note" class="next-run" picking-mode="Ignore" />
         </ui:Button>
+    </ui:VisualElement>
+    <ui:VisualElement name="warning" class="page">
+        <ui:Label class="page-title" text="NEW HERE?" picking-mode="Ignore" />
+        <ui:Button name="warning-back" class="icon back" />
+        <ui:Label name="warning-text" text="The tutorial shows you how to ride. It takes about two minutes. Endless opens when you finish or skip it." picking-mode="Ignore" />
+        <ui:Button name="warning-play" />
+        <ui:Button name="warning-skip" />
     </ui:VisualElement>
     <ui:VisualElement name="mode" class="page">
         <ui:Label class="page-title" text="ENDLESS" picking-mode="Ignore" />

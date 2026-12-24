@@ -36,7 +36,7 @@ public sealed class Hud : MonoBehaviour
         prompt = root.Q("prompt");
         promptLine = root.Q<Label>("prompt-line");
         finger = root.Q("finger");
-        prompt.style.height = Length.Percent(runner.SteerZone * 100f);
+        prompt.style.height = Length.Percent(runner.SteerZone * 100f); // for a swipe too, which is drawn right above the zone
         root.Q("steer-line").style.bottom = Length.Percent(runner.SteerZone * 100f);
         shownRun = null;
     }
@@ -76,14 +76,19 @@ public sealed class Hud : MonoBehaviour
             .Select(g => g.goal.Progress(g.count)));
     }
 
-    // ponytail: only the steering gesture exists. Another one needs its own place and path for the finger.
+    /// <summary>The line and a finger that makes the gesture, where the player has to make it.</summary>
     private void ShowPrompt()
     {
         bool shown = runner.Prompt != null && !runner.InMenu;
         prompt.EnableInClassList("show", shown);
         if (!shown) return;
         promptLine.text = runner.Prompt.Line;
-        finger.style.left = Length.Percent(50f + 50f * Mathf.Sin(Time.unscaledTime * 3f)); // the game's own time stands still
+        bool swipe = runner.Prompt.Gesture == Gesture.SwipeUp;
+        prompt.EnableInClassList("swipe", swipe);
+        prompt.style.bottom = Length.Percent(swipe ? runner.SteerZone * 100f : 0f);
+        float time = Time.unscaledTime; // the game's own time stands still
+        finger.style.left = Length.Percent(swipe ? 50f : 50f + 50f * Mathf.Sin(time * 3f));
+        finger.style.top = Length.Percent(swipe ? 100f - 100f * Mathf.SmoothStep(0f, 1f, Mathf.Repeat(time, 1f)) : 50f);
     }
 
     /// <summary>What the rails of the open combo are worth so far. Counts up while riding one; nothing is banked until the landing.</summary>
@@ -99,6 +104,7 @@ public sealed class Hud : MonoBehaviour
     {
         shownRun = sim;
         hearts.Clear();
+        hearts.EnableInClassList("hide", runner.Challenge?.Rules.HeartLoss == false);
         for (int i = 0; i < sim.Hearts; i++)
         {
             var heart = new VisualElement { pickingMode = PickingMode.Ignore };
