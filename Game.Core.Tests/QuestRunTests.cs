@@ -246,7 +246,7 @@ public class QuestRunTests
         goals.Select((goal, i) => sim.GoalCounts[i] - goal.Count).Should().OnlyContain(more => more > 0, "a player may miss some");
         events.Should().NotContain(e => e.Type == EventType.Crash || e.Type == EventType.Bail);
         events[^2].Type.Should().NotBe(EventType.Launch, "the last jump ends before the finish line");
-        sim.Time.Should().BeInRange(20, 30);
+        sim.Time.Should().BeInRange(20, 40);
 
         Simulation handsOff = Start(id);
         Play(handsOff);
@@ -293,23 +293,43 @@ public class QuestRunTests
         (handsOff.Hearts, handsOff.Completed, events[^1].Type).Should().Be((0, false, EventType.Over));
     }
 
-    [TestCase(true, 3)] // the bail costs the multiplier, and there is room to build it again
-    [TestCase(false, 6)]
-    public void The_multiplier_challenge_is_met_with_one_grab_per_jump_also_after_a_bail_but_not_at_x1(bool bail, int atX3)
+    [TestCase(false, 5)]
+    [TestCase(true, 2)] // a second bail, just when x3 is back
+    public void The_multiplier_challenge_is_met_with_one_grab_per_jump_after_the_bail_it_asks_for_and_one_more_but_not_at_x1(bool secondBail, int atX3)
     {
         Simulation sim = Start("multiplier");
         int jump = 0;
         List<GameEvent> events = Play(sim, () =>
         {
             if (sim.State == RiderState.Air && sim.AirElapsed == 0)
-                for (int i = ++jump == 3 && bail ? 6 : 1; i > 0; i--) sim.QueueTrick(Trick.Grab);
+            {
+                jump++;
+                if (jump == 3) sim.Multiplier.Should().Be(3);
+                for (int i = secondBail && jump == 6 ? 6 : 1; i > 0; i--) sim.QueueTrick(jump == 3 ? Trick.Flip : Trick.Grab);
+            }
             return ((sim.Objects.FirstOrDefault(o => o.Type is ObjectType.Coin or ObjectType.Ramp && o.Z > sim.Distance)?.X ?? sim.X) - sim.X) * 0.06;
         });
 
         TestContext.Out.WriteLine(string.Join(", ", sim.GoalCounts));
-        events.Count(e => e.Type == EventType.Bail).Should().Be(bail ? 1 : 0);
+        events.Count(e => e.Type == EventType.Bail).Should().Be(secondBail ? 2 : 1);
         (sim.Completed, sim.GoalCounts[0]).Should().Be((true, atX3));
         (jump * Config.Grab.Points).Should().BeLessThan(Quests.Find("multiplier").Rules.Goals[1].Count);
+    }
+
+    [Test]
+    public void A_flip_in_the_low_row_of_the_multiplier_challenge_is_always_a_bail_wherever_the_rider_is()
+    {
+        for (double x = -1; x <= 1; x += 0.05)
+        {
+            Simulation sim = Start("multiplier");
+            while (sim.Distance < 170) sim.Step(0); // past the ramp before it
+            while (sim.Distance < 199 || sim.State == RiderState.Ground && sim.Distance < 201) sim.Step((x - sim.X) * 0.06);
+            sim.State.Should().Be(RiderState.Air, $"nobody gets past it at {x:0.00}");
+            sim.QueueTrick(Trick.Flip);
+            sim.Events.Clear();
+            while (sim.State == RiderState.Air) sim.Step(0);
+            sim.Events.Should().Contain(e => e.Type == EventType.Bail);
+        }
     }
 
     [Test]

@@ -266,9 +266,10 @@ public sealed class GameRunner : MonoBehaviour
             if (Challenge.TeachesCombo) // the prompts after this one come in the same jump
                 for (int i = Sim.ComboTricks + 1; i < Challenge.Prompts.Count; i++) duration += Config.Def(Challenge.Prompts[i].Trick.Value).Duration;
             double from = Math.Max(duration + SwipePromptSpare, (Challenge.TeachesMultiplier ? Sim.Multiplier <= promptsShown : Has(runTricks, trick)) ? 0 : Sim.AirTotal * FirstSwipePrompt);
-            if (free > from || free < duration) return false; // not yet, or it does not fit in this jump
+            if (next.ToBail) from = Sim.AirTotal * FirstSwipePrompt;
+            if (free > from || (free < duration && !next.ToBail)) return false; // not yet, or it does not fit in this jump
             NoteTrick(trick);
-            if (Challenge.TeachesMultiplier) promptsShown = Math.Max(promptsShown, Sim.Multiplier); // the first one at each multiplier comes early
+            if (Challenge.TeachesMultiplier && !next.ToBail) promptsShown = Math.Max(promptsShown, Sim.Multiplier); // the first one at each multiplier comes early
         }
         else promptsShown++;
         Hold(next);
@@ -298,7 +299,15 @@ public sealed class GameRunner : MonoBehaviour
         get
         {
             int next = Challenge?.TeachesCombo == true ? Sim.ComboTricks : promptsShown;
-            if (Challenge?.TeachesMultiplier == true) next = Sim.State == RiderState.Air && Sim.ComboTricks == 0 ? Sim.Multiplier - 1 : int.MaxValue;
+            if (Challenge?.TeachesMultiplier == true)
+            {
+                if (Sim.State != RiderState.Air) return null;
+                Prompt last = Challenge.Prompts[Challenge.Prompts.Count - 1];
+                if (last.ToBail && Sim.Multiplier > 1 && !Has(jumpTricks, last.Trick.Value)
+                    && Sim.AirTotal < Config.Def(last.Trick.Value).Duration * Config.SloppyAt) return last;
+                next = Sim.ComboTricks == 0 ? Sim.Multiplier - 1 : int.MaxValue;
+                if (next < Challenge.Prompts.Count && Challenge.Prompts[next].ToBail) return null; // x4: there is nothing left to explain
+            }
             return next < (Challenge?.Prompts.Count ?? 0) ? Challenge.Prompts[next] : null;
         }
     }

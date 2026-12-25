@@ -764,40 +764,58 @@ public sealed class MenuTests
     }
 
     [UnityTest]
-    public IEnumerator The_Multiplier_challenge_explains_every_step_to_x3_and_says_when_it_is_lost()
+    public IEnumerator The_Multiplier_challenge_explains_every_step_to_x3_and_makes_the_player_lose_it_once()
     {
         QuestSave.Complete("combo");
         yield return Load();
         yield return Press("quests");
         yield return Press("challenge-multiplier");
         Simulation run = runner.Sim;
-        string[] lines = { "x1 becomes x2", "x2 becomes x3", "A bail takes you back to x1" };
-        for (int i = 0; i < 3; i++)
+        yield return Jump("x1 becomes x2", early: true, 0.1f, "CLEAN +100\nNOW x2");
+        yield return Jump("x2 becomes x3", early: true, 0.1f, "CLEAN +200\nNOW x3");
+        yield return Jump("Do it anyway: back to x1", early: true, -0.1f, "BAIL\nBACK TO x1");
+        Assert.That(run.Hearts, Is.EqualTo(3));
+        yield return Jump("x1 becomes x2", early: false, 0.1f, "CLEAN +100\nNOW x2");
+        yield return Jump("x2 becomes x3", early: false, 0.1f, "CLEAN +200\nNOW x3");
+        yield return Jump("A bail takes you back to x1", early: true, 0.1f, "CLEAN +300\nNOW x4");
+        yield return ToTheNextRamp();
+        while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null, "nothing new at x4"); yield return null; }
+
+        IEnumerator ToTheNextRamp()
         {
             Ride(until: () => run.State == RiderState.Ground && run.Objects.Any(o => o.Type == ObjectType.Ramp && o.Z > run.Distance && o.Z - run.Distance < 4));
-            while (runner.Prompt == null) { Assert.That(run.Distance, Is.LessThan(230)); yield return null; }
-            yield return null;
-            Assert.That(ui.Q<Label>("prompt-line").text, Does.EndWith("\n" + lines[i]));
-            Assert.That(run.AirElapsed / run.AirTotal, Is.InRange(0.25, 0.32), "early, because it is new");
-            Rect line = ui.Q("prompt-line").worldBound;
-            Assert.That(line.xMin >= 0f && line.xMax <= ui.worldBound.xMax, "fits on the screen");
-            yield return Swipe(i + 1, new Vector2(0f, 0.1f));
-            while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null, "once in a jump"); yield return null; }
-            yield return null;
-            Assert.That((run.Multiplier, ui.Q<Label>("popup").text), Is.EqualTo((i + 2, $"CLEAN +{100 * (i + 1)}\nNOW x{i + 2}")));
+            while (run.State != RiderState.Air) yield return null;
         }
 
-        Ride(until: () => run.Distance >= 260);
+        IEnumerator Jump(string line, bool early, float swipe, string word)
+        {
+            yield return ToTheNextRamp();
+            while (runner.Prompt == null) { Assert.That(run.State, Is.EqualTo(RiderState.Air), line); yield return null; }
+            yield return null;
+            Assert.That(ui.Q<Label>("prompt-line").text, Does.EndWith("\n" + line));
+            Assert.That(run.AirElapsed / run.AirTotal, early ? Is.InRange(0.25, 0.32) : Is.GreaterThan(0.6), line);
+            Rect text = ui.Q("prompt-line").worldBound;
+            Assert.That(text.xMin >= 0f && text.xMax <= ui.worldBound.xMax, "fits on the screen");
+            yield return Swipe(1, new Vector2(0f, swipe));
+            while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null, "once in a jump"); yield return null; }
+            yield return null;
+            Assert.That(ui.Q<Label>("popup").text, Is.EqualTo(word));
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator The_low_ramps_ask_for_the_bail_also_after_a_trick_of_the_player_but_not_at_x1([Values(true, false)] bool tricks)
+    {
+        QuestSave.Complete("combo");
+        yield return Load();
+        runner.StartChallenge("multiplier");
+        Simulation run = runner.Sim;
+        if (tricks) Ride(until: () => run.State == RiderState.Ground && run.Distance >= 196);
+        else while (run.Distance < 196) run.Step(0);
         while (run.State != RiderState.Air) yield return null;
-        for (int i = 0; i < 6; i++) run.QueueTrick(Trick.Flip); // a bail
-        while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null); yield return null; }
-        yield return null;
-        Assert.That(ui.Q<Label>("popup").text, Is.EqualTo("BAIL\nBACK TO x1"));
-        Ride(until: () => run.Distance >= 325);
-        while (runner.Prompt == null) { Assert.That(run.Distance, Is.LessThan(360)); yield return null; }
-        yield return null;
-        Assert.That(ui.Q<Label>("prompt-line").text, Does.EndWith(lines[0]), "it starts again");
-        Assert.That(run.AirTotal - run.AirElapsed, Is.InRange(0.3, 0.33), "late, because it is known");
+        if (tricks) run.QueueTrick(Trick.Grab);
+        while (runner.Prompt == null) { Assert.That(run.State, Is.EqualTo(RiderState.Air)); yield return null; }
+        Assert.That((run.Multiplier, runner.Prompt.Gesture), Is.EqualTo(tricks ? (3, Gesture.SwipeDown) : (1, Gesture.SwipeUp)));
     }
 
     [UnityTest]

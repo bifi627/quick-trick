@@ -117,15 +117,21 @@ namespace Game.Core
         public readonly double At;
         public readonly string Line;
         public readonly Gesture Gesture;
+        /// <summary>
+        /// It asks for a trick that cannot land, to show what a bail does: in a jump far too short for the trick, while there is a
+        /// multiplier to lose. Only in a challenge that teaches the multiplier, as its last prompt.
+        /// </summary>
+        public readonly bool ToBail;
 
         /// <summary>Where to steer. Also shown whenever the player tries it in the wrong place, in a challenge that asks for steering.</summary>
         public static readonly Prompt Steer = new Prompt(at: 10, "Drag left and right down here", Gesture.Steer);
 
-        public Prompt(double at, string line, Gesture gesture)
+        public Prompt(double at, string line, Gesture gesture, bool toBail = false)
         {
             At = at;
             Line = line;
             Gesture = gesture;
+            ToBail = toBail;
         }
 
         /// <summary>The trick that a swipe does, or null for steering.</summary>
@@ -408,27 +414,33 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// Eight medium ramps, all close enough to hit: 29 seconds. The third clean landing in a row is banked at x3, so one bail
-        /// leaves room to build the multiplier again. A Grab in every jump is enough for the points, but not without the multiplier.
+        /// Two medium ramps up to x3, then a row of low ones across the whole slope where the player is asked to bail, then seven medium ones:
+        /// 36 seconds. After the bail two landings lead back to x3 and two more meet the goal, which leaves room for one more bail.
+        /// A Grab in every jump is enough for the points, but not without the multiplier.
         /// </summary>
         private static Challenge Multiplier()
         {
             GameConfig config = FlatSpeed(20);
+            var low = new RampDef(0.6, config.SmallRamp.Half); // a Flip gets two thirds of its time at best: always a bail, never just sloppy
             var map = new List<TrackObject>();
             RampWithCoins(map, config, z: 70, x: 0);
             RampWithCoins(map, config, z: 135, x: 0.2);
-            RampWithCoins(map, config, z: 200, x: -0.1);
-            RampWithCoins(map, config, z: 265, x: -0.35);
+            RampWithCoins(map, config, z: 200, x: 0, low);
+            foreach (double x in new[] { -0.8, -0.4, 0.4, 0.8 }) map.Add(new TrackObject(ObjectType.Ramp, x, 200, low.Half, low.Air));
+            RampWithCoins(map, config, z: 265, x: -0.3);
             RampWithCoins(map, config, z: 330, x: 0);
             RampWithCoins(map, config, z: 395, x: 0.3);
             RampWithCoins(map, config, z: 460, x: 0);
-            RampWithCoins(map, config, z: 525, x: -0.3);
-            var rules = new RunRules(finishAt: 585, heartLoss: false,
-                goals: new[] { new Goal(GoalKind.Multiplier, 3, atLeast: 3), new Goal(GoalKind.Points, 1500) });
+            RampWithCoins(map, config, z: 525, x: -0.35);
+            RampWithCoins(map, config, z: 590, x: 0.1);
+            RampWithCoins(map, config, z: 655, x: -0.2);
+            var rules = new RunRules(finishAt: 715, heartLoss: false,
+                goals: new[] { new Goal(GoalKind.Multiplier, 2, atLeast: 3), new Goal(GoalKind.Points, 1500) });
             return new Challenge("multiplier", "Multiplier", config, rules, map.ToArray(),
                 new Prompt(at: 0, "Swipe up and land it clean:\nx1 becomes x2", Gesture.SwipeUp),
                 new Prompt(at: 0, "Land another one clean:\nx2 becomes x3", Gesture.SwipeUp),
-                new Prompt(at: 0, "Now every trick pays x3.\nA bail takes you back to x1", Gesture.SwipeUp));
+                new Prompt(at: 0, "Now every trick pays x3.\nA bail takes you back to x1", Gesture.SwipeUp),
+                new Prompt(at: 0, "Too low for a Flip.\nDo it anyway: back to x1", Gesture.SwipeDown, toBail: true));
         }
 
         /// <summary>A run as in endless, with its numbers, hearts and rails, on a track that is always the same. It ends when the points are banked. This seed has its first rail late, at 535 m: no quest teaches rails yet.</summary>
