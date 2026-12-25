@@ -175,7 +175,7 @@ Google Play's internal testing track: testers join once through a link and then 
 **CI**
 
 1. `ci.yml` checks the test profile's player settings, runs `dotnet test` and builds the server's container on every push to `main` and every pull request. No licence, no secrets.
-2. `release.yml` runs on `main` when the game changed: quick checks (secrets, access to Play, the tests of `Game.Core`), a signed Android build with GameCI (`game-ci/unity-builder`), upload to Play. Unity's own Play Mode tests do not run in CI yet.
+2. `release.yml` runs on `main` when the game changed: quick checks (secrets, access to Play, the tests of `Game.Core`), an Android build with GameCI (`game-ci/unity-builder`), signed by the workflow afterwards, upload to Play. Unity's own Play Mode tests do not run in CI yet.
 3. The server is not deployed by a workflow: Railway watches `main` itself (`docs/server.md`).
 
 **Android signing**
