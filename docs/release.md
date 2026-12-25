@@ -2,7 +2,7 @@
 
 Every merge to `main` that changes the game builds a signed app bundle (AAB) and uploads it to Google Play's **internal testing** track (`.github/workflows/release.yml`). Testers get it as a normal Play Store update. The track takes up to 100 testers.
 
-The workflow has three jobs: `check` (secrets, keystore password, access to Play, the tests of `Game.Core`; about a minute), `build` (8 to 12 minutes; about 20 the first time and after a Unity upgrade, when the cache is empty) and `upload`. If only `upload` failed, "Re-run failed jobs" repeats it without a new build.
+The workflow has three jobs: `check` (secrets, keystore password, access to Play, the tests of `Game.Core`; about a minute), `build` (8 to 12 minutes; about 20 the first time, when there is no cache yet) and `upload`. If only `upload` failed, "Re-run failed jobs" repeats it without a new build.
 
 Unity never gets the upload keystore. It builds a bundle signed with its debug key, and a step of the workflow replaces that signature with the upload key's (`jarsigner`), then fails unless the bundle's only signer has the keystore's fingerprint. The reason is the cache: Unity writes the password of a keystore it signs with into `Library/Bee`, and in a public repository any pull request can read the caches of `main`. `Library/Bee` holds the compiled scripts and the IL2CPP output, so with it in the cache a release compiles only what changed. Measured on 2026-12-25: Unity's own part of the build fell from about 11 minutes to 2 to 3. What remains is mostly pulling Unity's Docker image (9 GB, 3 to 6 minutes), which a cache cannot shorten: unpacking it is the slow part.
 

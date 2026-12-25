@@ -55,7 +55,8 @@ jobs:
         run: |
           base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/upload.keystore"
           keytool -list -keystore "$RUNNER_TEMP/upload.keystore" -storepass:env PASS -alias upload
-          command -v jarsigner zip # the build job signs with these
+          command -v jarsigner # the build job signs with these two; one per line, or a missing one passes
+          command -v zip
 
       # Signs in and opens an edit, the first thing an upload does, then throws the edit away.
       - name: Check that Play lets us in
@@ -111,12 +112,14 @@ jobs:
           androidExportType: androidAppBundle
 
       # Fails the job, and a failed job saves no cache. Runs before the keystore is on this machine.
+      # The build got the Unity password; the keystore's it should never have seen.
       - name: Check that the cache holds no password
         env:
           PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           code=0
-          sudo grep -rlaF -e "$PASS" Unity/Library || code=$?
+          sudo grep -rlaF -e "$PASS" -e "$UNITY_PASSWORD" Unity/Library || code=$?
           [ "$code" -eq 1 ] # 1 is "not found"; 0 is a match and 2 an unreadable file
 
       # Unity signed the bundle with its debug key, which Play declines. Replace that signature with the
@@ -131,6 +134,7 @@ jobs:
           base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/upload.keystore"
           zip -d "$aab" 'META-INF/*' || [ $? -eq 12 ] # 12 is "nothing to delete": the bundle was unsigned
           jarsigner -keystore "$RUNNER_TEMP/upload.keystore" -storepass:env PASS -sigalg SHA256withRSA -digestalg SHA-256 "$aab" upload
+          jarsigner -verify "$aab" > /dev/null # fails when the bundle is unsigned or changed after signing
           # The only signer must be the upload key: a second signer adds a second fingerprint.
           want=$(keytool -list -v -keystore "$RUNNER_TEMP/upload.keystore" -storepass:env PASS -alias upload | grep -o 'SHA256: .*')
           got=$(keytool -printcert -jarfile "$aab" | grep -o 'SHA256: .*')
