@@ -8,7 +8,6 @@ namespace Game.Core
     /// <summary>Everything that decides a run apart from the player's inputs.</summary>
     public sealed class RunSetup
     {
-        public static int CachePocProbe() => 42; // temporary: measures an incremental release build
         public const string Endless = "endless";
         public const string Quest = "quest"; // a run of the challenge in ChallengeId, which decides track, numbers and rules
 
