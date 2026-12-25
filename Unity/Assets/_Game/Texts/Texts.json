@@ -29,7 +29,7 @@
     {"key": "board-loading", "en": "Loading ...", "de": "Lädt ...", "ru": "Загрузка ..."},
     {"key": "board-empty", "en": "Nobody is on it yet", "de": "Hier steht noch niemand", "ru": "Здесь пока никого нет"},
     {"key": "board-without-me", "en": "You have no ranked run yet", "de": "Du hast noch keine gewertete Fahrt", "ru": "У тебя пока нет рейтингового заезда"},
-    {"key": "board-note", "en": "The best ranked run of each player", "de": "Von allen die beste gewertete Fahrt", "ru": "Лучший рейтинговый заезд каждого игрока"},
+    {"key": "board-note", "en": "The best ranked run of each player", "de": "Von jedem die beste gewertete Fahrt", "ru": "Лучший рейтинговый заезд каждого игрока"},
     {"key": "next-ranked", "en": "Ranked", "de": "Gewertet", "ru": "Рейтинговый"},
     {"key": "next-outdated", "en": "Update needed: not ranked", "de": "Update nötig: nicht gewertet", "ru": "Нужно обновление: без рейтинга"},
     {"key": "next-connecting", "en": "Connecting ...", "de": "Verbinde ...", "ru": "Подключение ..."},

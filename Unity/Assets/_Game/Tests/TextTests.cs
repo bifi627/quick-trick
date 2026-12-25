@@ -141,6 +141,25 @@ public sealed class TextTests
         }
     }
 
+    [UnityTest]
+    public IEnumerator After_a_start_of_the_app_the_settings_mark_the_remembered_language()
+    {
+        LocalizationSettings started = LocalizationSettings.Instance;
+        LocalizationSettings.Instance = Object.Instantiate(started); // has not looked for the language yet, as after a start
+        try
+        {
+            Assert.That(LocalizationSettings.Instance.IsInitialized, Is.False);
+            PlayerPrefs.SetString("language", "de");
+            yield return Load();
+            Assert.That(Texts.Language, Is.EqualTo("de"));
+            Assert.That(ui.Q("languages").Query(className: "chosen").ToList().Select(b => b.name), Is.EqualTo(new[] { "lang-de" }));
+        }
+        finally
+        {
+            LocalizationSettings.Instance = started;
+        }
+    }
+
     [Test]
     public void Without_a_choice_the_phone_decides_and_English_is_for_all_other_languages()
     {

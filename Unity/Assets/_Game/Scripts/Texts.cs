@@ -22,7 +22,12 @@ public static class Texts
     /// <summary>The code of the chosen language, such as "de". Unity remembers it: the key "language" in PlayerPrefs, set in Localization.asset.</summary>
     public static string Language
     {
-        get => LocalizationSettings.SelectedLocale.Code;
+        get
+        {
+            // Unity looks for the language when it needs the first text. Before that it would answer "en" here, whatever was chosen.
+            LocalizationSettings.ResourceDatabase.GetTable(Table);
+            return LocalizationSettings.SelectedLocale.Code;
+        }
         set
         {
             LocalizationSettings.SelectedLocale = LocalizationSettings.Instance.GetLocale(value);

@@ -338,7 +338,7 @@ MonoBehaviour:
         m_KeyId: 1928065052
         m_Metadata:
           m_Items: []
-        m_Value: Von allen die beste gewertete Fahrt
+        m_Value: Von jedem die beste gewertete Fahrt
     - rid: 8028862082195915081
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
