@@ -209,22 +209,22 @@ public sealed class LeaderboardTests
         wait = slow.Task;
         standings = () => Standings(12, uploads[0].Id, (11, 5000), (12, 4700));
         board.Add(new Replay(board.NextRun()));
-        Assert.That(board.LastRunNotice, Is.EqualTo("Sending your run ..."));
+        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("Sending your run ...", ((int, bool, int, int)?)null)));
         slow.SetResult(true);
         await board.Sync();
-        Assert.That(board.LastRunNotice, Is.EqualTo("New best: #12 on the leaderboard\n300 behind #11"));
+        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("", ((int, bool, int, int)?)(12, true, 11, 300))));
 
         // The next run is weaker: the place stays that of the best one.
         standings = () => Standings(2, uploads[0].Id, (1, 4700), (2, 4700));
         board.Add(new Replay(board.NextRun()));
         await board.Sync();
         Assert.That(uploads.Count, Is.EqualTo(2));
-        Assert.That(board.LastRunNotice, Is.EqualTo("#2 on the leaderboard with your best, 4700\nLevel with #1, who was first"));
+        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("", ((int, bool, int, int)?)(2, false, 1, 0))));
 
         standings = () => Standings(1, uploads[2].Id, (1, 9000), (2, 4700));
         board.Add(new Replay(board.NextRun()));
         await board.Sync();
-        Assert.That(board.LastRunNotice, Is.EqualTo("New best: #1 on the leaderboard"));
+        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("", ((int, bool, int, int)?)(1, true, 0, 0))));
     }
 
     [Test]
@@ -241,7 +241,7 @@ public sealed class LeaderboardTests
         standings = () => Standings(3, "an earlier run", (2, 900), (3, 800));
         await board.Sync();
         Assert.That(board.NextRunNotice, Is.EqualTo("Ranked"));
-        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: no connection at the start\n#3 on the leaderboard with your best, 800\n100 behind #2"));
+        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("Not ranked: no connection at the start", ((int, bool, int, int)?)(3, false, 2, 100))));
 
         answer = (422, "{}");
         standings = () => Standings(0, null);
@@ -319,7 +319,7 @@ public sealed class LeaderboardTests
         Assert.That((RunLog.Runs.Count, Waiting, uploads.Count), Is.EqualTo((1, 1, 0)));
         yield return null;
         Assert.That(ui.Q<Label>("rank").text, Is.EqualTo("Not sent yet: your place comes with the connection"));
-        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Next run - Offline: not ranked"));
+        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Offline: not ranked"));
         Simulation first = runner.Sim;
         ui.Q<Button>("retry").SetEnabled(true);
         yield return Press(ui.Q("retry"));
@@ -350,10 +350,10 @@ public sealed class LeaderboardTests
         runner.StartRun();
         while (!runner.CanRestart) yield return null;
         yield return null;
-        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Next run - test: not ranked"));
+        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("test: not ranked"));
         runner.StartMetres = 0f;
         yield return null;
-        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Next run - Update needed: not ranked"));
+        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Update needed: not ranked"));
         Assert.That((uploads.Count, Waiting), Is.EqualTo((0, 0)));
     }
 

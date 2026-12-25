@@ -145,11 +145,16 @@ public sealed class MenuPages : MonoBehaviour
         ListQuests(progress);
     }
 
-    /// <summary>Such as "Tutorial 2 / 4", and how it was finished.</summary>
-    private static string Count(QuestProgress progress, Quest quest) =>
-        $"{quest.Name} {progress.CountDone(quest)} / {quest.Challenges.Count}{Suffix(progress.State(quest))}";
+    /// <summary>Such as "Tutorial 2 / 4".</summary>
+    private static string Count(QuestProgress progress, Quest quest) => $"{quest.Name} {progress.CountDone(quest)} / {quest.Challenges.Count}";
 
-    private static string Suffix(ProgressState state) => state == ProgressState.Open ? "" : " - " + state.ToString().ToUpperInvariant();
+    /// <summary>Marks a line of the Quests page as done, skipped or locked.</summary>
+    private static void Mark(VisualElement line, ProgressState state)
+    {
+        if (state == ProgressState.Open) return;
+        line.AddToClassList("mark");
+        line.AddToClassList("i-" + state.ToString().ToLowerInvariant());
+    }
 
     private void PlayTutorial()
     {
@@ -173,7 +178,7 @@ public sealed class MenuPages : MonoBehaviour
         return false;
     }
 
-    /// <summary>Every quest with its count, a button per challenge that says how far the player is, and a way to skip an open tutorial.</summary>
+    /// <summary>Every quest with its count, a button per challenge that shows how far the player is, and a way to skip an open tutorial.</summary>
     private void ListQuests(QuestProgress progress)
     {
         questList.Clear();
@@ -181,6 +186,7 @@ public sealed class MenuPages : MonoBehaviour
         {
             var name = new Label(Count(progress, quest)) { name = "quest-" + quest.Id, pickingMode = PickingMode.Ignore };
             name.AddToClassList("quest-name");
+            Mark(name, progress.State(quest));
             questList.Add(name);
             foreach (Challenge challenge in quest.Challenges)
             {
@@ -188,8 +194,9 @@ public sealed class MenuPages : MonoBehaviour
                 var button = new Button(() => runner.StartChallenge(challenge.Id))
                 {
                     name = "challenge-" + challenge.Id,
-                    text = challenge.Name + Suffix(state),
+                    text = challenge.Name,
                 };
+                Mark(button, state);
                 button.EnableInClassList("next", state == ProgressState.Open);
                 button.SetEnabled(state != ProgressState.Locked);
                 questList.Add(button);

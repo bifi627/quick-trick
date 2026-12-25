@@ -40,17 +40,15 @@ namespace Game.Core
             AtLeast = atLeast;
         }
 
-        /// <summary>What the player reads, such as "12 / 20 coins".</summary>
+        /// <summary>What the player reads, such as "1 / 3 clean Grabs". Null for a plain count, which the app shows with an icon for its <see cref="Kind"/>.</summary>
         /// <param name="count">How many there are so far.</param>
-        public string Progress(int count) => $"{count} / {Count} " + (Kind switch
+        public string? Sentence(int count) => Kind switch
         {
-            GoalKind.Coins => "coins",
-            GoalKind.Ramps => "ramps",
-            GoalKind.Combo => $"combos of {AtLeast}+ tricks",
-            GoalKind.Multiplier => $"clean landings at x{AtLeast}+",
-            GoalKind.Points => "trick points", // the score on the screen has more in it
-            _ => $"clean {(Trick == Trick.SpinLeft ? "left Spin" : Trick == Trick.SpinRight ? "right Spin" : Trick.ToString())}s",
-        });
+            GoalKind.Coins or GoalKind.Ramps or GoalKind.Points => null,
+            GoalKind.Combo => $"{count} / {Count} combos of {AtLeast}+ tricks",
+            GoalKind.Multiplier => $"{count} / {Count} clean landings at x{AtLeast}+",
+            _ => $"{count} / {Count} clean {(Trick == Trick.SpinLeft ? "left Spin" : Trick == Trick.SpinRight ? "right Spin" : Trick.ToString())}s",
+        };
 
         /// <summary>How much this event adds toward <see cref="Count"/>: 0 or 1, or the points it banked.</summary>
         public int Adds(GameEvent e)
