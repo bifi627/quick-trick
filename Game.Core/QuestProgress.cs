@@ -5,17 +5,17 @@ namespace Game.Core
 {
     /// <summary>
     /// How far the player is with a challenge or a quest. Locked: it cannot be played yet. Skipped: a tutorial that counts as finished without
-    /// being done; never a challenge.
+    /// being done, because the player skipped it or because it got new challenges after they finished it; never a challenge.
     /// </summary>
     public enum ProgressState { Locked, Open, Skipped, Done }
 
-    /// <summary>Which challenges the player has done and which tutorials they have skipped. Only that is saved; what is open follows from it.</summary>
+    /// <summary>Which challenges the player has done and which tutorials they have finished or skipped. Only that is saved; what is open follows from it.</summary>
     public sealed class QuestProgress
     {
-        private const string SkippedMark = "-"; // before a quest's id in the saved text
+        private const string FinishedMark = "-"; // before the id of a finished or skipped tutorial in the saved text
 
         private readonly IReadOnlyList<Quest> quests;
-        private readonly List<string> saved; // ids of done challenges, and of skipped quests with the mark
+        private readonly List<string> saved; // ids of done challenges, and of finished or skipped tutorials with the mark
 
         /// <param name="quests">In the order in which they open.</param>
         /// <param name="saved">What <see cref="ToString"/> gave, or empty for a new player. Unknown ids are kept.</param>
@@ -46,7 +46,7 @@ namespace Game.Core
 
         public ProgressState State(Quest quest) =>
             Next(quest) == null ? ProgressState.Done
-            : saved.Contains(SkippedMark + quest.Id) ? ProgressState.Skipped
+            : saved.Contains(FinishedMark + quest.Id) ? ProgressState.Skipped
             : quest == Current ? ProgressState.Open
             : ProgressState.Locked;
 
@@ -65,7 +65,7 @@ namespace Game.Core
         }
 
         /// <summary>Whether the quest is done or skipped. Either opens the next one.</summary>
-        public bool IsFinished(Quest quest) => Next(quest) == null || saved.Contains(SkippedMark + quest.Id);
+        public bool IsFinished(Quest quest) => Next(quest) == null || saved.Contains(FinishedMark + quest.Id);
 
         /// <summary>Whether every quest that gates the feature is finished.</summary>
         public bool IsOpen(Feature feature)
@@ -94,16 +94,18 @@ namespace Game.Core
             Quest quest = Current; // the one open challenge of an open quest is in it
             bool finished = IsFinished(quest);
             saved.Add(challengeId);
-            return !finished && IsFinished(quest) ? quest : null;
+            if (finished || !IsFinished(quest)) return null;
+            if (quest.Gates != null) saved.Add(FinishedMark + quest.Id); // so that a challenge added later does not close the feature again
+            return quest;
         }
 
         /// <summary>Skips an open tutorial, which finishes it. Any other quest stays as it is.</summary>
         public void Skip(Quest quest)
         {
-            if (CanSkip(quest)) saved.Add(SkippedMark + quest.Id);
+            if (CanSkip(quest)) saved.Add(FinishedMark + quest.Id);
         }
 
-        /// <summary>To save: the ids with commas between, a skipped quest's with a minus before it.</summary>
+        /// <summary>To save: the ids with commas between, a finished or skipped tutorial's with a minus before it.</summary>
         public override string ToString() => string.Join(",", saved);
 
         private bool IsDone(Challenge challenge) => saved.Contains(challenge.Id);

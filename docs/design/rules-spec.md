@@ -160,7 +160,8 @@ In code: `Game.Core/QuestProgress.cs`.
 - A quest is **open**, **done** when all of its challenges are, or **skipped**. Done and skipped both count as finished, and that opens the next quest; until then the next one is locked.
 - A **tutorial** is a quest that gates a feature of the app (`Quest.Gates`): the feature opens when the tutorial is finished. Only a tutorial can be skipped, and only as a whole while it is open; an ordinary quest or a single challenge cannot. All challenges of a skipped tutorial are open, and once all are done, it is done.
 - **The first tutorial gates endless** (Dennis, 25 December 2026). It is the first quest, `tutorial`, with the challenges `steer`, `obstacles`, `ramp`, `grab`, `spin` and `flip`. Until it is finished the player cannot get to endless (the test menu still starts a run). So nothing locks a trick in an endless run. No quest gives a reward yet.
-- Only the done challenges and the skipped tutorials are saved. The rest follows from them.
+- **A tutorial stays finished.** If a later version adds challenges to a tutorial that a player has finished, it counts like a skipped one: its feature stays open, the new challenges are open, the count is the real one (such as "4 / 6"), and it is done again once all are.
+- Only the done challenges and the finished or skipped tutorials are saved. The rest follows from them.
 
 ## Rush (later)
 

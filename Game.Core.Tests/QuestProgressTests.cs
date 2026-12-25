@@ -70,6 +70,29 @@ public class QuestProgressTests
     }
 
     [Test]
+    public void A_finished_tutorial_that_gets_new_challenges_keeps_its_feature_open_and_is_not_done()
+    {
+        var before = new QuestProgress(Both);
+        before.Complete("a");
+        before.Complete("b");
+        before.ToString().Should().Be("a,b,-first");
+
+        Quest longer = new("first", "First", [Make("a"), Make("b"), Make("e"), Make("f")], gates: Feature.Endless);
+        var progress = new QuestProgress([longer, Second], before.ToString());
+        progress.IsOpen(Feature.Endless).Should().BeTrue();
+        progress.State(longer).Should().Be(ProgressState.Skipped);
+        progress.CountDone(longer).Should().Be(2);
+        (progress.State("e"), progress.State("f")).Should().Be((ProgressState.Open, ProgressState.Open));
+        progress.Current.Should().BeSameAs(Second);
+        progress.CanSkip(longer).Should().BeFalse();
+
+        progress.Complete("f").Should().BeNull("it was finished before");
+        progress.State(longer).Should().Be(ProgressState.Skipped);
+        progress.Complete("e").Should().BeNull();
+        progress.State(longer).Should().Be(ProgressState.Done);
+    }
+
+    [Test]
     public void An_ordinary_quest_cannot_be_skipped()
     {
         var progress = new QuestProgress(Both);
