@@ -102,7 +102,7 @@ public sealed class EndScreen : MonoBehaviour
     {
         title.text = run.Completed ? "DONE" : "NOT YET";
         title.EnableInClassList("good", run.Completed);
-        why.text = run.Completed ? runner.Challenge.Name : run.Hearts <= 0 ? "Out of hearts" : "Only " + Hud.Goals(runner, onlyMissing: true, ", ");
+        why.text = run.Completed ? runner.Challenge.Name : run.Hearts <= 0 ? "Out of hearts" : "Only " + Hud.Goals(runner, onlyMissing: true, "\nand ");
         retry.text = run.Completed ? "CONTINUE" : "PLAY AGAIN";
     }
 

@@ -37,9 +37,9 @@ public sealed class GameRunner : MonoBehaviour
     private const float RailRise = 25f; // how fast the board climbs onto a rail; higher is quicker
     private const float DropGravity = 30f; // m/s², for a rider who slides off the side of a ramp
     private const float SyncSeconds = 30f; // how often to try again what the server has not got yet
-    // When a swipe prompt holds a jump. The first comes early; later ones as late as the Grab still fits, so the player has time to do it unasked.
+    // When a swipe prompt holds a jump. The first comes early; later ones as late as the trick still fits, so the player has time to do it unasked.
     private const double FirstSwipePrompt = 0.75; // share of the jump that is left
-    private const double SwipePromptSpare = 0.02; // seconds that are left beside the Grab
+    private const double SwipePromptSpare = 0.02; // seconds that are left beside the trick
     private const float MaxFrameSeconds = 0.1f; // a longer frame slows the game down instead of running a burst of steps
 
     public Simulation Sim { get; private set; }
@@ -94,8 +94,8 @@ public sealed class GameRunner : MonoBehaviour
 
     private bool paused;
     private int promptsShown; // of this run's challenge
-    private bool grabbed;     // in this jump, or a prompt has asked for it
-    private bool grabbedOnce; // the same for this run
+    private int jumpTricks; // done in this jump, or a prompt has asked for them; a bit per trick
+    private int runTricks;  // the same for this run
     private RunRecorder recorder; // the way into the rules for all of the player's inputs
     private bool replayable;
     private double accumulator;
@@ -181,7 +181,7 @@ public sealed class GameRunner : MonoBehaviour
         Challenge = setup.Mode == RunSetup.Quest ? Quests.Find(setup.ChallengeId) : null;
         Prompt = null;
         promptsShown = 0;
-        grabbed = grabbedOnce = false;
+        jumpTricks = runTricks = 0;
         FinishedQuest = null;
         Config = setup.CreateConfig();
         Debug.Log(Challenge != null ? $"Challenge {Challenge.Id}" : $"Track seed {setup.Seed}, {(setup.TicketId == "" ? "no ticket" : "ticket " + setup.TicketId)}"); // rebuilds the same track when something looks wrong
@@ -253,18 +253,31 @@ public sealed class GameRunner : MonoBehaviour
     /// <summary>Freezes the run if the rider has reached the place of the challenge's next prompt.</summary>
     private bool ShowPrompt()
     {
+        if (Sim.State != RiderState.Air) jumpTricks = 0;
+        // A swipe's prompt stays the next one until its goal is met, and the last one for good: it comes in every jump without its trick.
+        while (promptsShown < (Challenge?.Prompts.Count ?? 0) - 1 && NextPrompt.Trick is Trick asked && Challenge.IsMet(asked, Sim.GoalCounts)) promptsShown++;
         if (Sim.State == RiderState.Over || NextPrompt is not Prompt next || Sim.Distance < next.At) return false;
-        if (next.Gesture == Gesture.SwipeUp)
+        if (next.Trick is Trick trick)
         {
-            // Stays the next one: it comes in every jump in which the player does not grab.
-            if (Sim.State != RiderState.Air) grabbed = false;
-            double left = Math.Max(Config.Grab.Duration + SwipePromptSpare, grabbedOnce ? 0 : Sim.AirTotal * FirstSwipePrompt);
-            if (Sim.State != RiderState.Air || grabbed || Sim.AirTotal - Sim.AirElapsed > left) return false;
-            grabbed = grabbedOnce = true;
+            if (Sim.State != RiderState.Air || Has(jumpTricks, trick)) return false;
+            double free = Sim.AirTotal - Sim.AirElapsed - Sim.QueuedSeconds; // air that no trick has taken yet
+            double duration = Config.Def(trick).Duration;
+            double from = Math.Max(duration + SwipePromptSpare, Has(runTricks, trick) ? 0 : Sim.AirTotal * FirstSwipePrompt);
+            if (free > from || free < duration) return false; // not yet, or it does not fit in this jump
+            NoteTrick(trick);
         }
         else promptsShown++;
         Hold(next);
         return true;
+    }
+
+    private static bool Has(int tricks, Trick trick) => (tricks & 1 << (int)trick) != 0;
+
+    /// <summary>From here on no prompt has to ask for this trick in this jump, and none comes early in this run.</summary>
+    private void NoteTrick(Trick trick)
+    {
+        jumpTricks |= 1 << (int)trick;
+        runTricks |= 1 << (int)trick;
     }
 
     private void Hold(Prompt prompt)
@@ -283,14 +296,17 @@ public sealed class GameRunner : MonoBehaviour
     /// </summary>
     private bool PromptAnswered()
     {
-        if (Prompt.Gesture == Gesture.SwipeUp)
+        if (Prompt.Trick is Trick asked)
         {
             foreach (Touch touch in Touch.activeTouches)
             {
                 if (touch.began) swiped.Remove(touch.touchId);
                 if (touch.startScreenPosition.y <= Screen.height * steerZone || swiped.Contains(touch.touchId)) continue;
                 if (OnPauseButton?.Invoke(touch.startScreenPosition) == true) continue;
-                if (SwipeToTrick(touch.screenPosition - touch.startScreenPosition, Screen.width * swipeMin) == Trick.Grab) return true;
+                if (SwipeToTrick(touch.screenPosition - touch.startScreenPosition, Screen.width * swipeMin) != asked) continue;
+                foreach (Touch other in Touch.activeTouches)
+                    if (other.touchId != touch.touchId) swiped.Add(other.touchId); // one that went the wrong way and stays down must not do its trick too
+                return true;
             }
             return false;
         }
@@ -340,7 +356,7 @@ public sealed class GameRunner : MonoBehaviour
                     return;
                 }
                 bool done = recorder.QueueTrick(trick.Value);
-                if (done && trick == Trick.Grab) grabbed = grabbedOnce = true; // no need to ask
+                if (done) NoteTrick(trick.Value);
                 if (done || Sim.State == RiderState.Air) swiped.Add(touch.touchId);
                 continue;
             }

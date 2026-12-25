@@ -80,6 +80,17 @@ namespace Game.Core
         /// <summary>How far <see cref="CurrentTrick"/> is done, 0 to 1. 0 when there is none.</summary>
         public double TrickProgress => CurrentTrick is Trick t ? trickElapsed / cfg.Def(t).Duration : 0;
 
+        /// <summary>Seconds the tricks of this jump still need, the running one included. Only meaningful in the air.</summary>
+        public double QueuedSeconds
+        {
+            get
+            {
+                double seconds = -trickElapsed;
+                for (int i = queueIndex; i < queue.Count; i++) seconds += cfg.Def(queue[i]).Duration;
+                return seconds;
+            }
+        }
+
         /// <summary>Everything currently on the track near the rider.</summary>
         public IReadOnlyList<TrackObject> Objects => objects;
 
@@ -421,8 +432,7 @@ namespace Game.Core
             }
 
             // How much more air the queue needed.
-            double shortBy = -trickElapsed;
-            for (int i = queueIndex; i < queue.Count; i++) shortBy += cfg.Def(queue[i]).Duration;
+            double shortBy = QueuedSeconds;
 
             if (landing == Landing.Sloppy)
             {

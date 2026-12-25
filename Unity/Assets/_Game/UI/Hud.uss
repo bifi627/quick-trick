@@ -8,7 +8,8 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 .heart { width: 56px; height: 56px; margin-right: 16px; border-radius: 28px; background-color: rgb(230, 60, 80); }
 .heart.lost { background-color: rgba(255, 255, 255, 0.25); }
 #score { position: absolute; top: 120px; left: 0; right: 0; font-size: 80px; -unity-text-align: upper-center; }
-#goals { position: absolute; top: 240px; left: 50%; translate: -50% 0; padding: 12px 20px; border-radius: 24px; font-size: 56px; background-color: rgba(20, 28, 42, 0.4); }
+/* Below the numbers, because a line can be as wide as the way to them. */
+#goals { position: absolute; top: 530px; left: 50%; translate: -50% 0; padding: 12px 20px; border-radius: 24px; font-size: 56px; background-color: rgba(20, 28, 42, 0.4); }
 #goals.good { color: rgb(120, 240, 140); }
 #goals.hide { display: none; }
 #pause { position: absolute; top: 110px; right: 36px; background-image: url("Pause.png"); } /* where the menu pages have their cog */
@@ -24,12 +25,13 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #prompt.show { display: flex; }
 #prompt-line { margin-bottom: 104px; font-size: 64px; }
 #finger-path { width: 50%; height: 12px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.5); }
-#prompt.swipe { justify-content: flex-end; padding-bottom: 90px; background-color: rgba(20, 28, 42, 0.4); } /* line and finger stay low, near the thumb */
+#prompt.swipe { justify-content: flex-end; padding-bottom: 420px; background-color: rgba(20, 28, 42, 0.4); } /* a sideways path crosses the screen above the rider */
 #prompt.swipe #prompt-line { margin-bottom: 88px; }
-#prompt.swipe #finger-path { width: 12px; height: 15%; translate: 280px 0; } /* beside the rider, not over them */
+#prompt.vertical { padding-bottom: 90px; } /* line and finger low, near the thumb */
+#prompt.vertical #finger-path { width: 12px; height: 15%; translate: 280px 0; } /* beside the rider, not over them */
 #finger { position: absolute; top: 50%; width: 140px; height: 140px; translate: -50% -50%; border-radius: 70px; border-width: 10px; border-color: white; background-color: rgb(230, 110, 40); }
 
-#popup { position: absolute; top: 32%; left: 0; right: 0; font-size: 96px; -unity-text-align: middle-center; opacity: 0; scale: 0.8 0.8; transition: opacity 0.12s, scale 0.12s; }
+#popup { position: absolute; top: 768px; left: 0; right: 0; font-size: 96px; -unity-text-align: middle-center; opacity: 0; scale: 0.8 0.8; transition: opacity 0.12s, scale 0.12s; }
 #popup.show { opacity: 1; scale: 1 1; }
 #popup.good { color: rgb(120, 240, 140); }
 #popup.bad { color: rgb(255, 110, 100); }
@@ -51,7 +53,7 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #final-score { font-size: 144px; }
 #gap { font-size: 48px; color: rgb(255, 210, 70); }
 #rank { font-size: 48px; margin: 16px 0; max-width: 1000px; white-space: normal; -unity-text-align: middle-center; color: rgb(150, 210, 255); }
-#why { font-size: 44px; margin-bottom: 24px; }
+#why { font-size: 44px; margin-bottom: 24px; -unity-text-align: upper-center; }
 #endless-open { margin: 24px 0 48px 0; font-size: 88px; color: rgb(255, 210, 70); }
 #endless-open.hide { display: none; }
 #over.challenge #final-score, #over.challenge #gap, #over.challenge #rank, #over.challenge #stats, #over.challenge #next-run, #over.challenge #share { display: none; }

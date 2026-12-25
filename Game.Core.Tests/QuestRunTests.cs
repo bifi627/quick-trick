@@ -173,7 +173,7 @@ public class QuestRunTests
         quest.After("b").Should().BeNull();
         quest.After("other").Should().BeNull();
         Quests.After("steer")!.Id.Should().Be("obstacles");
-        Quests.After("grab").Should().BeNull("it is the last one of its quest");
+        Quests.After("flip").Should().BeNull("it is the last one of its quest");
     }
 
     // The real challenges.
@@ -207,30 +207,90 @@ public class QuestRunTests
     public void A_bot_completes_every_challenge_without_a_hit_and_a_hands_off_run_completes_none(string id)
     {
         Simulation sim = Start(id);
-        // To whatever comes next of coins and ramps, with a Grab off every ramp where that is allowed.
-        List<GameEvent> events = Play(sim, () =>
-            ((sim.Objects.FirstOrDefault(o => o.Type is ObjectType.Coin or ObjectType.Ramp && o.Z > sim.Distance)?.X ?? sim.X) - sim.X) * 0.06, Trick.Grab);
+        List<GameEvent> events = Play(sim, NextThingBot(sim, id));
 
-        Goal goal = Quests.Find(id).Rules.Goals[0];
-        TestContext.Out.WriteLine($"{goal.Progress(sim.GoalCounts[0])}, {sim.Distance:0} m, {sim.Time:0.0} s");
+        IReadOnlyList<Goal> goals = Quests.Find(id).Rules.Goals;
+        TestContext.Out.WriteLine($"{string.Join(", ", goals.Select((goal, i) => goal.Progress(sim.GoalCounts[i])))}, {sim.Distance:0} m, {sim.Time:0.0} s");
         sim.Completed.Should().BeTrue();
-        sim.GoalCounts[0].Should().BeGreaterThan(goal.Count, "a player may miss some");
+        goals.Select((goal, i) => sim.GoalCounts[i] - goal.Count).Should().OnlyContain(more => more > 0, "a player may miss some");
         events.Should().NotContain(e => e.Type == EventType.Crash || e.Type == EventType.Bail);
         events[^2].Type.Should().NotBe(EventType.Launch, "the last jump ends before the finish line");
         sim.Time.Should().BeInRange(20, 30);
 
         Simulation handsOff = Start(id);
         Play(handsOff);
-        TestContext.Out.WriteLine("hands off: " + goal.Progress(handsOff.GoalCounts[0]));
+        TestContext.Out.WriteLine("hands off: " + goals[0].Progress(handsOff.GoalCounts[0]));
         handsOff.Completed.Should().BeFalse();
         handsOff.Hearts.Should().Be(3);
     }
 
+    /// <summary>Steers to whatever comes next of coins and ramps. Off a ramp it does the trick that the goals have the least of, if that fits.</summary>
+    private static Func<double> NextThingBot(Simulation sim, string id) => () =>
+    {
+        if (sim.State == RiderState.Air && sim.AirElapsed == 0)
+        {
+            var (goal, _) = Quests.Find(id).Rules.Goals.Select((goal, i) => (goal, count: sim.GoalCounts[i])).MinBy(g => g.count);
+            if (goal.Kind == GoalKind.CleanLanding && Config.Def(goal.Trick).Duration <= sim.AirTotal) sim.QueueTrick(goal.Trick);
+        }
+        return ((sim.Objects.FirstOrDefault(o => o.Type is ObjectType.Coin or ObjectType.Ramp && o.Z > sim.Distance)?.X ?? sim.X) - sim.X) * 0.06;
+    };
+
     [Test]
-    public void Only_the_grab_challenge_allows_a_trick_and_it_is_grab()
+    public void A_challenge_allows_only_the_tricks_it_teaches()
     {
         Trick[] all = [Trick.Grab, Trick.SpinLeft, Trick.SpinRight, Trick.Flip];
-        Quests.Tutorial.Challenges.SelectMany(c => all.Where(c.Rules.Allows).Select(t => (c.Id, t))).Should().Equal(("grab", Trick.Grab));
+        Quests.Tutorial.Challenges.SelectMany(c => all.Where(c.Rules.Allows).Select(t => (c.Id, t))).Should().Equal(
+            ("grab", Trick.Grab), ("spin", Trick.SpinLeft), ("spin", Trick.SpinRight), ("flip", Trick.Flip));
+        foreach (Challenge c in Quests.Tutorial.Challenges)
+            c.Prompts.Where(p => p.Trick != null).Select(p => p.Trick).Should().Equal(all.Where(c.Rules.Allows).Select(t => (Trick?)t), "each has its prompt");
+    }
+
+    [Test]
+    public void In_the_flip_challenge_a_flip_fits_on_a_large_ramp_even_at_its_edge_and_never_on_a_small_one()
+    {
+        var ramps = new List<TrackObject>();
+        Quests.Find("flip").CreateTrack().Extend(1000, ramps);
+        ramps.RemoveAll(o => o.Type != ObjectType.Ramp);
+        double reaction = 0.25; // at the edge there is time to see the jump first
+        ramps.Where(r => r.Half == Config.LargeRamp.Half).Should().HaveCount(5).And.OnlyContain(r => r.Air * Config.EdgeAir > Config.Flip.Duration + reaction);
+        ramps.Where(r => r.Half == Config.SmallRamp.Half).Should().HaveCount(3).And.OnlyContain(r => r.Air < Config.Flip.Duration - Config.Grace);
+    }
+
+    [Test]
+    public void A_flip_on_every_ramp_of_the_flip_challenge_fails_on_the_small_ones_and_costs_no_heart()
+    {
+        Simulation sim = Start("flip");
+        List<GameEvent> events = Play(sim, () =>
+            ((sim.Objects.FirstOrDefault(o => o.Type is ObjectType.Coin or ObjectType.Ramp && o.Z > sim.Distance)?.X ?? sim.X) - sim.X) * 0.06, Trick.Flip);
+
+        events.Count(e => e.Type is EventType.Sloppy or EventType.Bail).Should().Be(2, "the third small one stands beside a large one");
+        sim.GoalCounts.Should().Equal(5);
+        sim.Hearts.Should().Be(3);
+    }
+
+    [Test]
+    public void A_goal_for_a_trick_is_met_on_its_own_whatever_the_other_goals_are()
+    {
+        Challenge spin = Quests.Find("spin");
+        spin.IsMet(Trick.SpinLeft, [2, 1]).Should().BeTrue();
+        spin.IsMet(Trick.SpinRight, [2, 1]).Should().BeFalse();
+        spin.IsMet(Trick.Flip, [2, 2]).Should().BeFalse("it has no goal");
+        spin.Rules.Goals.Select(g => g.Progress(1)).Should().Equal("1 / 2 clean left Spins", "1 / 2 clean right Spins");
+    }
+
+    [Test]
+    public void The_air_that_the_tricks_of_a_jump_still_need_can_be_read()
+    {
+        var sim = new Simulation(Config, new FixedTrack(Ramp(30)));
+        while (sim.State != RiderState.Air) sim.Step(0);
+        sim.QueuedSeconds.Should().Be(0);
+        sim.QueueTrick(Trick.SpinLeft);
+        sim.QueueTrick(Trick.Grab);
+        sim.QueuedSeconds.Should().BeApproximately(0.85, 1e-9);
+        for (int i = 0; i < 12; i++) sim.Step(0);
+        sim.QueuedSeconds.Should().BeApproximately(0.75, 1e-9);
+        for (int i = 0; i < 96; i++) sim.Step(0);
+        sim.QueuedSeconds.Should().Be(0);
     }
 
     [Test]

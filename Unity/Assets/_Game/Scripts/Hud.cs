@@ -82,14 +82,25 @@ public sealed class Hud : MonoBehaviour
         prompt.EnableInClassList("show", shown);
         if (!shown) return;
         promptLine.text = runner.Prompt.Line;
-        bool swipe = runner.Prompt.Gesture == Gesture.SwipeUp;
+        Gesture gesture = runner.Prompt.Gesture;
+        bool swipe = gesture != Gesture.Steer;
         prompt.EnableInClassList("swipe", swipe);
+        prompt.EnableInClassList("vertical", gesture is Gesture.SwipeUp or Gesture.SwipeDown);
         // Marks all of the screen where the gesture can start: the steering zone, or everything above it.
         prompt.style.bottom = Length.Percent(swipe ? runner.SteerZone * 100f : 0f);
         prompt.style.height = Length.Percent((swipe ? 1f - runner.SteerZone : runner.SteerZone) * 100f);
         float time = Time.unscaledTime; // the game's own time stands still
-        finger.style.left = Length.Percent(swipe ? 50f : 50f + 50f * Mathf.Sin(time * 3f));
-        finger.style.top = Length.Percent(swipe ? 100f - 100f * Mathf.SmoothStep(0f, 1f, Mathf.Repeat(time, 1f)) : 50f);
+        float there = 100f * Mathf.SmoothStep(0f, 1f, Mathf.Repeat(time, 1f)); // a swipe goes one way, again and again
+        (float left, float top) = gesture switch
+        {
+            Gesture.SwipeUp => (50f, 100f - there),
+            Gesture.SwipeDown => (50f, there),
+            Gesture.SwipeLeft => (100f - there, 50f),
+            Gesture.SwipeRight => (there, 50f),
+            _ => (50f + 50f * Mathf.Sin(time * 3f), 50f),
+        };
+        finger.style.left = Length.Percent(left);
+        finger.style.top = Length.Percent(top);
     }
 
     /// <summary>What the rails of the open combo are worth so far. Counts up while riding one; nothing is banked until the landing.</summary>

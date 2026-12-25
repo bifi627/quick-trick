@@ -132,7 +132,7 @@ Decided by Dennis in December 2026; the prototype has nothing like it. The words
   - **Allowed tricks.** Any other trick is locked and refused. `Simulation.Allows` tells a locked trick from a refusal for another reason. This is a rule of the challenge; an endless run always has all tricks.
   - **Heart loss** on or off. When off, a bail or crash happens as always (stumble, lost combo, multiplier back to 1) and only the heart stays.
 - **The end.** A map ends at its finish line, and the goals are judged there. A generated track ends in the step in which the last goal is met. Either way the run can end earlier by game over. All goals must be met in the one run; a game over never completes a challenge, not even in the step or after the step that met the goals.
-- **Prompts** are part of the challenge's data (where, one line, a gesture) but not of the rules: the app takes no steps until the player has made the input, so a prompt changes nothing in the run. A steer prompt comes at its place on the track. A swipe prompt comes in every jump in which the player has not done the Grab: a quarter into the first one, and in later ones as late as the Grab still fits, with 0.32 s of air left (Dennis, 25 December 2026). A steer prompt comes back whenever the player tries to steer above the steering zone.
+- **Prompts** are part of the challenge's data (where, one line, a gesture) but not of the rules: the app takes no steps until the player has made the input, so a prompt changes nothing in the run. A steer prompt comes at its place on the track. A swipe prompt comes in every jump in which the player has not done its trick: a quarter into the first one, and in later ones as late as the trick still fits, which is its duration plus 0.02 s (for a Grab 0.32 s of air left; Dennis, 25 December 2026). Tricks that are already queued in the jump count: the air they still need is not free. Where the trick does not fit there is no prompt, so a small ramp never asks for a Flip. With several swipe prompts the next one takes over once the goal for the trick of the one before is met; the last one stays. A steer prompt comes back whenever the player tries to steer above the steering zone.
 - **The finish line cuts off whatever is going on.** A combo still open there is not banked, so a map needs room after its last ramp.
 - **Goals** count the run's events:
   - coins picked up;
@@ -145,8 +145,12 @@ Decided by Dennis in December 2026; the prototype has nothing like it. The words
 | `obstacles` (`tutorial`) | Map, 440 m, 22 s: 6 rows of rocks and trees, 5 coins through one gap of each | as `steer` | 15 of the 30 coins | At 25 m: steer around rocks and trees |
 | `ramp` (`tutorial`) | Map, 420 m, 21 s: 5 medium ramps beside the middle, coins leading onto each | as `steer` | 3 ramps | At 25 m: steer onto the ramp |
 | `grab` (`tutorial`) | Map, 480 m, 24 s: 6 medium ramps, the first in the middle | as `steer`, but Grab is allowed | 3 clean landings with a Grab | Every jump without a Grab: swipe up |
+| `spin` (`tutorial`) | Map, 550 m, 28 s: 7 medium ramps, the first in the middle | as `steer`, but both Spins are allowed | 2 clean landings with a left Spin and 2 with a right one; one jump can give both | Every jump without a left Spin: swipe left. Once that goal is met, the same to the right |
+| `flip` (`tutorial`) | Map, 575 m, 29 s: 5 large ramps and 3 small ones, the first a large one in the middle, the last two side by side | as `steer`, but Flip is allowed | 3 clean landings with a Flip | Every jump without a Flip off a large ramp: swipe down |
 
 The numbers are placeholders.
+
+**Air in `flip`.** A Flip takes 0.90 s. The large ramps give 2.4 s in the middle and 1.44 s at the edge, so it fits on every hit. The small ones are the lowest the game has, 80% of the base: 0.72 s at best, so it never fits, not even with the grace. A Flip there ends in a bail or a sloppy landing without a cost, and that is how the player learns it. The large ramps have no rocks beside them, unlike in endless.
 
 ### Quest progress
 
@@ -155,8 +159,9 @@ In code: `Game.Core/QuestProgress.cs`.
 - A challenge is **locked**, **open** or **done**. In an open quest exactly one is open, the first that is not done, and those after it are locked and cannot be started. A done one can be played again and stays done.
 - A quest is **open**, **done** when all of its challenges are, or **skipped**. Done and skipped both count as finished, and that opens the next quest; until then the next one is locked.
 - A **tutorial** is a quest that gates a feature of the app (`Quest.Gates`): the feature opens when the tutorial is finished. Only a tutorial can be skipped, and only as a whole while it is open; an ordinary quest or a single challenge cannot. All challenges of a skipped tutorial are open, and once all are done, it is done.
-- **The first tutorial gates endless** (Dennis, 25 December 2026). It is the first quest, `tutorial`, with the challenges `steer`, `obstacles`, `ramp` and `grab`; Spin and Flip follow. Until it is finished the player cannot get to endless (the test menu still starts a run). So nothing locks a trick in an endless run. No quest gives a reward yet.
-- Only the done challenges and the skipped tutorials are saved. The rest follows from them.
+- **The first tutorial gates endless** (Dennis, 25 December 2026). It is the first quest, `tutorial`, with the challenges `steer`, `obstacles`, `ramp`, `grab`, `spin` and `flip`. Until it is finished the player cannot get to endless (the test menu still starts a run). So nothing locks a trick in an endless run. No quest gives a reward yet.
+- **A tutorial stays finished.** If a later version adds challenges to a tutorial that a player has finished, it counts like a skipped one: its feature stays open, the new challenges are open, the count is the real one (such as "4 / 6"), and it is done again once all are.
+- Only the done challenges and the finished or skipped tutorials are saved. The rest follows from them.
 
 ## Rush (later)
 

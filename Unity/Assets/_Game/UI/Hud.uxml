@@ -57,7 +57,7 @@
     <ui:VisualElement name="warning" class="page">
         <ui:Label class="page-title" text="NEW HERE?" picking-mode="Ignore" />
         <ui:Button name="warning-back" class="icon back" />
-        <ui:Label name="warning-text" text="The tutorial shows you how to ride. It takes about two minutes. Endless opens when you finish or skip it." picking-mode="Ignore" />
+        <ui:Label name="warning-text" text="The tutorial shows you how to ride. It takes about three minutes. Endless opens when you finish or skip it." picking-mode="Ignore" />
         <ui:Button name="warning-play" />
         <ui:Button name="warning-skip" />
     </ui:VisualElement>
