@@ -6,7 +6,7 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 | --- | --- | --- |
 | `GET /health` | no | `{"rulesVersion":2}`, the `GameConfig.RulesVersion` it was built with |
 | `PUT /v1/player` | yes | `{"name":"Rider-4821","tag":1000}`; creates the player on their first request |
-| `PUT /v1/player/name` with `{"name":"..."}` | yes | the same with the new name, or 400 with a sentence for the player in `detail` |
+| `PUT /v1/player/name` with `{"name":"..."}` | yes | the same with the new name, or 400 with what is wrong as a code and its numbers: `{"code":"name-length","numbers":[2,16]}`, `name-characters` or `name-no-letter` with no numbers. The app has the sentence for each code in its languages, and a general one for a code it does not know |
 | `POST /v1/tickets` with `{"board":"endless"}` or `"test"` | yes | `{"ticketId":"...","board":"endless","mode":"endless","challengeId":"","seed":123,"rulesVersion":2}` |
 | `PUT /v1/runs/<run id>` with `{"board":"...","version":"...","platform":"...","replay":"<base64>"}` | yes | `{"score":4711,"ranked":true}`: the server's score |
 | `GET /v1/boards/endless` or `/test` | yes | `{"me":{"place":62,"run":"<run id>"},"rows":[{"place":1,"name":"Dennis","tag":1000,"score":4711}, ...]}`; `me` is null without a ranked run |
@@ -27,7 +27,7 @@ If the end hash in the file differs from the server's, the run counts all the sa
 
 **Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for each of tickets, uploads and boards. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
 
-**Versioned paths.** Endpoints for the app start with `/v1` (`app.MapGroup("/v1")`, no package), because old versions of the app stay installed: a change they cannot handle becomes `/v2` beside `/v1`. `/health` is for Railway and for us and has no version. `RulesVersion` is something else: it says whether a run can be ranked.
+**Versioned paths.** Endpoints for the app start with `/v1` (`app.MapGroup("/v1")`, no package), because old versions of the app stay installed: a change they cannot handle becomes `/v2` beside `/v1`. Until the public release this is suspended (decided on 25 December 2026, #68): `/v1` may change in place, and an older app has to be updated. `/health` is for Railway and for us and has no version. `RulesVersion` is something else: it says whether a run can be ranked.
 
 ## On your machine
 

@@ -3,6 +3,9 @@ using System.Text;
 
 namespace Server;
 
+/// <summary>What is wrong with a name: a code and its numbers. The app has the sentence for it, in the player's language.</summary>
+public sealed record NameProblem(string Code, params int[] Numbers);
+
 /// <summary>The rules for a name on the board. The server decides; the app only shows the answer.</summary>
 public static class PlayerName
 {
@@ -11,11 +14,11 @@ public static class PlayerName
 
     public static string Generate() => $"Rider-{Random.Shared.Next(1000, 10000)}";
 
-    /// <summary>The name without spare spaces, or what is wrong with it in words for the player.</summary>
-    public static bool TryClean(string? input, out string name, out string problem)
+    /// <summary>The name without spare spaces, or what is wrong with it.</summary>
+    public static bool TryClean(string? input, out string name, out NameProblem? problem)
     {
         name = "";
-        problem = "";
+        problem = null;
         input ??= "";
 
         // Before Normalize, which throws on some of these.
@@ -25,12 +28,12 @@ public static class PlayerName
 
         // No '#': it would look like a tag.
         if (unusable || !name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' or '.'))
-            problem = "Only letters, digits, spaces and - _ . please.";
+            problem = new("name-characters");
         else if (name.Length is < MinLength or > MaxLength)
-            problem = $"Use {MinLength} to {MaxLength} characters.";
+            problem = new("name-length", MinLength, MaxLength);
         else if (!name.Any(char.IsLetterOrDigit))
-            problem = "Use at least one letter or digit.";
-        return problem == "";
+            problem = new("name-no-letter");
+        return problem is null;
     }
 
     /// <summary>Emoji and other halves of surrogate pairs, unassigned characters, and the Hangul fillers: letters that show nothing.</summary>

@@ -149,7 +149,7 @@ public partial class ServerTests
 
         after.Should().Be(before with { Name = "After" });
         refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString().Should().Be("Use 2 to 16 characters.");
+        (await refused.Content.ReadAsStringAsync()).Should().Be("""{"code":"name-length","numbers":[2,16]}""");
         (await Put(client, "/v1/player")).Should().Be(after);
     }
 
