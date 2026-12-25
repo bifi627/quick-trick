@@ -152,6 +152,8 @@ jobs:
           packageName: ${{ env.PACKAGE }}
           releaseFiles: quicktrick.aab
           track: internal
+          # Set by hand: Play kept an old name (0.1.6) on the release although the bundle was 0.1.22.
+          releaseName: ${{ needs.build.outputs.version }}
           # "draft" until Play has reviewed the app once; then set the repository variable to "completed".
           status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
           whatsNewDirectory: whatsnew
