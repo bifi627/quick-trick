@@ -55,6 +55,7 @@ jobs:
         run: |
           base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/upload.keystore"
           keytool -list -keystore "$RUNNER_TEMP/upload.keystore" -storepass:env PASS -alias upload
+          command -v jarsigner zip # the build job signs with these
 
       # Signs in and opens an edit, the first thing an upload does, then throws the edit away.
       - name: Check that Play lets us in
@@ -86,13 +87,12 @@ jobs:
         run: |
           echo "name=$(sed -nE 's/^  bundleVersion: ([0-9]+\.[0-9]+).*/\1/p' Unity/ProjectSettings/ProjectSettings.asset).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
-      # Without Bee: a signed build writes the keystore password there in plain text, and in a public
-      # repository any pull request can read the caches of main. The /* is needed for the exclusion to work.
+      # All of Library, with Bee, which holds the compiled scripts and the IL2CPP output. That is safe because
+      # Unity never gets the keystore: it would write the password into Bee in plain text, and in a public
+      # repository any pull request can read the caches of main. The bundle is signed after the build instead.
       - uses: actions/cache@v6
         with:
-          path: |
-            Unity/Library/*
-            !Unity/Library/Bee
+          path: Unity/Library
           key: Library-Android-${{ hashFiles('Unity/ProjectSettings/ProjectVersion.txt', 'Unity/Packages/packages-lock.json', 'Unity/Assets/**', 'Game.Core/**') }}
           restore-keys: Library-Android-
 
@@ -109,20 +109,33 @@ jobs:
           versioning: Custom
           version: ${{ steps.version.outputs.name }}
           androidExportType: androidAppBundle
-          androidKeystoreName: upload.keystore
-          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
-          androidKeyaliasName: upload
-          androidKeyaliasPass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
 
-      # Fails the job, and a failed job saves no cache.
+      # Fails the job, and a failed job saves no cache. Runs before the keystore is on this machine.
       - name: Check that the cache holds no password
         env:
           PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
           code=0
-          sudo grep -rlaF --exclude-dir=Bee -e "$PASS" Unity/Library || code=$?
+          sudo grep -rlaF -e "$PASS" Unity/Library || code=$?
           [ "$code" -eq 1 ] # 1 is "not found"; 0 is a match and 2 an unreadable file
+
+      # Unity signed the bundle with its debug key, which Play declines. Replace that signature with the
+      # upload key's, the same way Gradle did it: SHA-256 digests, SHA256withRSA.
+      - name: Sign the bundle with the upload key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          sudo chown -R "$(id -u)" build # the build ran as root
+          aab=build/Android/quicktrick.aab
+          base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/upload.keystore"
+          zip -d "$aab" 'META-INF/*' || [ $? -eq 12 ] # 12 is "nothing to delete": the bundle was unsigned
+          jarsigner -keystore "$RUNNER_TEMP/upload.keystore" -storepass:env PASS -sigalg SHA256withRSA -digestalg SHA-256 "$aab" upload
+          # The only signer must be the upload key: a second signer adds a second fingerprint.
+          want=$(keytool -list -v -keystore "$RUNNER_TEMP/upload.keystore" -storepass:env PASS -alias upload | grep -o 'SHA256: .*')
+          got=$(keytool -printcert -jarfile "$aab" | grep -o 'SHA256: .*')
+          echo "Signed by $got"
+          [ -n "$want" ] && [ "$want" = "$got" ]
 
       - uses: actions/upload-artifact@v7
         with:
