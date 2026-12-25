@@ -44,7 +44,7 @@ gh secret set ANDROID_KEYSTORE_PASS
 2. Download the artifact `quicktrick-0.1.N` from the finished run and unzip it.
 3. Play Console: Test and release, Testing, Internal testing, "Create new release". Upload `quicktrick.aab`, then Next, Save and publish.
 4. On the Testers tab, tick the email list and copy the join link for the testers. The first time, it can take a few hours to work.
-5. Phones that have a build installed by USB: tap SHARE to keep the runs, then uninstall it. Android refuses an update signed with another key, in both directions.
+5. Phones that have a build installed by USB: tap the share button on the end screen to keep the runs, then uninstall it. Android refuses an update signed with another key, in both directions.
 
 ## Once: uploads from CI
 

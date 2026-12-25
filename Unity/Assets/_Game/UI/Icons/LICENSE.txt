@@ -1,5 +1,5 @@
 The icons in this folder are from Phosphor Icons 2.1.1 (https://github.com/phosphor-icons/core), drawn white as PNG.
-Coin, Ramp, Rock and the slash in VibrationOff are our own.
+Coin, Ramp, Rock, Rail and the slash in VibrationOff are our own.
 
 MIT License
 

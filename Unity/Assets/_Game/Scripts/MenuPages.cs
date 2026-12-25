@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// The pages before a run: the landing page with the game modes, the page of endless with PLAY and Ranked or Practice, and the Quests page
+/// The pages before a run: the landing page with the game modes, the page of endless with its play button and Ranked or Practice, and the Quests page
 /// with every quest and its challenges. The very first start of the app goes into the tutorial instead, and until that is finished, a
 /// warning stands before the page of endless.
 /// Also shows the icons top right, which the end screen shares, and answers Android's back gesture.

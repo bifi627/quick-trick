@@ -169,6 +169,17 @@ public sealed class MenuTests
     }
 
     [UnityTest]
+    public IEnumerator Everything_that_can_end_a_run_has_a_picture()
+    {
+        yield return Load();
+        ObjectType[] obstacles = System.Enum.GetValues(typeof(ObjectType)).Cast<ObjectType>().Where(type => type != ObjectType.Coin).ToArray();
+        foreach (ObjectType type in obstacles) ui.Add(Hud.Icon(type.ToString()));
+        yield return null;
+        yield return null;
+        Assert.That(ui.Children().Skip(ui.childCount - obstacles.Length).Select(Look), Is.EqualTo(obstacles.Select(type => $"[{type}]")));
+    }
+
+    [UnityTest]
     public IEnumerator Home_shows_the_rider_in_the_middle_again()
     {
         yield return Load();
@@ -258,6 +269,7 @@ public sealed class MenuTests
             Assert.That(Uploaded().Setup.TicketId, Is.Empty);
             Assert.That((Look("rank"), Look("place")), Is.EqualTo(("Practice: not ranked", "[Pedestal] #2 [Up] #1  -100")));
             Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Practice: not ranked"));
+            Assert.That(Look("why"), Is.EqualTo($"[HeartBreak] [{runner.Record.EndedBy}]"), "nobody steers and nobody jumps for a trick: it ends at an obstacle");
             if (run == 0) yield return Press("retry");
         }
         Assert.That((tickets, Leaderboard.Current.HasTicket), Is.EqualTo((1, true)), "the ticket is still there for a ranked run");
@@ -1156,6 +1168,8 @@ public sealed class MenuTests
         }
         Assert.That(ui.Q("stats").Children().Last().worldBound.yMax, Is.LessThanOrEqualTo(stats.yMax + 0.5f), "all rows of numbers");
         Assert.That(ui.Q("over-title").worldBound.Overlaps(icons), Is.False, "the title is clear of the icons");
+        Assert.That(Look("outcome"), Is.EqualTo("[Trophy]"));
+        Assert.That(ui.Q("outcome").worldBound.Overlaps(icons), Is.False, "the trophy too");
         Assert.That(ui.Q("final-score").worldBound.Overlaps(icons), Is.False, "the score too");
     }
 

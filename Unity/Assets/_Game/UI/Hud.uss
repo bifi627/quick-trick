@@ -123,7 +123,7 @@ Button:active { background-color: rgb(90, 115, 150); }
 .i-vibration { background-image: url("Icons/Vibration.png"); }
 .i-vibration-off { background-image: url("Icons/VibrationOff.png"); }
 .i-coins { background-image: url("Icons/Coin.png"); -unity-background-image-tint-color: rgb(255, 210, 70); }
-.i-ramps { background-image: url("Icons/Ramp.png"); }
+.i-ramps, .i-ramp { background-image: url("Icons/Ramp.png"); }
 .i-points { background-image: url("Icons/Snowboarder.png"); }
 .i-trophy { background-image: url("Icons/Trophy.png"); -unity-background-image-tint-color: rgb(255, 210, 70); }
 .i-podium { background-image: url("Pedestal.png"); }
@@ -137,6 +137,7 @@ Button:active { background-color: rgb(90, 115, 150); }
 .i-rock { background-image: url("Icons/Rock.png"); }
 .i-tree { background-image: url("Icons/Tree.png"); }
 .i-barrier { background-image: url("Icons/Barrier.png"); }
+.i-rail { background-image: url("Icons/Rail.png"); }
 
 #board-open { background-image: url("Pedestal.png"); }
 #settings-open { background-image: url("Cog.png"); }
