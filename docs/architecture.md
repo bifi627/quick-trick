@@ -36,6 +36,7 @@ For Dennis to make, with advice, when they come up:
 /Server.Tests/           the server against a real Postgres in a container
 /Unity/                  the Unity project (open this folder in Unity Hub)
    Assets/_Game/         everything we author: Scripts, Scenes, Prefabs, Art, Audio, Data
+   Assets/Plugins/Android/  our Java and the Gradle template, where Unity expects them
    Assets/<vendor>/      third-party assets, untouched, one folder each
    Packages/             manifest.json and packages-lock.json
    ProjectSettings/

@@ -16,9 +16,10 @@ public final class PlayUpdate {
         manager.getAppUpdateInfo()
             .addOnSuccessListener(info -> {
                 int state = info.updateAvailability();
-                if ((state == UpdateAvailability.UPDATE_AVAILABLE
-                        || state == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS)
-                        && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) {
+                boolean allowed = info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE);
+                Log.i("PlayUpdate", "State " + state + ", version code " + info.availableVersionCode() + ", allowed: " + allowed);
+                if (allowed && (state == UpdateAvailability.UPDATE_AVAILABLE
+                        || state == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS)) {
                     manager.startUpdateFlow(info, activity, AppUpdateOptions.defaultOptions(AppUpdateType.IMMEDIATE));
                 }
             })
