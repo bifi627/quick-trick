@@ -124,6 +124,19 @@ public sealed class GameRunner : MonoBehaviour
         ShowWaiting();
     }
 
+    // Called after Awake at the start of the app, and when it comes back from the background. So a player who closes Play's update
+    // dialog gets it again. A run is not interrupted: the next start or return checks.
+    private void OnApplicationPause(bool away)
+    {
+        if (away || !(Waiting || Sim.State == RiderState.Over)) return;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+        using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+        using var update = new AndroidJavaClass("dev.bifigames.quicktrick.PlayUpdate"); // Assets/Plugins/Android
+        update.CallStatic("require", activity);
+#endif
+    }
+
     /// <summary>Back to standing still for the menu pages. A run that was not over is dropped.</summary>
     public void ShowWaiting()
     {
