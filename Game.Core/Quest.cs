@@ -13,6 +13,12 @@ namespace Game.Core
         Ramps,
         /// <summary>Clean landings of a combo with <see cref="Goal.Trick"/> in it, however often.</summary>
         CleanLanding,
+        /// <summary>Clean landings of a combo with at least <see cref="Goal.AtLeast"/> tricks in it.</summary>
+        Combo,
+        /// <summary>Clean landings of a combo with a trick in it, banked at a multiplier of at least <see cref="Goal.AtLeast"/>.</summary>
+        Multiplier,
+        /// <summary>Points banked by combos. Coins and metres are not banked.</summary>
+        Points,
     }
 
     /// <summary>One countable condition over what happens in runs. Knows only events, and whoever uses it keeps the count.</summary>
@@ -23,12 +29,15 @@ namespace Game.Core
         public readonly int Count;
         /// <summary>CleanLanding: which one. A spin counts only in this direction.</summary>
         public readonly Trick Trick;
+        /// <summary>Combo: tricks. Multiplier: the multiplier.</summary>
+        public readonly int AtLeast;
 
-        public Goal(GoalKind kind, int count, Trick trick = default)
+        public Goal(GoalKind kind, int count, Trick trick = default, int atLeast = 0)
         {
             Kind = kind;
             Count = count;
             Trick = trick;
+            AtLeast = atLeast;
         }
 
         /// <summary>What the player reads, such as "12 / 20 coins".</summary>
@@ -37,17 +46,28 @@ namespace Game.Core
         {
             GoalKind.Coins => "coins",
             GoalKind.Ramps => "ramps",
+            GoalKind.Combo => $"combos of {AtLeast}+ tricks",
+            GoalKind.Multiplier => $"clean landings at x{AtLeast}+",
+            GoalKind.Points => "trick points", // the score on the screen has more in it
             _ => $"clean {(Trick == Trick.SpinLeft ? "left Spin" : Trick == Trick.SpinRight ? "right Spin" : Trick.ToString())}s",
         });
 
-        /// <summary>Whether this event is one more toward <see cref="Count"/>.</summary>
-        public bool Counts(GameEvent e)
+        /// <summary>How much this event adds toward <see cref="Count"/>: 0 or 1, or the points it banked.</summary>
+        public int Adds(GameEvent e)
+        {
+            if (Kind == GoalKind.Points) return e.Type == EventType.Land ? e.Score : 0;
+            return Counts(e) ? 1 : 0;
+        }
+
+        private bool Counts(GameEvent e)
         {
             switch (Kind)
             {
                 case GoalKind.Coins: return e.Type == EventType.Coin;
                 case GoalKind.Ramps: return e.Type == EventType.Launch;
                 case GoalKind.CleanLanding: return e.Type == EventType.Land && (e.Tricks & 1 << (int)Trick) != 0;
+                case GoalKind.Combo: return e.Type == EventType.Land && e.Count >= AtLeast;
+                case GoalKind.Multiplier: return e.Type == EventType.Land && e.Count > 0 && e.Multiplier >= AtLeast;
                 default: throw new InvalidOperationException($"Unknown goal kind {Kind}.");
             }
         }
@@ -93,19 +113,25 @@ namespace Game.Core
     /// <summary>A hint at the moment an input is needed. The app freezes the run until the player does it; the rules do not know it.</summary>
     public sealed class Prompt
     {
-        /// <summary>Metres from the start. A swipe: from there on it comes in every jump without its trick, if the trick fits.</summary>
+        /// <summary>Metres from the start. A swipe: from there on it comes in every jump without its trick, if the trick fits. Other rules for <see cref="Challenge.TeachesCombo"/> and <see cref="Challenge.TeachesMultiplier"/>.</summary>
         public readonly double At;
         public readonly string Line;
         public readonly Gesture Gesture;
+        /// <summary>
+        /// It asks for a trick that cannot land, to show what a bail does: in a jump far too short for the trick, while there is a
+        /// multiplier to lose. Only in a challenge that teaches the multiplier, as its last prompt.
+        /// </summary>
+        public readonly bool ToBail;
 
         /// <summary>Where to steer. Also shown whenever the player tries it in the wrong place, in a challenge that asks for steering.</summary>
         public static readonly Prompt Steer = new Prompt(at: 10, "Drag left and right down here", Gesture.Steer);
 
-        public Prompt(double at, string line, Gesture gesture)
+        public Prompt(double at, string line, Gesture gesture, bool toBail = false)
         {
             At = at;
             Line = line;
             Gesture = gesture;
+            ToBail = toBail;
         }
 
         /// <summary>The trick that a swipe does, or null for steering.</summary>
@@ -125,7 +151,7 @@ namespace Game.Core
         public readonly string Id; // in RunSetup.ChallengeId
         public readonly string Name;
         public readonly RunRules Rules;
-        /// <summary>In the order they come. The next one follows once a steer prompt was shown, or once the goal for a swipe's trick is met.</summary>
+        /// <summary>In the order they come. The next one follows once a steer prompt was shown, or once the goal for a swipe's trick is met. Not so with <see cref="TeachesCombo"/> and <see cref="TeachesMultiplier"/>.</summary>
         public readonly IReadOnlyList<Prompt> Prompts;
         private readonly GameConfig config;
         private readonly TrackObject[]? map; // null: a generated track
@@ -154,6 +180,8 @@ namespace Game.Core
             this.config = config;
             Rules = rules;
             Prompts = prompts;
+            foreach (Goal goal in rules.Goals) TeachesCombo |= goal.Kind == GoalKind.Combo;
+            foreach (Goal goal in rules.Goals) TeachesMultiplier |= goal.Kind == GoalKind.Multiplier;
         }
 
         /// <summary>Whether the goal for this trick is met. False if there is none.</summary>
@@ -164,6 +192,18 @@ namespace Game.Core
                 if (Rules.Goals[i].Kind == GoalKind.CleanLanding && Rules.Goals[i].Trick == trick) return counts[i] >= Rules.Goals[i].Count;
             return false;
         }
+
+        /// <summary>
+        /// True if the goals ask for several tricks in one jump. Then the swipe prompts are the tricks of one jump, in order: the first one
+        /// is for a jump without a trick, the second for a jump with one, whichever that was.
+        /// </summary>
+        public readonly bool TeachesCombo;
+
+        /// <summary>
+        /// True if a goal asks for a multiplier. Then the prompts belong to the multiplier: the first one is for a jump at x1, the second
+        /// for one at x2 and so on. Any trick of the player's own in that jump makes it unnecessary.
+        /// </summary>
+        public readonly bool TeachesMultiplier;
 
         /// <summary>Whether one of its prompts asks for this gesture.</summary>
         public bool Teaches(Gesture gesture)
@@ -214,7 +254,10 @@ namespace Game.Core
         /// <summary>All that a new player has to learn before the first endless run.</summary>
         public static readonly Quest Tutorial = new Quest("tutorial", "Tutorial", new[] { Steer(), Obstacles(), Ramp(), Grab(), Spin(), Flip() }, gates: Feature.Endless);
 
-        public static readonly IReadOnlyList<Quest> All = new[] { Tutorial };
+        /// <summary>How tricks become points, up to a run as in endless.</summary>
+        public static readonly Quest Combos = new Quest("combos", "Combos", new[] { Combo(), Multiplier(), RealRun() });
+
+        public static readonly IReadOnlyList<Quest> All = new[] { Tutorial, Combos };
 
         /// <exception cref="ArgumentException">There is no such challenge.</exception>
         public static Challenge Find(string challengeId)
@@ -347,6 +390,61 @@ namespace Game.Core
             return new Challenge("flip", "Flip", config, rules, map.ToArray(),
                 new Prompt(at: 0, "High ramp: swipe down to Flip", Gesture.SwipeDown));
         }
+
+        /// <summary>
+        /// Five large ramps and two medium ones, the first a large one straight ahead: 29 seconds, three landings with two tricks or more.
+        /// A Spin and a Grab fit on every large ramp, also at its edge, and on a medium one unless it is hit at the edge.
+        /// </summary>
+        private static Challenge Combo()
+        {
+            GameConfig config = FlatSpeed(20);
+            RampDef large = config.LargeRamp;
+            var map = new List<TrackObject>();
+            RampWithCoins(map, config, z: 70, x: 0, large);
+            RampWithCoins(map, config, z: 145, x: 0.3);
+            RampWithCoins(map, config, z: 210, x: -0.3, large);
+            RampWithCoins(map, config, z: 285, x: 0);
+            RampWithCoins(map, config, z: 350, x: 0.35, large);
+            RampWithCoins(map, config, z: 430, x: -0.35, large);
+            RampWithCoins(map, config, z: 510, x: 0.2, large);
+            var rules = new RunRules(finishAt: 575, heartLoss: false, goals: new[] { new Goal(GoalKind.Combo, 3, atLeast: 2) });
+            return new Challenge("combo", "Combo", config, rules, map.ToArray(),
+                new Prompt(at: 0, "Two tricks: swipe left to Spin", Gesture.SwipeLeft),
+                new Prompt(at: 0, "Same jump: swipe up to Grab", Gesture.SwipeUp)); // the shortest trick: it fits after most others
+        }
+
+        /// <summary>
+        /// Two medium ramps up to x3, then a low one across the whole slope where the player is asked to bail, then seven medium ones:
+        /// 36 seconds. After the bail two landings lead back to x3 and two more meet the goal, which leaves room for one more bail.
+        /// A Grab in every jump is enough for the points, but not without the multiplier.
+        /// </summary>
+        private static Challenge Multiplier()
+        {
+            GameConfig config = FlatSpeed(20);
+            var low = new RampDef(0.6, half: 1); // nobody gets past it, and a Flip gets two thirds of its time at best: always a bail, never just sloppy
+            var map = new List<TrackObject>();
+            RampWithCoins(map, config, z: 70, x: 0);
+            RampWithCoins(map, config, z: 135, x: 0.2);
+            RampWithCoins(map, config, z: 200, x: 0, low);
+            RampWithCoins(map, config, z: 265, x: -0.3);
+            RampWithCoins(map, config, z: 330, x: 0);
+            RampWithCoins(map, config, z: 395, x: 0.3);
+            RampWithCoins(map, config, z: 460, x: 0);
+            RampWithCoins(map, config, z: 525, x: -0.35);
+            RampWithCoins(map, config, z: 590, x: 0.1);
+            RampWithCoins(map, config, z: 655, x: -0.2);
+            var rules = new RunRules(finishAt: 715, heartLoss: false,
+                goals: new[] { new Goal(GoalKind.Multiplier, 2, atLeast: 3), new Goal(GoalKind.Points, 1500) });
+            return new Challenge("multiplier", "Multiplier", config, rules, map.ToArray(),
+                new Prompt(at: 0, "Swipe up and land it clean:\nx1 becomes x2", Gesture.SwipeUp),
+                new Prompt(at: 0, "Land another one clean:\nx2 becomes x3", Gesture.SwipeUp),
+                new Prompt(at: 0, "Now every trick pays x3.\nA bail takes you back to x1", Gesture.SwipeUp),
+                new Prompt(at: 0, "Too low for a Flip.\nDo it anyway: back to x1", Gesture.SwipeDown, toBail: true));
+        }
+
+        /// <summary>A run as in endless, with its numbers, hearts and rails, on a track that is always the same. It ends when the points are banked. This seed has its first rail late, at 535 m: no quest teaches rails yet.</summary>
+        private static Challenge RealRun() => new Challenge("real-run", "Real run", new GameConfig(),
+            new RunRules(goals: new[] { new Goal(GoalKind.Points, 10000) }), seed: 1);
 
         private static GameConfig FlatSpeed(double speed) => new GameConfig
         {

@@ -18,7 +18,7 @@ namespace Game.Core
         private readonly GameConfig cfg;
         private readonly ITrackSource track;
         private readonly RunRules rules;
-        private readonly int[] goalCounts; // how often each of the rules' goals has happened
+        private readonly int[] goalCounts; // how far each of the rules' goals is
         private readonly List<TrackObject> objects = new List<TrackObject>();
         private readonly List<Trick> queue = new List<Trick>(); // every trick of the open combo, over all its jumps
         private readonly Dictionary<int, int> lineGot = new Dictionary<int, int>();
@@ -65,7 +65,7 @@ namespace Game.Core
         /// <summary>A quest run ended with all of its goals met. Never true after a game over.</summary>
         public bool Completed { get; private set; }
 
-        /// <summary>How often each of the rules' goals has happened so far, in the same order.</summary>
+        /// <summary>How far each of the rules' goals is: how often it has happened, or the points banked, in the same order.</summary>
         public IReadOnlyList<int> GoalCounts => goalCounts;
 
         /// <summary>The ramp the rider is on, on the way up to its lip, or null.</summary>
@@ -90,6 +90,9 @@ namespace Game.Core
                 return seconds;
             }
         }
+
+        /// <summary>How many tricks the open combo has so far, waiting ones included. Only meaningful in the air.</summary>
+        public int ComboTricks => queue.Count;
 
         /// <summary>Everything currently on the track near the rider.</summary>
         public IReadOnlyList<TrackObject> Objects => objects;
@@ -116,7 +119,7 @@ namespace Game.Core
             Advance(drag);
             for (int i = 0; i < goalCounts.Length; i++)
                 for (int j = before; j < Events.Count; j++)
-                    if (rules.Goals[i].Counts(Events[j])) goalCounts[i]++;
+                    goalCounts[i] += rules.Goals[i].Adds(Events[j]);
             if (State == RiderState.Over) return; // game over, whatever else this step brought
 
             bool met = goalCounts.Length > 0;

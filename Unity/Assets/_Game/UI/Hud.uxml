@@ -28,7 +28,7 @@
         <ui:Label name="gap" picking-mode="Ignore" />
         <ui:Label name="rank" picking-mode="Ignore" />
         <ui:Label name="why" picking-mode="Ignore" />
-        <ui:Label name="endless-open" picking-mode="Ignore" />
+        <ui:Label name="quest-done" picking-mode="Ignore" />
         <ui:VisualElement name="stats" picking-mode="Ignore" />
         <ui:Button name="retry" text="RETRY" />
         <ui:Label name="next-run" class="next-run" picking-mode="Ignore" />
@@ -74,7 +74,7 @@
     <ui:VisualElement name="quests-page" class="page">
         <ui:Label class="page-title" text="QUESTS" picking-mode="Ignore" />
         <ui:Button name="quests-back" class="icon back" />
-        <ui:VisualElement name="quest-list" picking-mode="Ignore" />
+        <ui:ScrollView name="quest-list" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden" />
     </ui:VisualElement>
     <ui:VisualElement name="corner" picking-mode="Ignore">
         <ui:Button name="board-open" class="icon" />

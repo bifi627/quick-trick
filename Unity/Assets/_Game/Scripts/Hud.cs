@@ -21,6 +21,7 @@ public sealed class Hud : MonoBehaviour
     private Simulation shownRun;
     private float popupLeft;
     private int shownGrind;
+    private int shownMultiplier;
     private float holdLeft; // seconds the current word is safe from the grind count
 
     private void OnEnable()
@@ -59,6 +60,9 @@ public sealed class Hud : MonoBehaviour
         ShowPrompt();
 
         foreach (GameEvent e in sim.Events) Show(e);
+        // Where the multiplier is taught, the landing or hit that changed it says so.
+        if (sim.Multiplier != shownMultiplier && runner.Challenge?.TeachesMultiplier == true) popup.text += sim.Multiplier > shownMultiplier ? $"\nNOW x{sim.Multiplier}" : $"\nBACK TO x{sim.Multiplier}";
+        shownMultiplier = sim.Multiplier;
         if (sim.State == RiderState.Grind) ShowGrind((int)(sim.GrindPoints * sim.Multiplier));
         popupLeft -= Time.deltaTime;
         holdLeft -= Time.deltaTime;
@@ -124,6 +128,7 @@ public sealed class Hud : MonoBehaviour
             hearts.Add(heart);
         }
         popupLeft = holdLeft = 0;
+        shownMultiplier = sim.Multiplier;
     }
 
     private void Show(GameEvent e)

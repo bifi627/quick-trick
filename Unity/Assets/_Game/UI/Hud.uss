@@ -23,7 +23,7 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 /* Covers the steering zone, or for a swipe everything above it; Hud sets height and place. Touches go to GameRunner, which waits for the input. */
 #prompt { display: none; position: absolute; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
 #prompt.show { display: flex; }
-#prompt-line { margin-bottom: 104px; font-size: 64px; }
+#prompt-line { margin-bottom: 104px; font-size: 64px; -unity-text-align: upper-center; }
 #finger-path { width: 50%; height: 12px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.5); }
 #prompt.swipe { justify-content: flex-end; padding-bottom: 420px; background-color: rgba(20, 28, 42, 0.4); } /* a sideways path crosses the screen above the rider */
 #prompt.swipe #prompt-line { margin-bottom: 88px; }
@@ -54,8 +54,8 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #gap { font-size: 48px; color: rgb(255, 210, 70); }
 #rank { font-size: 48px; margin: 16px 0; max-width: 1000px; white-space: normal; -unity-text-align: middle-center; color: rgb(150, 210, 255); }
 #why { font-size: 44px; margin-bottom: 24px; -unity-text-align: upper-center; }
-#endless-open { margin: 24px 0 48px 0; font-size: 88px; color: rgb(255, 210, 70); }
-#endless-open.hide { display: none; }
+#quest-done { margin: 24px 0 48px 0; font-size: 88px; color: rgb(255, 210, 70); }
+#quest-done.hide { display: none; }
 #over.challenge #final-score, #over.challenge #gap, #over.challenge #rank, #over.challenge #stats, #over.challenge #next-run, #over.challenge #share { display: none; }
 #stats { width: 840px; margin-bottom: 32px; flex-shrink: 100; overflow: hidden; } /* on a short screen the last rows are cut off */
 .row { flex-shrink: 0; flex-direction: row; justify-content: space-between; border-bottom-width: 2px; border-bottom-color: rgba(255, 255, 255, 0.2); }
@@ -70,7 +70,7 @@ Button:active { background-color: rgb(90, 115, 150); }
 /* The rider shows between the title and the buttons. */
 .page { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding: 310px 0 120px 0; align-items: center; background-color: rgba(20, 28, 42, 0.4); }
 .page.show { display: flex; }
-.page-title { font-size: 128px; margin-bottom: auto; }
+.page-title { font-size: 128px; margin-bottom: auto; flex-shrink: 0; }
 .card { width: 840px; padding: 64px 40px; align-items: center; background-color: rgb(230, 110, 40); }
 .card:active { background-color: rgb(255, 140, 70); }
 .card-title { font-size: 96px; }

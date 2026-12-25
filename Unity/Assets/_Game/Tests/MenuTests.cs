@@ -428,7 +428,7 @@ public sealed class MenuTests
         Assert.That(FinishShown());
         yield return RideToTheEnd();
         Assert.That((runner.Sim.Completed, ui.Q<Label>("over-title").text, ui.Q<Button>("retry").text), Is.EqualTo((true, "DONE", "CONTINUE")));
-        Assert.That(Displayed("endless-open"), Is.False, "the tutorial goes on");
+        Assert.That(Displayed("quest-done"), Is.False, "the tutorial goes on");
         yield return Press("retry");
         Assert.That((runner.Challenge?.Id, runner.Waiting, Shown("over")), Is.EqualTo(("obstacles", false, false)));
         Assert.That((RunLog.Runs.Count, uploaded), Is.EqualTo((0, (string)null)));
@@ -443,7 +443,9 @@ public sealed class MenuTests
         Assert.That(Buttons(), Is.EqualTo(new[]
         {
             ("Steer - DONE", true), ("Obstacles", true), ("Ramp - LOCKED", false), ("Grab - LOCKED", false), ("Spin - LOCKED", false), ("Flip - LOCKED", false),
+            ("Combo - LOCKED", false), ("Multiplier - LOCKED", false), ("Real run - LOCKED", false),
         }));
+        Assert.That(ui.Q<Label>("quest-combos").text, Is.EqualTo("Combos 0 / 3 - LOCKED"));
         runner.StartChallenge("grab");
         yield return Press("challenge-ramp");
         Assert.That(runner.Waiting, "a locked challenge does not start");
@@ -459,7 +461,7 @@ public sealed class MenuTests
             Assert.That(runner.Challenge?.Id, Is.EqualTo(next));
         }
         yield return RideToTheEnd();
-        Assert.That(Displayed("endless-open"));
+        Assert.That(Displayed("quest-done"));
         yield return Press("retry");
         Assert.That(Shown("mode") && runner.Waiting && !Shown("over"), "on to endless");
         yield return Press("play");
@@ -475,7 +477,7 @@ public sealed class MenuTests
         Assert.That(ui.Q("skip-tutorial"), Is.Null, "there is nothing left to skip");
         yield return Press("challenge-flip"); // the last one, which finished it
         yield return RideToTheEnd();
-        Assert.That(Displayed("endless-open"), Is.False, "that is news only once");
+        Assert.That(Displayed("quest-done"), Is.False, "that is news only once");
         yield return Press("retry");
         Assert.That(Shown("quests-page") && runner.Waiting);
     }
@@ -512,7 +514,7 @@ public sealed class MenuTests
         yield return Press("warning-skip");
         Assert.That(Shown("mode") && !Shown("warning"));
         yield return Load();
-        Assert.That(ui.Q<Label>("quests-note").text, Is.EqualTo("Tutorial 1 / 6 - SKIPPED"));
+        Assert.That(ui.Q<Label>("quests-note").text, Is.EqualTo("Combos 0 / 3"), "the next quest is the current one");
         yield return Press("endless");
         Assert.That(Shown("mode"), "no warning after that");
         yield return Press("play");
@@ -531,7 +533,9 @@ public sealed class MenuTests
         Assert.That(QuestSave.Load().State(Quests.Tutorial), Is.EqualTo(ProgressState.Open), "asks first");
         yield return Press("skip-tutorial");
         Assert.That(ui.Q<Label>("quest-tutorial").text, Is.EqualTo("Tutorial 1 / 6 - SKIPPED"));
-        Assert.That(Buttons(), Is.EqualTo(new[] { ("Steer - DONE", true), ("Obstacles", true), ("Ramp", true), ("Grab", true), ("Spin", true), ("Flip", true) }));
+        Assert.That(Buttons(), Is.EqualTo(new[] { ("Steer - DONE", true), ("Obstacles", true), ("Ramp", true), ("Grab", true), ("Spin", true), ("Flip", true),
+            ("Combo", true), ("Multiplier - LOCKED", false), ("Real run - LOCKED", false) }));
+        Assert.That(ui.Q("skip-combos"), Is.Null, "an ordinary quest has no skip");
         yield return Press("challenge-grab");
         Assert.That(runner.Challenge?.Id, Is.EqualTo("grab"));
     }
@@ -549,6 +553,11 @@ public sealed class MenuTests
             // The trick that the goals have the least of, if there is one and it fits.
             var (goal, _) = runner.Challenge.Rules.Goals.Select((goal, i) => (goal, count: run.GoalCounts[i])).OrderBy(g => g.count).First();
             if (goal.Kind == GoalKind.CleanLanding && runner.Config.Def(goal.Trick).Duration <= run.AirTotal) run.QueueTrick(goal.Trick);
+            if (goal.Kind is GoalKind.Combo or GoalKind.Multiplier or GoalKind.Points)
+            {
+                run.QueueTrick(Trick.Grab);
+                if (runner.Config.Grab.Duration + runner.Config.Spin.Duration <= run.AirTotal) run.QueueTrick(Trick.SpinLeft);
+            }
         }
     }
 
@@ -700,6 +709,188 @@ public sealed class MenuTests
         while (run.State == RiderState.Air) yield return null;
         yield return null;
         Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("2 / 3 clean Flips"));
+    }
+
+    [UnityTest]
+    public IEnumerator The_Combo_challenge_asks_for_two_tricks_in_one_jump_and_only_for_what_is_missing()
+    {
+        yield return Load();
+        yield return Press("quests");
+        yield return Press("challenge-combo");
+        while (runner.Prompt == null) yield return null;
+        yield return null;
+        Simulation run = runner.Sim;
+        Assert.That(run.AirElapsed / run.AirTotal, Is.InRange(0.25, 0.3));
+        Assert.That(ui.Q<Label>("prompt-line").text, Is.EqualTo("Two tricks: swipe left to Spin"));
+        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("0 / 3 combos of 2+ tricks"));
+        foreach (string box in new[] { "prompt-line", "goals" })
+            Assert.That(ui.Q(box).worldBound.xMin >= 0f && ui.Q(box).worldBound.xMax <= ui.worldBound.xMax, box + " fits on the screen");
+        yield return Swipe(1, new Vector2(-0.2f, 0f));
+        yield return null;
+        Assert.That((runner.Prompt?.Gesture, run.CurrentTrick, run.State), Is.EqualTo(((Gesture?)Gesture.SwipeUp, (Trick?)Trick.SpinLeft, RiderState.Air)), "the second one at once, in the same jump");
+        Assert.That(ui.Q<Label>("prompt-line").text, Is.EqualTo("Same jump: swipe up to Grab"));
+        yield return Swipe(2, new Vector2(0f, 0.1f));
+        while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null); yield return null; }
+        yield return null;
+        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("1 / 3 combos of 2+ tricks"));
+
+        // Later jumps: as late as both tricks still fit, and the second one after the first.
+        Ride(until: () => run.Distance >= 205);
+        int before = run.GoalCounts[0];
+        while (runner.Prompt == null) { Assert.That(run.Distance, Is.LessThan(258)); yield return null; }
+        Assert.That((runner.Prompt.Gesture, run.ComboTricks), Is.EqualTo((Gesture.SwipeLeft, 0)));
+        Assert.That(run.AirTotal - run.AirElapsed, Is.InRange(0.85, 0.87));
+        yield return Swipe(3, new Vector2(-0.2f, 0f));
+        while (runner.Prompt == null) { Assert.That(run.State, Is.EqualTo(RiderState.Air)); yield return null; }
+        yield return Swipe(4, new Vector2(0f, 0.1f));
+        while (run.State == RiderState.Air) yield return null;
+        yield return null;
+        Assert.That(run.GoalCounts[0], Is.EqualTo(before + 1), "there was still air for both");
+
+        // A player who did one trick is asked for the other only, whichever they did.
+        Ride(until: () => run.Distance >= 345);
+        while (run.State != RiderState.Air) yield return null;
+        run.QueueTrick(Trick.Flip);
+        while (runner.Prompt == null) { Assert.That(run.State, Is.EqualTo(RiderState.Air)); yield return null; }
+        Assert.That(runner.Prompt.Gesture, Is.EqualTo(Gesture.SwipeUp));
+        yield return Swipe(5, new Vector2(0f, 0.1f));
+
+        // And one who did two is not asked.
+        Ride(until: () => run.Distance >= 425);
+        while (run.State != RiderState.Air) yield return null;
+        run.QueueTrick(Trick.Grab);
+        run.QueueTrick(Trick.Grab);
+        while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null); yield return null; }
+    }
+
+    [UnityTest]
+    public IEnumerator The_Multiplier_challenge_explains_every_step_to_x3_and_makes_the_player_lose_it_once()
+    {
+        QuestSave.Complete("combo");
+        yield return Load();
+        yield return Press("quests");
+        yield return Press("challenge-multiplier");
+        Simulation run = runner.Sim;
+        yield return Jump("x1 becomes x2", early: true, 0.1f, "CLEAN +100\nNOW x2");
+        yield return Jump("x2 becomes x3", early: true, 0.1f, "CLEAN +200\nNOW x3");
+        yield return Jump("Do it anyway: back to x1", early: true, -0.1f, "BAIL\nBACK TO x1");
+        Assert.That(run.Hearts, Is.EqualTo(3));
+        yield return Jump("x1 becomes x2", early: false, 0.1f, "CLEAN +100\nNOW x2");
+        yield return Jump("x2 becomes x3", early: false, 0.1f, "CLEAN +200\nNOW x3");
+        yield return Jump("A bail takes you back to x1", early: true, 0.1f, "CLEAN +300\nNOW x4");
+        yield return ToTheNextRamp();
+        while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null, "nothing new at x4"); yield return null; }
+
+        IEnumerator ToTheNextRamp()
+        {
+            Ride(until: () => run.State == RiderState.Ground && run.Objects.Any(o => o.Type == ObjectType.Ramp && o.Z > run.Distance && o.Z - run.Distance < 4));
+            while (run.State != RiderState.Air) yield return null;
+        }
+
+        IEnumerator Jump(string line, bool early, float swipe, string word)
+        {
+            yield return ToTheNextRamp();
+            while (runner.Prompt == null) { Assert.That(run.State, Is.EqualTo(RiderState.Air), line); yield return null; }
+            yield return null;
+            Assert.That(ui.Q<Label>("prompt-line").text, Does.EndWith("\n" + line));
+            Assert.That(run.AirElapsed / run.AirTotal, early ? Is.InRange(0.25, 0.32) : Is.GreaterThan(0.6), line);
+            Rect text = ui.Q("prompt-line").worldBound;
+            Assert.That(text.xMin >= 0f && text.xMax <= ui.worldBound.xMax, "fits on the screen");
+            yield return Swipe(1, new Vector2(0f, swipe));
+            while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null, "once in a jump"); yield return null; }
+            yield return null;
+            Assert.That(ui.Q<Label>("popup").text, Is.EqualTo(word));
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator The_low_ramp_asks_for_the_bail_also_after_a_trick_of_the_player_but_not_at_x1([Values(true, false)] bool tricks)
+    {
+        QuestSave.Complete("combo");
+        yield return Load();
+        runner.StartChallenge("multiplier");
+        Simulation run = runner.Sim;
+        if (tricks) Ride(until: () => run.State == RiderState.Ground && run.Distance >= 196);
+        else while (run.Distance < 196) run.Step(0);
+        while (run.State != RiderState.Air) yield return null;
+        if (tricks) run.QueueTrick(Trick.Grab);
+        while (runner.Prompt == null) { Assert.That(run.State, Is.EqualTo(RiderState.Air)); yield return null; }
+        Assert.That((run.Multiplier, runner.Prompt.Gesture), Is.EqualTo(tricks ? (3, Gesture.SwipeDown) : (1, Gesture.SwipeUp)));
+        if (!tricks) yield break;
+        yield return Swipe(1, new Vector2(0f, -0.1f));
+        Ride(until: () => run.State == RiderState.Ground && run.Distance >= 261);
+        while (runner.Prompt == null) { Assert.That(run.Distance, Is.LessThan(300)); yield return null; }
+        Assert.That((run.Multiplier, run.AirElapsed / run.AirTotal < 0.35), Is.EqualTo((1, true)), "early: the player did the first tricks unasked and has not seen it");
+    }
+
+    [UnityTest]
+    public IEnumerator The_Combos_quest_leads_to_a_run_with_hearts_that_can_be_lost_and_leaves_no_trace()
+    {
+        yield return Load(); // the tutorial is done
+        Assert.That(ui.Q<Label>("quests-note").text, Is.EqualTo("Combos 0 / 3"));
+        yield return Press("quests");
+        yield return Press("challenge-combo");
+        yield return RideToTheEnd();
+        yield return Press("retry");
+        Assert.That((runner.Challenge?.Id, Displayed("hearts")), Is.EqualTo(("multiplier", false)));
+        Assert.That(ui.Q("goals").worldBound.Overlaps(ui.Q("numbers").worldBound) || ui.Q("goals").worldBound.Overlaps(ui.Q("popup").worldBound), Is.False);
+        yield return RideToTheEnd();
+        Assert.That(Displayed("quest-done"), Is.False);
+        yield return Press("retry");
+
+        Assert.That((runner.Challenge?.Id, Displayed("hearts"), ui.Q("hearts").childCount), Is.EqualTo(("real-run", true, 3)));
+        Simulation run = runner.Sim;
+        while (!runner.CanRestart) yield return null; // hands off, to the end
+        yield return null;
+        Assert.That((run.Hearts, run.Completed), Is.EqualTo((0, false)));
+        Assert.That((ui.Q<Label>("over-title").text, ui.Q<Label>("why").text, ui.Q<Button>("retry").text), Is.EqualTo(("NOT YET", "Out of hearts\nOnly 0 / 10000 trick points", "PLAY AGAIN")));
+        Assert.That(FinishShown(), Is.False, "a generated track has no finish line");
+        yield return Press("retry");
+        Assert.That((runner.Challenge?.Id, runner.Sim.Hearts, runner.Sim == run), Is.EqualTo(("real-run", 3, false)));
+
+        run = runner.Sim;
+        while (run.State != RiderState.Over)
+        {
+            Ride(until: () =>
+            {
+                ((List<TrackObject>)run.Objects).RemoveAll(o => o.Type is not (ObjectType.Coin or ObjectType.Ramp)); // it does not steer around anything
+                return run.State == RiderState.Air && run.AirTotal - run.AirElapsed < 0.015;
+            });
+            yield return null; // the game itself takes the step that lands, as it does for a player
+        }
+        Assert.That((run.Completed, run.GoalCounts[0] >= runner.Challenge.Rules.Goals[0].Count), Is.EqualTo((true, true)));
+        while (!runner.CanRestart) yield return null;
+        yield return null;
+        Assert.That((ui.Q<Label>("over-title").text, ui.Q<Label>("quest-done").text, Displayed("quest-done")), Is.EqualTo(("DONE", "QUEST DONE", true)));
+        Assert.That(run.Score, Is.GreaterThan(1000));
+        Assert.That((RunLog.Runs.Count, RunLog.Best, uploaded, runner.Counts), Is.EqualTo((0, 0, (string)null, false)), "neither the lost run nor the won one");
+        yield return Press("retry");
+        Assert.That(Shown("quests-page") && runner.Waiting);
+
+        yield return Load();
+        Assert.That(ui.Q<Label>("quests-note").text, Is.EqualTo("Combos 3 / 3 - DONE"));
+        yield return Press("quests");
+        Assert.That((ui.Q<Label>("quest-tutorial").text, ui.Q<Label>("quest-combos").text), Is.EqualTo(("Tutorial 6 / 6 - DONE", "Combos 3 / 3 - DONE")));
+    }
+
+    [UnityTest]
+    public IEnumerator The_Quests_page_scrolls_on_a_short_screen_down_to_its_last_button()
+    {
+        NoNetwork.NewPlayer(); // the longest page: with the button to skip
+        QuestSave.FirstStart();
+        yield return Load();
+        yield return ShortScreen();
+        yield return Press("quests");
+        var list = ui.Q<ScrollView>("quest-list");
+        VisualElement last = ui.Q("challenge-real-run");
+        Assert.That(list.worldBound.yMax, Is.LessThanOrEqualTo(1920f));
+        Assert.That(list.worldBound.yMin, Is.GreaterThanOrEqualTo(ui.Q("quests-page").Q<Label>(className: "page-title").worldBound.yMax));
+        Assert.That(last.worldBound.yMax, Is.GreaterThan(list.worldBound.yMax), "there is more than fits");
+        list.ScrollTo(last);
+        yield return null;
+        yield return null;
+        Assert.That(last.worldBound.yMax, Is.LessThanOrEqualTo(list.worldBound.yMax + 1f));
+        Assert.That(ui.Q("quest-tutorial").worldBound.width, Is.LessThanOrEqualTo(list.contentViewport.worldBound.width));
     }
 
     /// <summary>The prompt covers all above the steering zone, and its finger goes far enough this way and stays in there. Down is positive.</summary>
@@ -919,13 +1110,7 @@ public sealed class MenuTests
     public IEnumerator On_a_short_screen_nothing_of_the_end_screen_is_cut_off([Values(true, false)] bool practice)
     {
         yield return Load();
-        target = new RenderTexture(1080, 1920, 24);
-        var document = Object.FindAnyObjectByType<UIDocument>();
-        PanelSettings settings = Object.Instantiate(document.panelSettings);
-        settings.targetTexture = target;
-        document.panelSettings = settings;
-        yield return null;
-        ui = document.rootVisualElement;
+        yield return ShortScreen();
         runner.Practice = practice; // the text about the place with the most lines, or without a connection the one with the longest line
         runner.StartRun();
         online = practice;
@@ -950,6 +1135,18 @@ public sealed class MenuTests
         Assert.That(ui.Q("stats").Children().Last().worldBound.yMax, Is.LessThanOrEqualTo(stats.yMax + 0.5f), "all rows of numbers");
         Assert.That(ui.Q("over-title").worldBound.Overlaps(icons), Is.False, "the title is clear of the icons");
         Assert.That(ui.Q("final-score").worldBound.Overlaps(icons), Is.False, "the score too");
+    }
+
+    /// <summary>Lays the UI out at 1080 x 1920, whatever the size of the Game view.</summary>
+    private IEnumerator ShortScreen()
+    {
+        target = new RenderTexture(1080, 1920, 24);
+        var document = Object.FindAnyObjectByType<UIDocument>();
+        PanelSettings settings = Object.Instantiate(document.panelSettings);
+        settings.targetTexture = target;
+        document.panelSettings = settings;
+        yield return null;
+        ui = document.rootVisualElement;
     }
 
     private Replay Uploaded() =>

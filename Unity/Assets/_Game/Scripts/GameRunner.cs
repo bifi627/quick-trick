@@ -93,7 +93,7 @@ public sealed class GameRunner : MonoBehaviour
     public bool CanRestart => Sim.State == RiderState.Over && overSeconds >= restartDelay;
 
     private bool paused;
-    private int promptsShown; // of this run's challenge
+    private int promptsShown; // of this run's challenge; where the multiplier is taught, a bit per multiplier
     private int jumpTricks; // done in this jump, or a prompt has asked for them; a bit per trick
     private int runTricks;  // the same for this run
     private RunRecorder recorder; // the way into the rules for all of the player's inputs
@@ -255,16 +255,21 @@ public sealed class GameRunner : MonoBehaviour
     {
         if (Sim.State != RiderState.Air) jumpTricks = 0;
         // A swipe's prompt stays the next one until its goal is met, and the last one for good: it comes in every jump without its trick.
-        while (promptsShown < (Challenge?.Prompts.Count ?? 0) - 1 && NextPrompt.Trick is Trick asked && Challenge.IsMet(asked, Sim.GoalCounts)) promptsShown++;
+        // Where a combo or the multiplier is taught, the state of the run decides instead: see NextPrompt.
+        while (promptsShown < (Challenge?.Prompts.Count ?? 0) - 1 && !Challenge.TeachesCombo && !Challenge.TeachesMultiplier && NextPrompt.Trick is Trick asked && Challenge.IsMet(asked, Sim.GoalCounts)) promptsShown++;
         if (Sim.State == RiderState.Over || NextPrompt is not Prompt next || Sim.Distance < next.At) return false;
         if (next.Trick is Trick trick)
         {
-            if (Sim.State != RiderState.Air || Has(jumpTricks, trick)) return false;
+            if (Sim.State != RiderState.Air || (!Challenge.TeachesCombo && Has(jumpTricks, trick))) return false;
             double free = Sim.AirTotal - Sim.AirElapsed - Sim.QueuedSeconds; // air that no trick has taken yet
             double duration = Config.Def(trick).Duration;
-            double from = Math.Max(duration + SwipePromptSpare, Has(runTricks, trick) ? 0 : Sim.AirTotal * FirstSwipePrompt);
-            if (free > from || free < duration) return false; // not yet, or it does not fit in this jump
+            if (Challenge.TeachesCombo) // the prompts after this one come in the same jump
+                for (int i = Sim.ComboTricks + 1; i < Challenge.Prompts.Count; i++) duration += Config.Def(Challenge.Prompts[i].Trick.Value).Duration;
+            double from = Math.Max(duration + SwipePromptSpare, (Challenge.TeachesMultiplier ? (promptsShown & 1 << Sim.Multiplier) != 0 : Has(runTricks, trick)) ? 0 : Sim.AirTotal * FirstSwipePrompt);
+            if (next.ToBail) from = Sim.AirTotal * FirstSwipePrompt;
+            if (free > from || (free < duration && !next.ToBail)) return false; // not yet, or it does not fit in this jump
             NoteTrick(trick);
+            if (Challenge.TeachesMultiplier && !next.ToBail) promptsShown |= 1 << Sim.Multiplier; // the first one at each multiplier comes early
         }
         else promptsShown++;
         Hold(next);
@@ -287,8 +292,25 @@ public sealed class GameRunner : MonoBehaviour
         Prompt = prompt;
     }
 
-    /// <summary>The first prompt of this challenge that is not over, or null.</summary>
-    private Prompt NextPrompt => Challenge != null && promptsShown < Challenge.Prompts.Count ? Challenge.Prompts[promptsShown] : null;
+    /// <summary>The first prompt of this challenge that is not over, or null. Where a combo is taught, the one for the jump's next trick;
+    /// where the multiplier is taught, the one for the multiplier, in a jump without a trick.</summary>
+    private Prompt NextPrompt
+    {
+        get
+        {
+            int next = Challenge?.TeachesCombo == true ? Sim.ComboTricks : promptsShown;
+            if (Challenge?.TeachesMultiplier == true)
+            {
+                if (Sim.State != RiderState.Air) return null;
+                Prompt last = Challenge.Prompts[Challenge.Prompts.Count - 1];
+                if (last.ToBail && Sim.Multiplier > 1 && !Has(jumpTricks, last.Trick.Value)
+                    && Sim.AirTotal < Config.Def(last.Trick.Value).Duration * Config.SloppyAt) return last;
+                next = Sim.ComboTricks == 0 ? Sim.Multiplier - 1 : int.MaxValue;
+                if (next < Challenge.Prompts.Count && Challenge.Prompts[next].ToBail) return null; // x4: there is nothing left to explain
+            }
+            return next < (Challenge?.Prompts.Count ?? 0) ? Challenge.Prompts[next] : null;
+        }
+    }
 
     /// <summary>
     /// Whether the player has made the prompt's input. A steering finger is followed from where it was first seen, and that is

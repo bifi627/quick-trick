@@ -118,6 +118,7 @@ public class QuestProgressTests
         skipped.IsOpen(Feature.Endless).Should().BeFalse();
         skipped.Skip(Quests.Tutorial);
         skipped.IsOpen(Feature.Endless).Should().BeTrue();
+        (skipped.Current, skipped.CanSkip(Quests.Combos)).Should().Be((Quests.Combos, false));
     }
 
     [Test]
