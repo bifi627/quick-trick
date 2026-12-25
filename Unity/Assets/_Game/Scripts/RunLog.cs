@@ -56,16 +56,16 @@ public static class RunLog
         }
     }
 
-    /// <summary>The latest runs as text, for a playtester to send back.</summary>
+    /// <summary>The latest runs as text in the chosen language, for a playtester to send back.</summary>
     public static string Summary(int count = 10)
     {
-        var text = new StringBuilder($"Quick Trick\nRuns: {Runs.Count}, best: {Best}\n");
+        var text = new StringBuilder(Texts.Get("share-head", Runs.Count, Best)).Append('\n');
         for (int i = Math.Max(0, Runs.Count - count); i < Runs.Count; i++)
         {
             RunRecord r = Runs[i];
-            text.Append($"#{i + 1}: {r.Score} pts, {r.Seconds} s, {r.Metres} m, tricks {r.TricksLanded}, longest combo {r.LongestCombo}, ")
-                .Append($"clean {r.Clean}, sloppy {r.Sloppy}, bails {r.Bails}, crashes {r.Crashes}, rails {r.Rails}, coins {r.Coins}, ")
-                .Append($"ended by {r.EndedBy.ToLowerInvariant()}, controls {r.Controls}, unlocked {r.Tricks}, version {r.Version}, seed {r.Seed}\n");
+            string end = "ended-" + r.EndedBy.ToLowerInvariant(); // the log keeps the English word
+            text.Append(Texts.Get("share-run", i + 1, r.Score, r.Seconds, r.Metres, r.TricksLanded, r.LongestCombo, r.Clean, r.Sloppy, r.Bails, r.Crashes,
+                r.Rails, r.Coins, Texts.Has(end) ? Texts.Get(end) : r.EndedBy, r.Controls, r.Tricks, r.Version, r.Seed)).Append('\n');
         }
         return text.ToString();
     }

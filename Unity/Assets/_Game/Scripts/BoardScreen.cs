@@ -37,17 +37,17 @@ public sealed class BoardScreen : MonoBehaviour
         screen.BringToFront(); // over the test menu's button, which is added later
         screen.AddToClassList("show");
         rows.Clear();
-        note.text = "Loading ...";
+        note.Say("board-loading");
         bool loaded = await Leaderboard.Current.FetchBoard();
         if (this == null) return; // the scene is gone
         if (loaded) Fill(Leaderboard.Current.Board);
-        else if (rows.childCount == 0) note.text = "No connection. Please try again.";
+        else if (rows.childCount == 0) note.Say("no-connection");
     }
 
     private void Fill(Board board)
     {
         rows.Clear(); // opened twice at the same time, both answers come here
-        note.text = board.rows.Length == 0 ? "Nobody is on it yet" : board.Mine == null ? "You have no ranked run yet" : "The best ranked run of each player";
+        note.Say(board.rows.Length == 0 ? "board-empty" : board.Mine == null ? "board-without-me" : "board-note");
         int mine = -1, before = 0;
         foreach (Leaderboard.Row line in board.rows)
         {

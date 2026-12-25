@@ -10,7 +10,7 @@ public static class Share
         intent.Call<AndroidJavaObject>("setType", "text/plain").Dispose();
         intent.Call<AndroidJavaObject>("putExtra", "android.intent.extra.TEXT", text).Dispose();
         using var intents = new AndroidJavaClass("android.content.Intent");
-        using var chooser = intents.CallStatic<AndroidJavaObject>("createChooser", intent, "Share results");
+        using var chooser = intents.CallStatic<AndroidJavaObject>("createChooser", intent, Texts.Get("share-title"));
         using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
         using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
         activity.Call("startActivity", chooser);

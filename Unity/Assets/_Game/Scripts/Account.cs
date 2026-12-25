@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using Game.Core;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -58,12 +59,16 @@ public sealed class Account
     /// <summary>Signs in and fetches the player from the server, which creates them the first time. False without a connection.</summary>
     public async Task<bool> Connect() => TakePlayer(await Send("PUT", "/v1/player"));
 
-    /// <summary>Gives the player a name. Returns what is wrong with it, in words for the player, or null if it was accepted.</summary>
-    public async Task<string> Rename(string name)
+    /// <summary>Gives the player a name. Returns what to tell the player if that failed, or null if it was accepted.</summary>
+    public async Task<Message> Rename(string name)
     {
         var answer = await Send("PUT", "/v1/player/name", JsonUtility.ToJson(new NameRequest { name = name }));
         if (TakePlayer(answer)) return null;
-        return answer.Status == 400 && Parse<Problem>(answer.Body)?.detail is { Length: > 0 } problem ? problem : "No connection. Please try again.";
+        if (answer.Status != 400) return new Message("no-connection");
+        // The server answers with a code and its numbers. A code can be newer than this app.
+        Problem problem = Parse<Problem>(answer.Body);
+        string key = "problem-" + problem?.code;
+        return Texts.Has(key) ? new Message(key, problem.numbers) : new Message("problem-other");
     }
 
     /// <summary>Do not ask for the name again.</summary>
@@ -208,7 +213,7 @@ public sealed class Account
     [Serializable] private sealed class ErrorAnswer { public Error error; }
     [Serializable] private sealed class Error { public string message; }
     [Serializable] private sealed class NameRequest { public string name; }
-    [Serializable] private sealed class Problem { public string detail; }
+    [Serializable] private sealed class Problem { public string code; public int[] numbers; }
 }
 
 /// <summary>A player as the server describes them. The tag tells players with the same name apart.</summary>

@@ -20,6 +20,8 @@ using Object = UnityEngine.Object;
 [SetUpFixture]
 public sealed class NoNetwork
 {
+    private string language; // the player's own choice
+
     public static Account Offline() =>
         new(Path.Combine(Application.temporaryCachePath, "no-account.json"), (_, _, _, _, _) => Task.FromResult((0L, (string)null)));
 
@@ -29,6 +31,8 @@ public sealed class NoNetwork
         Account.Current = Offline();
         Leaderboard.Current = Runs();
         QuestSave.Key = "test-quests";
+        language = PlayerPrefs.GetString("language", null);
+        Texts.Language = "en"; // the tests read the texts
         TutorialDone();
     }
 
@@ -52,6 +56,8 @@ public sealed class NoNetwork
         Leaderboard.Current = null;
         NewPlayer();
         QuestSave.Key = "quests";
+        if (string.IsNullOrEmpty(language)) PlayerPrefs.DeleteKey("language");
+        else PlayerPrefs.SetString("language", language);
     }
 
     /// <summary>An empty queue in a folder of its own, so that no run of a test is ever uploaded.</summary>
@@ -73,6 +79,7 @@ public sealed class AccountTests
     private List<string> calls;    // what was asked for, in order
     private int accounts, tokens;  // made by the stand-in
     private bool online;
+    private string refusedName;    // what our server answers to the name "x"
     private string refusal;        // Firebase's error to a refresh token, if any
     private string revoked;        // a token our server refuses
     private Task wait;             // holds sign-up answers back
@@ -87,6 +94,7 @@ public sealed class AccountTests
         accounts = tokens = 0;
         online = true;
         refusal = revoked = null;
+        refusedName = "{\"code\":\"name-length\",\"numbers\":[2,16]}";
         wait = Task.CompletedTask;
     }
 
@@ -125,7 +133,7 @@ public sealed class AccountTests
         calls.Add(url.Substring(url.IndexOf("/v1", StringComparison.Ordinal)));
         if (url.EndsWith("/v1/tickets")) return (200, $"{{\"ticketId\":\"t\",\"board\":\"test\",\"mode\":\"endless\",\"seed\":1,\"rulesVersion\":{GameConfig.RulesVersion}}}");
         if (token == revoked) return (401, "");
-        if (body != null && body.Contains("\"x\"")) return (400, "{\"detail\":\"Use 2 to 16 characters.\"}");
+        if (body != null && body.Contains("\"x\"")) return (400, refusedName);
         string name = body == null ? "Rider-4821" : Regex.Match(body, "\"name\":\"(.*)\"").Groups[1].Value;
         return (200, $"{{\"name\":\"{name}\",\"tag\":{1000 + int.Parse(token.Split('-')[1])}}}");
     }
@@ -209,6 +217,21 @@ public sealed class AccountTests
         Assert.That(await account.Connect());
         Assert.That(account.Player.tag, Is.EqualTo(1002));
         Assert.That(account.NameAsked, Is.False);
+    }
+
+    [TestCase("{\"code\":\"name-length\",\"numbers\":[2,16]}", "Nimm 2 bis 16 Zeichen.")]
+    [TestCase("{\"code\":\"name-no-letter\",\"numbers\":[]}", "Mindestens ein Buchstabe oder eine Ziffer.")]
+    [TestCase("{\"code\":\"name-from-the-future\",\"numbers\":[7]}", "Dieser Name geht nicht. Probier einen anderen.")]
+    [TestCase("{\"title\":\"Bad Request\"}", "Dieser Name geht nicht. Probier einen anderen.")]
+    [TestCase("not JSON", "Dieser Name geht nicht. Probier einen anderen.")]
+    public async Task A_refused_name_is_explained_in_the_chosen_language(string answer, string expected)
+    {
+        refusedName = answer;
+        var label = new Label();
+        Texts.Language = "de";
+        try { label.Say(await Start().Rename("x")); }
+        finally { Texts.Language = "en"; }
+        Assert.That(label.text, Is.EqualTo(expected));
     }
 
     [UnityTest]

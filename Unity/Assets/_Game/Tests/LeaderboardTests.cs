@@ -209,22 +209,22 @@ public sealed class LeaderboardTests
         wait = slow.Task;
         standings = () => Standings(12, uploads[0].Id, (11, 5000), (12, 4700));
         board.Add(new Replay(board.NextRun()));
-        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("Sending your run ...", ((int, bool, int, int)?)null)));
+        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("last-sending", ((int, bool, int, int)?)null)));
         slow.SetResult(true);
         await board.Sync();
-        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("", ((int, bool, int, int)?)(12, true, 11, 300))));
+        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(((string)null, ((int, bool, int, int)?)(12, true, 11, 300))));
 
         // The next run is weaker: the place stays that of the best one.
         standings = () => Standings(2, uploads[0].Id, (1, 4700), (2, 4700));
         board.Add(new Replay(board.NextRun()));
         await board.Sync();
         Assert.That(uploads.Count, Is.EqualTo(2));
-        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("", ((int, bool, int, int)?)(2, false, 1, 0))));
+        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(((string)null, ((int, bool, int, int)?)(2, false, 1, 0))));
 
         standings = () => Standings(1, uploads[2].Id, (1, 9000), (2, 4700));
         board.Add(new Replay(board.NextRun()));
         await board.Sync();
-        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("", ((int, bool, int, int)?)(1, true, 0, 0))));
+        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(((string)null, ((int, bool, int, int)?)(1, true, 0, 0))));
     }
 
     [Test]
@@ -232,27 +232,27 @@ public sealed class LeaderboardTests
     {
         LogAssert.ignoreFailingMessages = true;
         online = false;
-        Assert.That(board.NextRunNotice, Is.EqualTo("Offline: not ranked"));
+        Assert.That(board.NextRunNotice, Is.EqualTo("next-offline"));
         board.Add(new Replay(board.NextRun()));
         await board.Sync();
-        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: no connection at the start"));
+        Assert.That(board.LastRunNotice, Is.EqualTo("last-offline"));
 
         online = true;
         standings = () => Standings(3, "an earlier run", (2, 900), (3, 800));
         await board.Sync();
-        Assert.That(board.NextRunNotice, Is.EqualTo("Ranked"));
-        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("Not ranked: no connection at the start", ((int, bool, int, int)?)(3, false, 2, 100))));
+        Assert.That(board.NextRunNotice, Is.EqualTo("next-ranked"));
+        Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("last-offline", ((int, bool, int, int)?)(3, false, 2, 100))));
 
         answer = (422, "{}");
         standings = () => Standings(0, null);
         board.Add(new Replay(board.NextRun()));
         await board.Sync();
-        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: the server refused the run\nNo ranked run yet"));
+        Assert.That((board.LastRunNotice, board.WithoutRankedRun), Is.EqualTo(("last-refused", true)));
 
         rules = GameConfig.RulesVersion + 1; // a run with an older ticket, sent after the server was updated
         board.NextRun();
         await board.Sync();
-        Assert.That(board.LastRunNotice, Is.EqualTo("Not ranked: update needed\nNo ranked run yet"));
+        Assert.That((board.LastRunNotice, board.WithoutRankedRun), Is.EqualTo(("last-outdated", true)));
     }
 
     [UnityTest]
@@ -350,7 +350,7 @@ public sealed class LeaderboardTests
         runner.StartRun();
         while (!runner.CanRestart) yield return null;
         yield return null;
-        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("test: not ranked"));
+        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Test: not ranked"));
         runner.StartMetres = 0f;
         yield return null;
         Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Update needed: not ranked"));

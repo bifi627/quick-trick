@@ -11,7 +11,7 @@ public sealed class EndScreen : MonoBehaviour
     [SerializeField] private NamePrompt namePrompt;
 
     private VisualElement screen, stats, outcome, gap, place, placeUp, why, missing, questDone;
-    private Label title, score, gapText, placeMine, placeNext, rank, next;
+    private Label title, score, gapText, placeMine, placeNext, rank, noRank, next;
     private Button retry, home, share;
     private RunRecord shown;
 
@@ -30,6 +30,7 @@ public sealed class EndScreen : MonoBehaviour
         placeMine = root.Q<Label>("place-mine");
         placeNext = root.Q<Label>("place-next");
         rank = root.Q<Label>("rank");
+        noRank = root.Q<Label>("no-rank");
         why = root.Q("why");
         missing = root.Q("missing");
         next = root.Q<Label>("next-run");
@@ -59,7 +60,7 @@ public sealed class EndScreen : MonoBehaviour
         if (!over) return;
         if (shown != runner.Record) Fill(shown = runner.Record);
         if (runner.Challenge != null) return;
-        next.text = runner.NextRunNotice;
+        next.Say(runner.NextRunNotice);
         ShowPlace();
     }
 
@@ -75,7 +76,8 @@ public sealed class EndScreen : MonoBehaviour
     /// <summary>The place on the leaderboard and what is missing to the next one. Asked every frame: the server's answer can come at any time.</summary>
     private void ShowPlace()
     {
-        rank.text = runner.Counts ? Leaderboard.Current.LastRunNotice : "Not saved";
+        rank.Say(runner.Counts ? Leaderboard.Current.LastRunNotice : "not-saved");
+        noRank.EnableInClassList("hide", !runner.Counts || !Leaderboard.Current.WithoutRankedRun);
         var standing = runner.Counts ? Leaderboard.Current.LastRunPlace : null;
         place.EnableInClassList("hide", standing == null);
         if (standing is not var (mine, isNew, ahead, behind)) return;
@@ -96,7 +98,7 @@ public sealed class EndScreen : MonoBehaviour
         outcome.EnableInClassList("i-trophy", best);
         outcome.EnableInClassList("i-check", done);
         outcome.EnableInClassList("hide", !best && !done);
-        title.text = challenge != null || runner.Counts ? "" : "TEST RUN";
+        title.Say(challenge != null || runner.Counts ? null : "test-run");
         title.EnableInClassList("hide", title.text == "");
         questDone.EnableInClassList("hide", runner.FinishedQuest == null);
         questDone.EnableInClassList("opens-endless", runner.FinishedQuest?.Gates == Feature.Endless);
@@ -112,7 +114,7 @@ public sealed class EndScreen : MonoBehaviour
         score.text = run.Score.ToString();
         gap.EnableInClassList("hide", best || !runner.Counts);
         gapText.text = best ? "" : Behind(runner.BestBefore - run.Score);
-        if (run.EndedBy == "Bail") why.Add(new Label($"Bailed: the tricks needed {run.ShortBy:0.00} s more air"));
+        if (run.EndedBy == "Bail") why.Add(Say("bailed", run.ShortBy));
         else
         {
             why.Add(Hud.Icon("heart-break"));
@@ -122,22 +124,22 @@ public sealed class EndScreen : MonoBehaviour
         share.EnableInClassList("i-check", false);
 
         stats.Clear();
-        Row("Distance", run.Metres + " m");
-        Row("Time", run.Seconds + " s");
-        Row("Points from combos", run.TrickPoints);
-        Row("Points from coins", run.CoinPoints);
-        Row("Tricks landed", run.TricksLanded);
-        Row("Longest combo", run.LongestCombo);
-        Row("Best combo", run.BestJump);
-        Row("Rails ridden", run.Rails);
-        Row("Perfect hits", $"{run.PerfectHits} / {run.Jumps}");
-        Row("Clean / sloppy / bails", $"{run.Clean} / {run.Sloppy} / {run.Bails}");
-        Row("Obstacles hit", run.Crashes);
+        Row("stat-distance", Say("metres", run.Metres));
+        Row("stat-time", Say("seconds", run.Seconds));
+        Row("stat-trick-points", run.TrickPoints);
+        Row("stat-coin-points", run.CoinPoints);
+        Row("stat-tricks", run.TricksLanded);
+        Row("stat-longest-combo", run.LongestCombo);
+        Row("stat-best-combo", run.BestJump);
+        Row("stat-rails", run.Rails);
+        Row("stat-perfect", $"{run.PerfectHits} / {run.Jumps}");
+        Row("stat-landings", $"{run.Clean} / {run.Sloppy} / {run.Bails}");
+        Row("stat-crashes", run.Crashes);
     }
 
     private void FillChallenge(Simulation run)
     {
-        if (run.Completed) why.Add(new Label(runner.Challenge.Name));
+        if (run.Completed) why.Add(Say("challenge-" + runner.Challenge.Id));
         else if (run.Hearts <= 0) why.Add(Hud.Icon("heart-break"));
         for (int i = 0; i < run.GoalCounts.Count; i++)
         {
@@ -146,12 +148,21 @@ public sealed class EndScreen : MonoBehaviour
         }
     }
 
-    private void Row(string name, object value)
+    private static Label Say(string key, params object[] values)
+    {
+        var label = new Label();
+        label.Say(key, values);
+        return label;
+    }
+
+    private void Row(string key, object value) => Row(key, new Label(value.ToString()));
+
+    private void Row(string key, Label value)
     {
         var row = new VisualElement();
         row.AddToClassList("row");
-        row.Add(new Label(name));
-        row.Add(new Label(value.ToString()));
+        row.Add(Say(key));
+        row.Add(value);
         stats.Add(row);
     }
 

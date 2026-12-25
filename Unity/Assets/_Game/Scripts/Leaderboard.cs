@@ -58,28 +58,30 @@ public sealed class Leaderboard
     /// <summary>True if <see cref="NextRun"/> would be a ranked one.</summary>
     public bool HasTicket => Usable(ticket);
 
-    /// <summary>What to tell the player before a run: whether <see cref="NextRun"/> would be a ranked one.</summary>
+    /// <summary>What to tell the player before a run, as the key of a text: whether <see cref="NextRun"/> would be a ranked one.</summary>
     public string NextRunNotice =>
-        HasTicket ? "Ranked"
-        : Outdated ? "Update needed: not ranked"
-        : fetching is { IsCompleted: false } ? "Connecting ..."
-        : "Offline: not ranked";
+        HasTicket ? "next-ranked"
+        : Outdated ? "next-outdated"
+        : fetching is { IsCompleted: false } ? "next-connecting"
+        : "next-offline";
 
     /// <summary>
-    /// What to tell the player about the last run: that it is on its way, or why it is not ranked. Empty if there is nothing to explain.
+    /// What to tell the player about the last run, as the key of a text: that it is on its way, or why it is not ranked. Null if there is nothing to explain.
     /// Changes by itself when the server answers, so ask every frame.
     /// </summary>
     public string LastRunNotice
     {
         get
         {
-            if (Unanswered) return uploading is { IsCompleted: false } ? "Sending your run ..." : "Not sent yet: your place comes with the connection";
+            if (Unanswered) return uploading is { IsCompleted: false } ? "last-sending" : "last-not-sent";
             bool ranked = lastRanked && lastState != RunState.Refused;
-            string why = ranked ? "" : lastPractice ? "Practice: not ranked" : Outdated ? "Not ranked: update needed" : lastRanked ? "Not ranked: the server refused the run" : "Not ranked: no connection at the start";
-            if (!BoardIsFresh) return ranked ? "Your run is stored" : why;
-            return Board.Mine != null ? why : (why + "\nNo ranked run yet").TrimStart();
+            if (ranked) return BoardIsFresh ? null : "last-stored";
+            return lastPractice ? "practice-unranked" : Outdated ? "last-outdated" : lastRanked ? "last-refused" : "last-offline";
         }
     }
+
+    /// <summary>The server has no ranked run of this player. False while that is not known.</summary>
+    public bool WithoutRankedRun => !Unanswered && BoardIsFresh && Board.Mine == null;
 
     /// <summary>
     /// The player's place with their best run, whether the last run is that one, and the next place with the points missing to it, 0 for both

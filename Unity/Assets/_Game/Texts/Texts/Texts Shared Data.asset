@@ -1,0 +1,573 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19403, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: Texts Shared Data
+  m_EditorClassIdentifier: UnityEngine.dll::Unity.Localization.SharedTableData
+  m_TableCollectionName: Texts
+  m_TableCollectionNameGuid: f2f51fe8055042c459d31b27b1620f0d
+  m_KeyGenerator:
+    rid: 8028862082195914832
+  m_Entries:
+  - m_Id: 1911287808
+    m_Key: endless
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065024
+    m_Key: endless-note
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065025
+    m_Key: quests
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065026
+    m_Key: new-here
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065027
+    m_Key: tutorial-note
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065028
+    m_Key: tutorial-play
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065029
+    m_Key: tutorial-continue
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065030
+    m_Key: skip-tutorial
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065031
+    m_Key: skip-sure
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065032
+    m_Key: ranked
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065033
+    m_Key: practice
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065034
+    m_Key: leaderboard
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065035
+    m_Key: settings
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065036
+    m_Key: change-name
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065037
+    m_Key: version
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065038
+    m_Key: abort
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065039
+    m_Key: abort-sure
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065040
+    m_Key: your-name
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065041
+    m_Key: your-name-note
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065042
+    m_Key: save
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065043
+    m_Key: keep-name
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065044
+    m_Key: problem-name-length
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065045
+    m_Key: problem-name-characters
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065046
+    m_Key: problem-name-no-letter
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065047
+    m_Key: problem-other
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065048
+    m_Key: no-connection
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065049
+    m_Key: board-loading
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065050
+    m_Key: board-empty
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065051
+    m_Key: board-without-me
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065052
+    m_Key: board-note
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065053
+    m_Key: next-ranked
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065054
+    m_Key: next-outdated
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065055
+    m_Key: next-connecting
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065056
+    m_Key: next-offline
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065057
+    m_Key: next-test
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065058
+    m_Key: practice-unranked
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065059
+    m_Key: last-sending
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065060
+    m_Key: last-not-sent
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065061
+    m_Key: last-outdated
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065062
+    m_Key: last-refused
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065063
+    m_Key: last-offline
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065064
+    m_Key: last-stored
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065065
+    m_Key: no-ranked-run
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065066
+    m_Key: not-saved
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065067
+    m_Key: test-run
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065068
+    m_Key: bailed
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065069
+    m_Key: stat-distance
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065070
+    m_Key: stat-time
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065071
+    m_Key: stat-trick-points
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065072
+    m_Key: stat-coin-points
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065073
+    m_Key: stat-tricks
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065074
+    m_Key: stat-longest-combo
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065075
+    m_Key: stat-best-combo
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065076
+    m_Key: stat-rails
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065077
+    m_Key: stat-perfect
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065078
+    m_Key: stat-landings
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065079
+    m_Key: stat-crashes
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065080
+    m_Key: metres
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065081
+    m_Key: seconds
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065082
+    m_Key: finish
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065083
+    m_Key: pop-perfect
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065084
+    m_Key: pop-clean
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065085
+    m_Key: pop-line
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065086
+    m_Key: pop-grind
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065087
+    m_Key: pop-sloppy
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065088
+    m_Key: pop-bail
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065089
+    m_Key: pop-crash
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065090
+    m_Key: pop-grab
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065091
+    m_Key: pop-spin
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065092
+    m_Key: pop-flip
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065093
+    m_Key: goal-combo
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065094
+    m_Key: goal-multiplier
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065095
+    m_Key: goal-clean-grab
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065096
+    m_Key: goal-clean-flip
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065097
+    m_Key: goal-clean-spin-left
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065098
+    m_Key: goal-clean-spin-right
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065099
+    m_Key: quest-tutorial
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065100
+    m_Key: quest-combos
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065101
+    m_Key: challenge-steer
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065102
+    m_Key: challenge-obstacles
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065103
+    m_Key: challenge-ramp
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065104
+    m_Key: challenge-grab
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065105
+    m_Key: challenge-spin
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065106
+    m_Key: challenge-flip
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065107
+    m_Key: challenge-combo
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065108
+    m_Key: challenge-multiplier
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065109
+    m_Key: challenge-real-run
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065110
+    m_Key: prompt-steer
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065111
+    m_Key: prompt-obstacles
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065112
+    m_Key: prompt-ramp
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065113
+    m_Key: prompt-grab
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065114
+    m_Key: prompt-spin-left
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065115
+    m_Key: prompt-spin-right
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065116
+    m_Key: prompt-flip
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065117
+    m_Key: prompt-combo-spin
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065118
+    m_Key: prompt-combo-grab
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065119
+    m_Key: prompt-to-x2
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065120
+    m_Key: prompt-to-x3
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065121
+    m_Key: prompt-at-x3
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065122
+    m_Key: prompt-bail
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065123
+    m_Key: share-title
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065124
+    m_Key: share-head
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065125
+    m_Key: share-run
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065126
+    m_Key: ended-bail
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065127
+    m_Key: ended-rock
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065128
+    m_Key: ended-tree
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065129
+    m_Key: ended-barrier
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065130
+    m_Key: ended-rail
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1928065131
+    m_Key: ended-ramp
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  references:
+    version: 2
+    RefIds:
+    - rid: 8028862082195914832
+      type: {class: DistributedUIDGenerator, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_CustomEpoch: 1798198978429

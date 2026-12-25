@@ -107,7 +107,7 @@ public sealed class MenuPages : MonoBehaviour
         ranked.SetEnabled(canRank);
         ranked.EnableInClassList("chosen", runner.NextIsRanked);
         practice.EnableInClassList("chosen", !runner.NextIsRanked);
-        note.text = canRank ? "" : runner.NextRunNotice;
+        note.Say(canRank ? null : runner.NextRunNotice);
     }
 
     /// <summary>Leaves the run: an endless one for its page, a challenge for the Quests page, or for the landing page if it was not started there.</summary>
@@ -139,14 +139,15 @@ public sealed class MenuPages : MonoBehaviour
         page = next;
         sure = null;
         QuestProgress progress = QuestSave.Load();
-        questsNote.text = Count(progress, progress.Current);
-        warningPlay.text = progress.CountDone(Quests.Tutorial) == 0 ? "PLAY TUTORIAL" : "CONTINUE TUTORIAL";
-        warningSkip.text = "SKIP TUTORIAL";
+        ShowCount(questsNote, progress, progress.Current);
+        warningPlay.Say(progress.CountDone(Quests.Tutorial) == 0 ? "tutorial-play" : "tutorial-continue");
+        warningSkip.Say("skip-tutorial");
         ListQuests(progress);
     }
 
     /// <summary>Such as "Tutorial 2 / 4".</summary>
-    private static string Count(QuestProgress progress, Quest quest) => $"{quest.Name} {progress.CountDone(quest)} / {quest.Challenges.Count}";
+    private static void ShowCount(Label label, QuestProgress progress, Quest quest) =>
+        label.Say("quest-" + quest.Id, progress.CountDone(quest), quest.Challenges.Count);
 
     /// <summary>Marks a line of the Quests page as done, skipped or locked.</summary>
     private static void Mark(VisualElement line, ProgressState state)
@@ -174,7 +175,7 @@ public sealed class MenuPages : MonoBehaviour
     {
         if (sure == skip) return true;
         sure = skip;
-        skip.text = "SKIP IT - TAP AGAIN";
+        skip.Say("skip-sure");
         return false;
     }
 
@@ -184,25 +185,24 @@ public sealed class MenuPages : MonoBehaviour
         questList.Clear();
         foreach (Quest quest in Quests.All)
         {
-            var name = new Label(Count(progress, quest)) { name = "quest-" + quest.Id, pickingMode = PickingMode.Ignore };
+            var name = new Label { name = "quest-" + quest.Id, pickingMode = PickingMode.Ignore };
+            ShowCount(name, progress, quest);
             name.AddToClassList("quest-name");
             Mark(name, progress.State(quest));
             questList.Add(name);
             foreach (Challenge challenge in quest.Challenges)
             {
                 ProgressState state = progress.State(challenge.Id);
-                var button = new Button(() => runner.StartChallenge(challenge.Id))
-                {
-                    name = "challenge-" + challenge.Id,
-                    text = challenge.Name,
-                };
+                var button = new Button(() => runner.StartChallenge(challenge.Id)) { name = "challenge-" + challenge.Id };
+                button.Say("challenge-" + challenge.Id);
                 Mark(button, state);
                 button.EnableInClassList("next", state == ProgressState.Open);
                 button.SetEnabled(state != ProgressState.Locked);
                 questList.Add(button);
             }
             if (!progress.CanSkip(quest)) continue;
-            var skip = new Button { name = "skip-" + quest.Id, text = "SKIP " + quest.Name.ToUpperInvariant() };
+            var skip = new Button { name = "skip-" + quest.Id };
+            skip.Say("skip-" + quest.Id);
             skip.AddToClassList("skip-quest");
             skip.clicked += () =>
             {

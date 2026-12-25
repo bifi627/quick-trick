@@ -1,0 +1,900 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19402, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: Texts_de
+  m_EditorClassIdentifier: UnityEngine.dll::Unity.Localization.ResourceTable
+  m_LocaleCode: de
+  m_SharedData: {fileID: 11400000, guid: b045427594e2bc449aa1603ab5b88beb, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_Entries:
+  - rid: 8028862082195915051
+  - rid: 8028862082195915052
+  - rid: 8028862082195915053
+  - rid: 8028862082195915054
+  - rid: 8028862082195915055
+  - rid: 8028862082195915056
+  - rid: 8028862082195915057
+  - rid: 8028862082195915058
+  - rid: 8028862082195915059
+  - rid: 8028862082195915060
+  - rid: 8028862082195915061
+  - rid: 8028862082195915062
+  - rid: 8028862082195915063
+  - rid: 8028862082195915064
+  - rid: 8028862082195915065
+  - rid: 8028862082195915066
+  - rid: 8028862082195915067
+  - rid: 8028862082195915068
+  - rid: 8028862082195915069
+  - rid: 8028862082195915070
+  - rid: 8028862082195915071
+  - rid: 8028862082195915072
+  - rid: 8028862082195915073
+  - rid: 8028862082195915074
+  - rid: 8028862082195915075
+  - rid: 8028862082195915076
+  - rid: 8028862082195915077
+  - rid: 8028862082195915078
+  - rid: 8028862082195915079
+  - rid: 8028862082195915080
+  - rid: 8028862082195915081
+  - rid: 8028862082195915082
+  - rid: 8028862082195915083
+  - rid: 8028862082195915084
+  - rid: 8028862082195915085
+  - rid: 8028862082195915086
+  - rid: 8028862082195915087
+  - rid: 8028862082195915088
+  - rid: 8028862082195915089
+  - rid: 8028862082195915090
+  - rid: 8028862082195915091
+  - rid: 8028862082195915092
+  - rid: 8028862082195915093
+  - rid: 8028862082195915094
+  - rid: 8028862082195915095
+  - rid: 8028862082195915096
+  - rid: 8028862082195915097
+  - rid: 8028862082195915098
+  - rid: 8028862082195915099
+  - rid: 8028862082195915100
+  - rid: 8028862082195915101
+  - rid: 8028862082195915102
+  - rid: 8028862082195915103
+  - rid: 8028862082195915104
+  - rid: 8028862082195915105
+  - rid: 8028862082195915106
+  - rid: 8028862082195915107
+  - rid: 8028862082195915108
+  - rid: 8028862082195915109
+  - rid: 8028862082195915110
+  - rid: 8028862082195915111
+  - rid: 8028862082195915112
+  - rid: 8028862082195915113
+  - rid: 8028862082195915114
+  - rid: 8028862082195915115
+  - rid: 8028862082195915116
+  - rid: 8028862082195915117
+  - rid: 8028862082195915118
+  - rid: 8028862082195915119
+  - rid: 8028862082195915120
+  - rid: 8028862082195915121
+  - rid: 8028862082195915122
+  - rid: 8028862082195915123
+  - rid: 8028862082195915124
+  - rid: 8028862082195915125
+  - rid: 8028862082195915126
+  - rid: 8028862082195915127
+  - rid: 8028862082195915128
+  - rid: 8028862082195915129
+  - rid: 8028862082195915130
+  - rid: 8028862082195915131
+  - rid: 8028862082195915132
+  - rid: 8028862082195915133
+  - rid: 8028862082195915134
+  - rid: 8028862082195915135
+  - rid: 8028862082195915136
+  - rid: 8028862082195915137
+  - rid: 8028862082195915138
+  - rid: 8028862082195915139
+  - rid: 8028862082195915140
+  - rid: 8028862082195915141
+  - rid: 8028862082195915142
+  - rid: 8028862082195915143
+  - rid: 8028862082195915144
+  - rid: 8028862082195915145
+  - rid: 8028862082195915146
+  - rid: 8028862082195915147
+  - rid: 8028862082195915148
+  - rid: 8028862082195915149
+  - rid: 8028862082195915150
+  - rid: 8028862082195915151
+  - rid: 8028862082195915152
+  - rid: 8028862082195915153
+  - rid: 8028862082195915154
+  - rid: 8028862082195915155
+  - rid: 8028862082195915156
+  - rid: 8028862082195915157
+  - rid: 8028862082195915158
+  - rid: 8028862082195915159
+  references:
+    version: 2
+    RefIds:
+    - rid: 8028862082195915051
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1911287808
+        m_Metadata:
+          m_Items: []
+        m_Value: ENDLOS
+    - rid: 8028862082195915052
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065024
+        m_Metadata:
+          m_Items: []
+        m_Value: Fahr, bis deine Herzen weg sind
+    - rid: 8028862082195915053
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065025
+        m_Metadata:
+          m_Items: []
+        m_Value: QUESTS
+    - rid: 8028862082195915054
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065026
+        m_Metadata:
+          m_Items: []
+        m_Value: NEU HIER?
+    - rid: 8028862082195915055
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065027
+        m_Metadata:
+          m_Items: []
+        m_Value: "Das Tutorial zeigt dir, wie du f\xE4hrst. Es dauert etwa drei Minuten. Endlos \xF6ffnet sich, sobald du es abschlie\xDFt oder \xFCberspringst."
+    - rid: 8028862082195915056
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065028
+        m_Metadata:
+          m_Items: []
+        m_Value: TUTORIAL STARTEN
+    - rid: 8028862082195915057
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065029
+        m_Metadata:
+          m_Items: []
+        m_Value: TUTORIAL FORTSETZEN
+    - rid: 8028862082195915058
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065030
+        m_Metadata:
+          m_Items: []
+        m_Value: "TUTORIAL \xDCBERSPRINGEN"
+    - rid: 8028862082195915059
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065031
+        m_Metadata:
+          m_Items: []
+        m_Value: "\xDCBERSPRINGEN - NOCHMAL TIPPEN"
+    - rid: 8028862082195915060
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065032
+        m_Metadata:
+          m_Items: []
+        m_Value: GEWERTET
+    - rid: 8028862082195915061
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065033
+        m_Metadata:
+          m_Items: []
+        m_Value: TRAINING
+    - rid: 8028862082195915062
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065034
+        m_Metadata:
+          m_Items: []
+        m_Value: BESTENLISTE
+    - rid: 8028862082195915063
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065035
+        m_Metadata:
+          m_Items: []
+        m_Value: EINSTELLUNGEN
+    - rid: 8028862082195915064
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065036
+        m_Metadata:
+          m_Items: []
+        m_Value: "NAMEN \xC4NDERN"
+    - rid: 8028862082195915065
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065037
+        m_Metadata:
+          m_Items: []
+        m_Value: Version {0}
+    - rid: 8028862082195915066
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065038
+        m_Metadata:
+          m_Items: []
+        m_Value: FAHRT ABBRECHEN
+    - rid: 8028862082195915067
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065039
+        m_Metadata:
+          m_Items: []
+        m_Value: FAHRT GEHT VERLOREN - NOCHMAL TIPPEN
+    - rid: 8028862082195915068
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065040
+        m_Metadata:
+          m_Items: []
+        m_Value: DEIN NAME
+    - rid: 8028862082195915069
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065041
+        m_Metadata:
+          m_Items: []
+        m_Value: "f\xFCr die Bestenliste"
+    - rid: 8028862082195915070
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065042
+        m_Metadata:
+          m_Items: []
+        m_Value: SPEICHERN
+    - rid: 8028862082195915071
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065043
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} BLEIBEN'
+    - rid: 8028862082195915072
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065044
+        m_Metadata:
+          m_Items: []
+        m_Value: Nimm {0} bis {1} Zeichen.
+    - rid: 8028862082195915073
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065045
+        m_Metadata:
+          m_Items: []
+        m_Value: Nur Buchstaben, Ziffern, Leerzeichen und - _ .
+    - rid: 8028862082195915074
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065046
+        m_Metadata:
+          m_Items: []
+        m_Value: Mindestens ein Buchstabe oder eine Ziffer.
+    - rid: 8028862082195915075
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065047
+        m_Metadata:
+          m_Items: []
+        m_Value: Dieser Name geht nicht. Probier einen anderen.
+    - rid: 8028862082195915076
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065048
+        m_Metadata:
+          m_Items: []
+        m_Value: Keine Verbindung. Versuch es noch einmal.
+    - rid: 8028862082195915077
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065049
+        m_Metadata:
+          m_Items: []
+        m_Value: "L\xE4dt ..."
+    - rid: 8028862082195915078
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065050
+        m_Metadata:
+          m_Items: []
+        m_Value: Hier steht noch niemand
+    - rid: 8028862082195915079
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065051
+        m_Metadata:
+          m_Items: []
+        m_Value: Du hast noch keine gewertete Fahrt
+    - rid: 8028862082195915080
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065052
+        m_Metadata:
+          m_Items: []
+        m_Value: Von allen die beste gewertete Fahrt
+    - rid: 8028862082195915081
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065053
+        m_Metadata:
+          m_Items: []
+        m_Value: Gewertet
+    - rid: 8028862082195915082
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065054
+        m_Metadata:
+          m_Items: []
+        m_Value: "Update n\xF6tig: nicht gewertet"
+    - rid: 8028862082195915083
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065055
+        m_Metadata:
+          m_Items: []
+        m_Value: Verbinde ...
+    - rid: 8028862082195915084
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065056
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Offline: nicht gewertet'
+    - rid: 8028862082195915085
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065057
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Test: nicht gewertet'
+    - rid: 8028862082195915086
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065058
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Training: nicht gewertet'
+    - rid: 8028862082195915087
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065059
+        m_Metadata:
+          m_Items: []
+        m_Value: Deine Fahrt wird gesendet ...
+    - rid: 8028862082195915088
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065060
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Noch nicht gesendet: Dein Platz kommt mit der Verbindung'
+    - rid: 8028862082195915089
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065061
+        m_Metadata:
+          m_Items: []
+        m_Value: "Nicht gewertet: Update n\xF6tig"
+    - rid: 8028862082195915090
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065062
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Nicht gewertet: Der Server hat die Fahrt abgelehnt'
+    - rid: 8028862082195915091
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065063
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Nicht gewertet: beim Start offline'
+    - rid: 8028862082195915092
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065064
+        m_Metadata:
+          m_Items: []
+        m_Value: Deine Fahrt ist gespeichert
+    - rid: 8028862082195915093
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065065
+        m_Metadata:
+          m_Items: []
+        m_Value: Noch keine gewertete Fahrt
+    - rid: 8028862082195915094
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065066
+        m_Metadata:
+          m_Items: []
+        m_Value: Nicht gespeichert
+    - rid: 8028862082195915095
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065067
+        m_Metadata:
+          m_Items: []
+        m_Value: TESTFAHRT
+    - rid: 8028862082195915096
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065068
+        m_Metadata:
+          m_Items: []
+        m_Value: "Gest\xFCrzt: Den Tricks fehlten {0:0.00} s in der Luft"
+    - rid: 8028862082195915097
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065069
+        m_Metadata:
+          m_Items: []
+        m_Value: Distanz
+    - rid: 8028862082195915098
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065070
+        m_Metadata:
+          m_Items: []
+        m_Value: Zeit
+    - rid: 8028862082195915099
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065071
+        m_Metadata:
+          m_Items: []
+        m_Value: Punkte aus Combos
+    - rid: 8028862082195915100
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065072
+        m_Metadata:
+          m_Items: []
+        m_Value: "Punkte aus M\xFCnzen"
+    - rid: 8028862082195915101
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065073
+        m_Metadata:
+          m_Items: []
+        m_Value: Gelandete Tricks
+    - rid: 8028862082195915102
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065074
+        m_Metadata:
+          m_Items: []
+        m_Value: "L\xE4ngste Combo"
+    - rid: 8028862082195915103
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065075
+        m_Metadata:
+          m_Items: []
+        m_Value: Beste Combo
+    - rid: 8028862082195915104
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065076
+        m_Metadata:
+          m_Items: []
+        m_Value: Gefahrene Rails
+    - rid: 8028862082195915105
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065077
+        m_Metadata:
+          m_Items: []
+        m_Value: "Perfekte Abspr\xFCnge"
+    - rid: 8028862082195915106
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065078
+        m_Metadata:
+          m_Items: []
+        m_Value: "Sauber / wacklig / St\xFCrze"
+    - rid: 8028862082195915107
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065079
+        m_Metadata:
+          m_Items: []
+        m_Value: Getroffene Hindernisse
+    - rid: 8028862082195915108
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065080
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} m'
+    - rid: 8028862082195915109
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065081
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} s'
+    - rid: 8028862082195915110
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065082
+        m_Metadata:
+          m_Items: []
+        m_Value: Ab ins Ziel!
+    - rid: 8028862082195915111
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065083
+        m_Metadata:
+          m_Items: []
+        m_Value: PERFEKT
+    - rid: 8028862082195915112
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065084
+        m_Metadata:
+          m_Items: []
+        m_Value: SAUBER +{0}
+    - rid: 8028862082195915113
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065085
+        m_Metadata:
+          m_Items: []
+        m_Value: REIHE +{0}
+    - rid: 8028862082195915114
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065086
+        m_Metadata:
+          m_Items: []
+        m_Value: GRIND +{0}
+    - rid: 8028862082195915115
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065087
+        m_Metadata:
+          m_Items: []
+        m_Value: WACKLIG
+    - rid: 8028862082195915116
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065088
+        m_Metadata:
+          m_Items: []
+        m_Value: STURZ
+    - rid: 8028862082195915117
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065089
+        m_Metadata:
+          m_Items: []
+        m_Value: CRASH
+    - rid: 8028862082195915118
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065090
+        m_Metadata:
+          m_Items: []
+        m_Value: GRAB
+    - rid: 8028862082195915119
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065091
+        m_Metadata:
+          m_Items: []
+        m_Value: SPIN
+    - rid: 8028862082195915120
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065092
+        m_Metadata:
+          m_Items: []
+        m_Value: FLIP
+    - rid: 8028862082195915121
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065093
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} / {1} {1:plural:Combo|Combos} mit {2}+ Tricks'
+    - rid: 8028862082195915122
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065094
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} / {1} {1:plural:saubere Landung|saubere Landungen} ab x{2}'
+    - rid: 8028862082195915123
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065095
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} / {1} {1:plural:sauberer Grab|saubere Grabs}'
+    - rid: 8028862082195915124
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065096
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} / {1} {1:plural:sauberer Flip|saubere Flips}'
+    - rid: 8028862082195915125
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065097
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} / {1} {1:plural:sauberer Spin|saubere Spins} nach links'
+    - rid: 8028862082195915126
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065098
+        m_Metadata:
+          m_Items: []
+        m_Value: '{0} / {1} {1:plural:sauberer Spin|saubere Spins} nach rechts'
+    - rid: 8028862082195915127
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065099
+        m_Metadata:
+          m_Items: []
+        m_Value: Tutorial {0} / {1}
+    - rid: 8028862082195915128
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065100
+        m_Metadata:
+          m_Items: []
+        m_Value: Combos {0} / {1}
+    - rid: 8028862082195915129
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065101
+        m_Metadata:
+          m_Items: []
+        m_Value: Lenken
+    - rid: 8028862082195915130
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065102
+        m_Metadata:
+          m_Items: []
+        m_Value: Hindernisse
+    - rid: 8028862082195915131
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065103
+        m_Metadata:
+          m_Items: []
+        m_Value: Rampe
+    - rid: 8028862082195915132
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065104
+        m_Metadata:
+          m_Items: []
+        m_Value: Grab
+    - rid: 8028862082195915133
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065105
+        m_Metadata:
+          m_Items: []
+        m_Value: Spin
+    - rid: 8028862082195915134
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065106
+        m_Metadata:
+          m_Items: []
+        m_Value: Flip
+    - rid: 8028862082195915135
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065107
+        m_Metadata:
+          m_Items: []
+        m_Value: Combo
+    - rid: 8028862082195915136
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065108
+        m_Metadata:
+          m_Items: []
+        m_Value: Multiplikator
+    - rid: 8028862082195915137
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065109
+        m_Metadata:
+          m_Items: []
+        m_Value: Echte Fahrt
+    - rid: 8028862082195915138
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065110
+        m_Metadata:
+          m_Items: []
+        m_Value: Zieh hier nach links und rechts
+    - rid: 8028862082195915139
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065111
+        m_Metadata:
+          m_Items: []
+        m_Value: "Lenk um Felsen und B\xE4ume herum"
+    - rid: 8028862082195915140
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065112
+        m_Metadata:
+          m_Items: []
+        m_Value: Lenk auf die Rampe
+    - rid: 8028862082195915141
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065113
+        m_Metadata:
+          m_Items: []
+        m_Value: "Wisch hier nach oben f\xFCr einen Grab"
+    - rid: 8028862082195915142
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065114
+        m_Metadata:
+          m_Items: []
+        m_Value: "Wisch nach links f\xFCr einen Spin"
+    - rid: 8028862082195915143
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065115
+        m_Metadata:
+          m_Items: []
+        m_Value: "Wisch nach rechts f\xFCr einen Spin"
+    - rid: 8028862082195915144
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065116
+        m_Metadata:
+          m_Items: []
+        m_Value: "Hohe Rampe: Wisch nach unten f\xFCr einen Flip"
+    - rid: 8028862082195915145
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065117
+        m_Metadata:
+          m_Items: []
+        m_Value: "Zwei Tricks: Wisch nach links f\xFCr einen Spin"
+    - rid: 8028862082195915146
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065118
+        m_Metadata:
+          m_Items: []
+        m_Value: "Im selben Sprung: Wisch nach oben f\xFCr einen Grab"
+    - rid: 8028862082195915147
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065119
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Wisch hoch und lande sauber:
+
+          Aus x1 wird x2'
+    - rid: 8028862082195915148
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065120
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Lande noch einen sauber:
+
+          Aus x2 wird x3'
+    - rid: 8028862082195915149
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065121
+        m_Metadata:
+          m_Items: []
+        m_Value: "Jetzt z\xE4hlt jeder Trick x3.\nEin Sturz bringt dich zur\xFCck auf x1"
+    - rid: 8028862082195915150
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065122
+        m_Metadata:
+          m_Items: []
+        m_Value: "Zu niedrig f\xFCr einen Flip.\nMach ihn trotzdem: zur\xFCck auf x1"
+    - rid: 8028862082195915151
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065123
+        m_Metadata:
+          m_Items: []
+        m_Value: Ergebnisse teilen
+    - rid: 8028862082195915152
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065124
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Quick Trick
+
+          Fahrten: {0}, Bestwert: {1}'
+    - rid: 8028862082195915153
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065125
+        m_Metadata:
+          m_Items: []
+        m_Value: "#{0}: {1} Punkte, {2} s, {3} m, Tricks {4}, l\xE4ngste Combo {5}, sauber {6}, wacklig {7}, St\xFCrze {8}, Crashs {9}, Rails {10}, M\xFCnzen {11}, Ende durch {12}, Steuerung {13}, freigeschaltet {14}, Version {15}, Seed {16}"
+    - rid: 8028862082195915154
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065126
+        m_Metadata:
+          m_Items: []
+        m_Value: Sturz
+    - rid: 8028862082195915155
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065127
+        m_Metadata:
+          m_Items: []
+        m_Value: Fels
+    - rid: 8028862082195915156
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065128
+        m_Metadata:
+          m_Items: []
+        m_Value: Baum
+    - rid: 8028862082195915157
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065129
+        m_Metadata:
+          m_Items: []
+        m_Value: Barriere
+    - rid: 8028862082195915158
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065130
+        m_Metadata:
+          m_Items: []
+        m_Value: Rail
+    - rid: 8028862082195915159
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1928065131
+        m_Metadata:
+          m_Items: []
+        m_Value: Rampe

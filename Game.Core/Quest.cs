@@ -21,6 +21,19 @@ namespace Game.Core
         Points,
     }
 
+    /// <summary>What to tell the player: the key of a text and the numbers in it. The app has the text in each language (Texts.json).</summary>
+    public sealed class Message
+    {
+        public readonly string Key;
+        public readonly int[] Numbers;
+
+        public Message(string key, params int[] numbers)
+        {
+            Key = key;
+            Numbers = numbers;
+        }
+    }
+
     /// <summary>One countable condition over what happens in runs. Knows only events, and whoever uses it keeps the count.</summary>
     public sealed class Goal
     {
@@ -40,14 +53,14 @@ namespace Game.Core
             AtLeast = atLeast;
         }
 
-        /// <summary>What the player reads, such as "1 / 3 clean Grabs". Null for a plain count, which the app shows with an icon for its <see cref="Kind"/>.</summary>
+        /// <summary>What the player reads, such as "1 / 3 clean Grabs": the count, <see cref="Count"/> and <see cref="AtLeast"/>. Null for a plain count, which the app shows with an icon for its <see cref="Kind"/>.</summary>
         /// <param name="count">How many there are so far.</param>
-        public string? Sentence(int count) => Kind switch
+        public Message? Sentence(int count) => Kind switch
         {
             GoalKind.Coins or GoalKind.Ramps or GoalKind.Points => null,
-            GoalKind.Combo => $"{count} / {Count} combos of {AtLeast}+ tricks",
-            GoalKind.Multiplier => $"{count} / {Count} clean landings at x{AtLeast}+",
-            _ => $"{count} / {Count} clean {(Trick == Trick.SpinLeft ? "left Spin" : Trick == Trick.SpinRight ? "right Spin" : Trick.ToString())}s",
+            GoalKind.Combo => new Message("goal-combo", count, Count, AtLeast),
+            GoalKind.Multiplier => new Message("goal-multiplier", count, Count, AtLeast),
+            _ => new Message(Trick switch { Trick.SpinLeft => "goal-clean-spin-left", Trick.SpinRight => "goal-clean-spin-right", Trick.Flip => "goal-clean-flip", _ => "goal-clean-grab" }, count, Count),
         };
 
         /// <summary>How much this event adds toward <see cref="Count"/>: 0 or 1, or the points it banked.</summary>
@@ -113,7 +126,8 @@ namespace Game.Core
     {
         /// <summary>Metres from the start. A swipe: from there on it comes in every jump without its trick, if the trick fits. Other rules for <see cref="Challenge.TeachesCombo"/> and <see cref="Challenge.TeachesMultiplier"/>.</summary>
         public readonly double At;
-        public readonly string Line;
+        /// <summary>The key of the line to show.</summary>
+        public readonly string Text;
         public readonly Gesture Gesture;
         /// <summary>
         /// It asks for a trick that cannot land, to show what a bail does: in a jump far too short for the trick, while there is a
@@ -122,12 +136,12 @@ namespace Game.Core
         public readonly bool ToBail;
 
         /// <summary>Where to steer. Also shown whenever the player tries it in the wrong place, in a challenge that asks for steering.</summary>
-        public static readonly Prompt Steer = new Prompt(at: 10, "Drag left and right down here", Gesture.Steer);
+        public static readonly Prompt Steer = new Prompt(at: 10, "prompt-steer", Gesture.Steer);
 
-        public Prompt(double at, string line, Gesture gesture, bool toBail = false)
+        public Prompt(double at, string text, Gesture gesture, bool toBail = false)
         {
             At = at;
-            Line = line;
+            Text = text;
             Gesture = gesture;
             ToBail = toBail;
         }
@@ -146,8 +160,7 @@ namespace Game.Core
     /// <summary>A single run on a track that is the same for every player, with its own rules and goals.</summary>
     public sealed class Challenge
     {
-        public readonly string Id; // in RunSetup.ChallengeId
-        public readonly string Name;
+        public readonly string Id; // in RunSetup.ChallengeId. Its name is the text "challenge-" and this.
         public readonly RunRules Rules;
         /// <summary>In the order they come. The next one follows once a steer prompt was shown, or once the goal for a swipe's trick is met. Not so with <see cref="TeachesCombo"/> and <see cref="TeachesMultiplier"/>.</summary>
         public readonly IReadOnlyList<Prompt> Prompts;
@@ -156,25 +169,24 @@ namespace Game.Core
         private readonly uint seed;
 
         /// <summary>On a map. The rules need a finish line.</summary>
-        public Challenge(string id, string name, GameConfig config, RunRules rules, TrackObject[] map, params Prompt[] prompts)
-            : this(id, name, config, rules, prompts)
+        public Challenge(string id, GameConfig config, RunRules rules, TrackObject[] map, params Prompt[] prompts)
+            : this(id, config, rules, prompts)
         {
             if (double.IsInfinity(rules.FinishAt)) throw new ArgumentException("A map needs a finish line.");
             this.map = map;
         }
 
         /// <summary>On a generated track.</summary>
-        public Challenge(string id, string name, GameConfig config, RunRules rules, uint seed, params Prompt[] prompts)
-            : this(id, name, config, rules, prompts)
+        public Challenge(string id, GameConfig config, RunRules rules, uint seed, params Prompt[] prompts)
+            : this(id, config, rules, prompts)
         {
             this.seed = seed;
         }
 
-        private Challenge(string id, string name, GameConfig config, RunRules rules, Prompt[] prompts)
+        private Challenge(string id, GameConfig config, RunRules rules, Prompt[] prompts)
         {
             if (rules.Goals.Count == 0) throw new ArgumentException("A challenge needs a goal, or it can never be completed.");
             Id = id;
-            Name = name;
             this.config = config;
             Rules = rules;
             Prompts = prompts;
@@ -222,17 +234,15 @@ namespace Game.Core
     /// <summary>An ordered series of challenges. One that gates a feature is a tutorial, and only a tutorial can be skipped.</summary>
     public sealed class Quest
     {
-        public readonly string Id;
-        public readonly string Name;
+        public readonly string Id; // Its name, with the count, is the text "quest-" and this.
         public readonly IReadOnlyList<Challenge> Challenges;
 
         /// <summary>The feature that stays closed until this quest is finished, or null for an ordinary quest.</summary>
         public readonly Feature? Gates;
 
-        public Quest(string id, string name, Challenge[] challenges, Feature? gates = null)
+        public Quest(string id, Challenge[] challenges, Feature? gates = null)
         {
             Id = id;
-            Name = name;
             Challenges = challenges;
             Gates = gates;
         }
@@ -250,10 +260,10 @@ namespace Game.Core
     public static class Quests
     {
         /// <summary>All that a new player has to learn before the first endless run.</summary>
-        public static readonly Quest Tutorial = new Quest("tutorial", "Tutorial", new[] { Steer(), Obstacles(), Ramp(), Grab(), Spin(), Flip() }, gates: Feature.Endless);
+        public static readonly Quest Tutorial = new Quest("tutorial", new[] { Steer(), Obstacles(), Ramp(), Grab(), Spin(), Flip() }, gates: Feature.Endless);
 
         /// <summary>How tricks become points, up to a run as in endless.</summary>
-        public static readonly Quest Combos = new Quest("combos", "Combos", new[] { Combo(), Multiplier(), RealRun() });
+        public static readonly Quest Combos = new Quest("combos", new[] { Combo(), Multiplier(), RealRun() });
 
         public static readonly IReadOnlyList<Quest> All = new[] { Tutorial, Combos };
 
@@ -288,7 +298,7 @@ namespace Game.Core
             CoinLine(map, config, z: 360, from: -0.7, to: -0.7);
             CoinLine(map, config, z: 410, from: 0.7, to: 0.7);
             var rules = new RunRules(finishAt: 460, heartLoss: false, tricks: Array.Empty<Trick>(), goals: new[] { new Goal(GoalKind.Coins, 20) });
-            return new Challenge("steer", "Steer", config, rules, map.ToArray(),
+            return new Challenge("steer", config, rules, map.ToArray(),
                 Prompt.Steer); // half a second in, long before the first coin
         }
 
@@ -310,8 +320,8 @@ namespace Game.Core
             Row(320, gap: 0.6, rocks: new[] { 0.25, -0.35 }, trees: new[] { 0.95 });
             Row(380, gap: -0.3, rocks: new[] { 0.05, 0.7 }, trees: new[] { -0.65, 0.35 });
             var rules = new RunRules(finishAt: 440, heartLoss: false, tricks: Array.Empty<Trick>(), goals: new[] { new Goal(GoalKind.Coins, 15) });
-            return new Challenge("obstacles", "Obstacles", config, rules, map.ToArray(),
-                new Prompt(at: 25, "Steer around rocks and trees", Gesture.Steer)); // the first rock is in plain sight, nearly three seconds away
+            return new Challenge("obstacles", config, rules, map.ToArray(),
+                new Prompt(at: 25, "prompt-obstacles", Gesture.Steer)); // the first rock is in plain sight, nearly three seconds away
         }
 
         /// <summary>Five ramps, none on the line of a rider who does not steer, with coins leading onto each: 21 seconds, three ramps are enough.</summary>
@@ -325,8 +335,8 @@ namespace Game.Core
             RampWithCoins(map, config, z: 290, x: -0.5);
             RampWithCoins(map, config, z: 360, x: 0.35);
             var rules = new RunRules(finishAt: 420, heartLoss: false, tricks: Array.Empty<Trick>(), goals: new[] { new Goal(GoalKind.Ramps, 3) });
-            return new Challenge("ramp", "Ramp", config, rules, map.ToArray(),
-                new Prompt(at: 25, "Steer onto the ramp", Gesture.Steer));
+            return new Challenge("ramp", config, rules, map.ToArray(),
+                new Prompt(at: 25, "prompt-ramp", Gesture.Steer));
         }
 
         /// <summary>Six ramps, the first straight ahead so that the prompt comes early: 24 seconds, half of them have to end in a clean Grab.</summary>
@@ -342,8 +352,8 @@ namespace Game.Core
             RampWithCoins(map, config, z: 420, x: 0.4);
             var rules = new RunRules(finishAt: 480, heartLoss: false, tricks: new[] { Trick.Grab },
                 goals: new[] { new Goal(GoalKind.CleanLanding, 3, Trick.Grab) });
-            return new Challenge("grab", "Grab", config, rules, map.ToArray(),
-                new Prompt(at: 0, "Swipe up here to Grab", Gesture.SwipeUp));
+            return new Challenge("grab", config, rules, map.ToArray(),
+                new Prompt(at: 0, "prompt-grab", Gesture.SwipeUp));
         }
 
         /// <summary>Seven ramps, the first straight ahead: 28 seconds, two clean Spins to each side. Two fit in one jump.</summary>
@@ -360,9 +370,9 @@ namespace Game.Core
             RampWithCoins(map, config, z: 490, x: 0);
             var rules = new RunRules(finishAt: 550, heartLoss: false, tricks: new[] { Trick.SpinLeft, Trick.SpinRight },
                 goals: new[] { new Goal(GoalKind.CleanLanding, 2, Trick.SpinLeft), new Goal(GoalKind.CleanLanding, 2, Trick.SpinRight) });
-            return new Challenge("spin", "Spin", config, rules, map.ToArray(),
-                new Prompt(at: 0, "Swipe left to Spin", Gesture.SwipeLeft),
-                new Prompt(at: 0, "Swipe right to Spin", Gesture.SwipeRight));
+            return new Challenge("spin", config, rules, map.ToArray(),
+                new Prompt(at: 0, "prompt-spin-left", Gesture.SwipeLeft),
+                new Prompt(at: 0, "prompt-spin-right", Gesture.SwipeRight));
         }
 
         /// <summary>
@@ -385,8 +395,8 @@ namespace Game.Core
             map.Add(new TrackObject(ObjectType.Ramp, -0.3, 510, small.Half, small.Air));
             var rules = new RunRules(finishAt: 575, heartLoss: false, tricks: new[] { Trick.Flip },
                 goals: new[] { new Goal(GoalKind.CleanLanding, 3, Trick.Flip) });
-            return new Challenge("flip", "Flip", config, rules, map.ToArray(),
-                new Prompt(at: 0, "High ramp: swipe down to Flip", Gesture.SwipeDown));
+            return new Challenge("flip", config, rules, map.ToArray(),
+                new Prompt(at: 0, "prompt-flip", Gesture.SwipeDown));
         }
 
         /// <summary>
@@ -406,9 +416,9 @@ namespace Game.Core
             RampWithCoins(map, config, z: 430, x: -0.35, large);
             RampWithCoins(map, config, z: 510, x: 0.2, large);
             var rules = new RunRules(finishAt: 575, heartLoss: false, goals: new[] { new Goal(GoalKind.Combo, 3, atLeast: 2) });
-            return new Challenge("combo", "Combo", config, rules, map.ToArray(),
-                new Prompt(at: 0, "Two tricks: swipe left to Spin", Gesture.SwipeLeft),
-                new Prompt(at: 0, "Same jump: swipe up to Grab", Gesture.SwipeUp)); // the shortest trick: it fits after most others
+            return new Challenge("combo", config, rules, map.ToArray(),
+                new Prompt(at: 0, "prompt-combo-spin", Gesture.SwipeLeft),
+                new Prompt(at: 0, "prompt-combo-grab", Gesture.SwipeUp)); // the shortest trick: it fits after most others
         }
 
         /// <summary>
@@ -433,15 +443,15 @@ namespace Game.Core
             RampWithCoins(map, config, z: 655, x: -0.2);
             var rules = new RunRules(finishAt: 715, heartLoss: false,
                 goals: new[] { new Goal(GoalKind.Multiplier, 2, atLeast: 3), new Goal(GoalKind.Points, 1500) });
-            return new Challenge("multiplier", "Multiplier", config, rules, map.ToArray(),
-                new Prompt(at: 0, "Swipe up and land it clean:\nx1 becomes x2", Gesture.SwipeUp),
-                new Prompt(at: 0, "Land another one clean:\nx2 becomes x3", Gesture.SwipeUp),
-                new Prompt(at: 0, "Now every trick pays x3.\nA bail takes you back to x1", Gesture.SwipeUp),
-                new Prompt(at: 0, "Too low for a Flip.\nDo it anyway: back to x1", Gesture.SwipeDown, toBail: true));
+            return new Challenge("multiplier", config, rules, map.ToArray(),
+                new Prompt(at: 0, "prompt-to-x2", Gesture.SwipeUp),
+                new Prompt(at: 0, "prompt-to-x3", Gesture.SwipeUp),
+                new Prompt(at: 0, "prompt-at-x3", Gesture.SwipeUp),
+                new Prompt(at: 0, "prompt-bail", Gesture.SwipeDown, toBail: true));
         }
 
         /// <summary>A run as in endless, with its numbers, hearts and rails, on a track that is always the same. It ends when the points are banked. This seed has its first rail late, at 535 m: no quest teaches rails yet.</summary>
-        private static Challenge RealRun() => new Challenge("real-run", "Real run", new GameConfig(),
+        private static Challenge RealRun() => new Challenge("real-run", new GameConfig(),
             new RunRules(goals: new[] { new Goal(GoalKind.Points, 10000) }), seed: 1);
 
         private static GameConfig FlatSpeed(double speed) => new GameConfig
