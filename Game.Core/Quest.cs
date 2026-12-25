@@ -113,7 +113,7 @@ namespace Game.Core
     /// <summary>A hint at the moment an input is needed. The app freezes the run until the player does it; the rules do not know it.</summary>
     public sealed class Prompt
     {
-        /// <summary>Metres from the start. A swipe: from there on it comes in every jump without its trick, if the trick fits. Where a combo is taught, see <see cref="Challenge.TeachesCombo"/>.</summary>
+        /// <summary>Metres from the start. A swipe: from there on it comes in every jump without its trick, if the trick fits. Other rules for <see cref="Challenge.TeachesCombo"/> and <see cref="Challenge.TeachesMultiplier"/>.</summary>
         public readonly double At;
         public readonly string Line;
         public readonly Gesture Gesture;
@@ -145,7 +145,7 @@ namespace Game.Core
         public readonly string Id; // in RunSetup.ChallengeId
         public readonly string Name;
         public readonly RunRules Rules;
-        /// <summary>In the order they come. The next one follows once a steer prompt was shown, or once the goal for a swipe's trick is met. Not so with <see cref="TeachesCombo"/>.</summary>
+        /// <summary>In the order they come. The next one follows once a steer prompt was shown, or once the goal for a swipe's trick is met. Not so with <see cref="TeachesCombo"/> and <see cref="TeachesMultiplier"/>.</summary>
         public readonly IReadOnlyList<Prompt> Prompts;
         private readonly GameConfig config;
         private readonly TrackObject[]? map; // null: a generated track
@@ -175,6 +175,7 @@ namespace Game.Core
             Rules = rules;
             Prompts = prompts;
             foreach (Goal goal in rules.Goals) TeachesCombo |= goal.Kind == GoalKind.Combo;
+            foreach (Goal goal in rules.Goals) TeachesMultiplier |= goal.Kind == GoalKind.Multiplier;
         }
 
         /// <summary>Whether the goal for this trick is met. False if there is none.</summary>
@@ -191,6 +192,12 @@ namespace Game.Core
         /// is for a jump without a trick, the second for a jump with one, whichever that was.
         /// </summary>
         public readonly bool TeachesCombo;
+
+        /// <summary>
+        /// True if a goal asks for a multiplier. Then the prompts belong to the multiplier: the first one is for a jump at x1, the second
+        /// for one at x2 and so on. Any trick of the player's own in that jump makes it unnecessary.
+        /// </summary>
+        public readonly bool TeachesMultiplier;
 
         /// <summary>Whether one of its prompts asks for this gesture.</summary>
         public bool Teaches(Gesture gesture)
@@ -418,7 +425,10 @@ namespace Game.Core
             RampWithCoins(map, config, z: 525, x: -0.3);
             var rules = new RunRules(finishAt: 585, heartLoss: false,
                 goals: new[] { new Goal(GoalKind.Multiplier, 3, atLeast: 3), new Goal(GoalKind.Points, 1500) });
-            return new Challenge("multiplier", "Multiplier", config, rules, map.ToArray());
+            return new Challenge("multiplier", "Multiplier", config, rules, map.ToArray(),
+                new Prompt(at: 0, "Swipe up and land it clean:\nx1 becomes x2", Gesture.SwipeUp),
+                new Prompt(at: 0, "Land another one clean:\nx2 becomes x3", Gesture.SwipeUp),
+                new Prompt(at: 0, "Now every trick pays x3.\nA bail takes you back to x1", Gesture.SwipeUp));
         }
 
         /// <summary>A run as in endless, with its numbers, hearts and rails, on a track that is always the same. It ends when the points are banked. This seed has its first rail late, at 535 m: no quest teaches rails yet.</summary>
