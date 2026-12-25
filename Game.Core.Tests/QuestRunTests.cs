@@ -151,6 +151,36 @@ public class QuestRunTests
         sim.Completed.Should().Be(completed);
     }
 
+    [TestCase(new[] { Trick.Grab }, 0)]
+    [TestCase(new[] { Trick.Grab, Trick.Grab }, 1)] // two of the same are two tricks
+    [TestCase(new[] { Trick.SpinLeft, Trick.Grab, Trick.Grab }, 1)] // one landing, however many
+    [TestCase(new[] { Trick.Flip, Trick.Flip }, 0)] // a bail after a finished Flip
+    public void A_combo_goal_counts_clean_landings_with_enough_tricks(Trick[] tricks, int count)
+    {
+        var sim = new Simulation(Config, new FixedTrack(Ramp(30)), new RunRules(finishAt: 150, goals: [new Goal(GoalKind.Combo, 1, atLeast: 2)]));
+        Play(sim, null, tricks);
+        sim.GoalCounts.Should().Equal(count);
+    }
+
+    [Test]
+    public void A_multiplier_goal_counts_clean_tricks_from_that_multiplier_on_and_a_points_goal_adds_what_they_bank()
+    {
+        TrackObject[] objects = [Ramp(30), Ramp(100), Ramp(170), Ramp(240), Coin(300)];
+        Goal[] goals = [new(GoalKind.Multiplier, 2, atLeast: 2), new(GoalKind.Points, 1000)];
+        var sim = new Simulation(Config, new FixedTrack(objects), new RunRules(finishAt: 350, goals: goals));
+        int jump = 0;
+        while (sim.State != RiderState.Over)
+        {
+            sim.Step(0);
+            if (sim.State == RiderState.Air && sim.AirElapsed == 0 && ++jump != 3) sim.QueueTrick(Trick.Grab); // the third one lands without a trick
+        }
+
+        sim.GoalCounts.Should().Equal(2, 100 + 200 + 300);
+        sim.Score.Should().BeGreaterThan(900, "metres and the coin are in the score and not in the goal");
+        goals.Select((goal, i) => goal.Progress(sim.GoalCounts[i])).Should().Equal("2 / 2 clean tricks at x2+", "600 / 1000 trick points");
+        new Goal(GoalKind.Combo, 3, atLeast: 2).Progress(1).Should().Be("1 / 3 combos of 2+ tricks");
+    }
+
     [Test]
     public void The_progress_toward_every_goal_can_be_read_during_the_run()
     {
@@ -174,6 +204,7 @@ public class QuestRunTests
         quest.After("other").Should().BeNull();
         Quests.After("steer")!.Id.Should().Be("obstacles");
         Quests.After("flip").Should().BeNull("it is the last one of its quest");
+        Quests.After("combo")!.Id.Should().Be("multiplier");
     }
 
     // The real challenges.
@@ -201,10 +232,10 @@ public class QuestRunTests
         sim.Completed.Should().BeFalse();
     }
 
-    private static IEnumerable<string> ChallengeIds => Quests.All.SelectMany(q => q.Challenges).Select(c => c.Id);
+    private static IEnumerable<string> Maps => Quests.All.SelectMany(q => q.Challenges).Where(c => !double.IsInfinity(c.Rules.FinishAt)).Select(c => c.Id);
 
-    [TestCaseSource(nameof(ChallengeIds))]
-    public void A_bot_completes_every_challenge_without_a_hit_and_a_hands_off_run_completes_none(string id)
+    [TestCaseSource(nameof(Maps))]
+    public void A_bot_completes_every_map_without_a_hit_and_a_hands_off_run_completes_none(string id)
     {
         Simulation sim = Start(id);
         List<GameEvent> events = Play(sim, NextThingBot(sim, id));
@@ -231,9 +262,70 @@ public class QuestRunTests
         {
             var (goal, _) = Quests.Find(id).Rules.Goals.Select((goal, i) => (goal, count: sim.GoalCounts[i])).MinBy(g => g.count);
             if (goal.Kind == GoalKind.CleanLanding && Config.Def(goal.Trick).Duration <= sim.AirTotal) sim.QueueTrick(goal.Trick);
+            if (goal.Kind is GoalKind.Combo or GoalKind.Multiplier or GoalKind.Points)
+            {
+                sim.QueueTrick(Trick.Grab);
+                if (Config.Grab.Duration + Config.Spin.Duration <= sim.AirTotal) sim.QueueTrick(Trick.SpinLeft);
+            }
         }
         return ((sim.Objects.FirstOrDefault(o => o.Type is ObjectType.Coin or ObjectType.Ramp && o.Z > sim.Distance)?.X ?? sim.X) - sim.X) * 0.06;
     };
+
+    /// <summary>The bot of the replay tests, twenty times with other tricks: a steady thumb that sometimes is too greedy in the air.</summary>
+    [Test]
+    public void A_bot_completes_the_real_run_and_a_hands_off_run_ends_it_by_game_over()
+    {
+        var setup = new RunSetup { Mode = RunSetup.Quest, ChallengeId = "real-run" };
+        Goal goal = Quests.Find("real-run").Rules.Goals[0];
+        var ends = new List<Simulation>();
+        for (uint thumb = 1; thumb <= 20; thumb++)
+        {
+            setup.Seed = thumb; // the track does not use it, the bot does
+            ends.Add(ReplayTests.PlayBot(setup).sim);
+            TestContext.Out.WriteLine($"{(ends[^1].Completed ? "done" : "game over")}, {ends[^1].Hearts} hearts left, {goal.Progress(ends[^1].GoalCounts[0])}, {ends[^1].Distance:0} m, {ends[^1].Time:0.0} s");
+        }
+        ends.Count(e => e.Completed).Should().BeGreaterThan(15);
+        ends.Where(e => e.Completed).Should().OnlyContain(e => e.Hearts > 0 && e.GoalCounts[0] >= goal.Count);
+
+        Simulation handsOff = Start("real-run");
+        handsOff.Hearts.Should().Be(3);
+        List<GameEvent> events = Play(handsOff);
+        (handsOff.Hearts, handsOff.Completed, events[^1].Type).Should().Be((0, false, EventType.Over));
+    }
+
+    [TestCase(true, 3)] // the bail costs the multiplier, and there is room to build it again
+    [TestCase(false, 6)]
+    public void The_multiplier_challenge_is_met_with_one_grab_per_jump_also_after_a_bail_but_not_at_x1(bool bail, int atX3)
+    {
+        Simulation sim = Start("multiplier");
+        int jump = 0;
+        List<GameEvent> events = Play(sim, () =>
+        {
+            if (sim.State == RiderState.Air && sim.AirElapsed == 0)
+                for (int i = ++jump == 3 && bail ? 6 : 1; i > 0; i--) sim.QueueTrick(Trick.Grab);
+            return ((sim.Objects.FirstOrDefault(o => o.Type is ObjectType.Coin or ObjectType.Ramp && o.Z > sim.Distance)?.X ?? sim.X) - sim.X) * 0.06;
+        });
+
+        TestContext.Out.WriteLine(string.Join(", ", sim.GoalCounts));
+        events.Count(e => e.Type == EventType.Bail).Should().Be(bail ? 1 : 0);
+        (sim.Completed, sim.GoalCounts[0]).Should().Be((true, atX3));
+        (jump * Config.Grab.Points).Should().BeLessThan(Quests.Find("multiplier").Rules.Goals[1].Count);
+    }
+
+    [Test]
+    public void In_the_combo_challenge_both_tricks_of_the_prompts_fit_on_a_large_ramp_even_at_its_edge()
+    {
+        Challenge combo = Quests.Find("combo");
+        combo.TeachesCombo.Should().BeTrue();
+        Quests.Find("spin").TeachesCombo.Should().BeFalse();
+        double needed = combo.Prompts.Sum(p => Config.Def(p.Trick!.Value).Duration);
+        var ramps = new List<TrackObject>();
+        combo.CreateTrack().Extend(1000, ramps);
+        ramps.RemoveAll(o => o.Type != ObjectType.Ramp);
+        ramps[0].Half.Should().Be(Config.LargeRamp.Half);
+        ramps.Where(r => r.Half == Config.LargeRamp.Half).Should().HaveCount(5).And.OnlyContain(r => r.Air * Config.EdgeAir > needed + 0.25);
+        ramps.Should().OnlyContain(r => r.Air > needed + 0.25);
+    }
 
     [Test]
     public void A_challenge_allows_only_the_tricks_it_teaches()
@@ -243,6 +335,7 @@ public class QuestRunTests
             ("grab", Trick.Grab), ("spin", Trick.SpinLeft), ("spin", Trick.SpinRight), ("flip", Trick.Flip));
         foreach (Challenge c in Quests.Tutorial.Challenges)
             c.Prompts.Where(p => p.Trick != null).Select(p => p.Trick).Should().Equal(all.Where(c.Rules.Allows).Select(t => (Trick?)t), "each has its prompt");
+        foreach (Challenge c in Quests.Combos.Challenges) all.Should().OnlyContain(t => c.Rules.Allows(t));
     }
 
     [Test]

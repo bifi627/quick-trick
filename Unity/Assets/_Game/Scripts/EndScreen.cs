@@ -26,7 +26,7 @@ public sealed class EndScreen : MonoBehaviour
         rank = root.Q<Label>("rank");
         why = root.Q<Label>("why");
         next = root.Q<Label>("next-run");
-        opened = root.Q<Label>("endless-open");
+        opened = root.Q<Label>("quest-done");
         retry = root.Q<Button>("retry");
         home = root.Q<Button>("home"); // MenuPages goes there
         share = root.Q<Button>("share");
@@ -68,7 +68,7 @@ public sealed class EndScreen : MonoBehaviour
     private void Fill(RunRecord run)
     {
         screen.EnableInClassList("challenge", runner.Challenge != null);
-        opened.text = runner.FinishedQuest?.Gates == Feature.Endless ? "ENDLESS IS OPEN" : "";
+        opened.text = runner.FinishedQuest is not Quest quest ? "" : quest.Gates == Feature.Endless ? "ENDLESS IS OPEN" : "QUEST DONE";
         opened.EnableInClassList("hide", opened.text == "");
         retry.text = "RETRY";
         if (runner.Challenge != null)

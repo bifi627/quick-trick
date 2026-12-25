@@ -13,6 +13,12 @@ namespace Game.Core
         Ramps,
         /// <summary>Clean landings of a combo with <see cref="Goal.Trick"/> in it, however often.</summary>
         CleanLanding,
+        /// <summary>Clean landings of a combo with at least <see cref="Goal.AtLeast"/> tricks in it.</summary>
+        Combo,
+        /// <summary>Clean landings of a combo with a trick in it, banked at a multiplier of at least <see cref="Goal.AtLeast"/>.</summary>
+        Multiplier,
+        /// <summary>Points banked by combos. Coins and metres are not banked.</summary>
+        Points,
     }
 
     /// <summary>One countable condition over what happens in runs. Knows only events, and whoever uses it keeps the count.</summary>
@@ -23,12 +29,15 @@ namespace Game.Core
         public readonly int Count;
         /// <summary>CleanLanding: which one. A spin counts only in this direction.</summary>
         public readonly Trick Trick;
+        /// <summary>Combo: tricks. Multiplier: the multiplier.</summary>
+        public readonly int AtLeast;
 
-        public Goal(GoalKind kind, int count, Trick trick = default)
+        public Goal(GoalKind kind, int count, Trick trick = default, int atLeast = 0)
         {
             Kind = kind;
             Count = count;
             Trick = trick;
+            AtLeast = atLeast;
         }
 
         /// <summary>What the player reads, such as "12 / 20 coins".</summary>
@@ -37,17 +46,28 @@ namespace Game.Core
         {
             GoalKind.Coins => "coins",
             GoalKind.Ramps => "ramps",
+            GoalKind.Combo => $"combos of {AtLeast}+ tricks",
+            GoalKind.Multiplier => $"clean tricks at x{AtLeast}+",
+            GoalKind.Points => "trick points", // the score on the screen has more in it
             _ => $"clean {(Trick == Trick.SpinLeft ? "left Spin" : Trick == Trick.SpinRight ? "right Spin" : Trick.ToString())}s",
         });
 
-        /// <summary>Whether this event is one more toward <see cref="Count"/>.</summary>
-        public bool Counts(GameEvent e)
+        /// <summary>How much this event adds toward <see cref="Count"/>: 0 or 1, or the points it banked.</summary>
+        public int Adds(GameEvent e)
+        {
+            if (Kind == GoalKind.Points) return e.Type == EventType.Land ? e.Score : 0;
+            return Counts(e) ? 1 : 0;
+        }
+
+        private bool Counts(GameEvent e)
         {
             switch (Kind)
             {
                 case GoalKind.Coins: return e.Type == EventType.Coin;
                 case GoalKind.Ramps: return e.Type == EventType.Launch;
                 case GoalKind.CleanLanding: return e.Type == EventType.Land && (e.Tricks & 1 << (int)Trick) != 0;
+                case GoalKind.Combo: return e.Type == EventType.Land && e.Count >= AtLeast;
+                case GoalKind.Multiplier: return e.Type == EventType.Land && e.Count > 0 && e.Multiplier >= AtLeast;
                 default: throw new InvalidOperationException($"Unknown goal kind {Kind}.");
             }
         }
@@ -154,6 +174,7 @@ namespace Game.Core
             this.config = config;
             Rules = rules;
             Prompts = prompts;
+            foreach (Goal goal in rules.Goals) TeachesCombo |= goal.Kind == GoalKind.Combo;
         }
 
         /// <summary>Whether the goal for this trick is met. False if there is none.</summary>
@@ -164,6 +185,12 @@ namespace Game.Core
                 if (Rules.Goals[i].Kind == GoalKind.CleanLanding && Rules.Goals[i].Trick == trick) return counts[i] >= Rules.Goals[i].Count;
             return false;
         }
+
+        /// <summary>
+        /// True if the goals ask for several tricks in one jump. Then the swipe prompts are the tricks of one jump, in order: the first one
+        /// is for a jump without a trick, the second for a jump with one, whichever that was.
+        /// </summary>
+        public readonly bool TeachesCombo;
 
         /// <summary>Whether one of its prompts asks for this gesture.</summary>
         public bool Teaches(Gesture gesture)
@@ -214,7 +241,10 @@ namespace Game.Core
         /// <summary>All that a new player has to learn before the first endless run.</summary>
         public static readonly Quest Tutorial = new Quest("tutorial", "Tutorial", new[] { Steer(), Obstacles(), Ramp(), Grab(), Spin(), Flip() }, gates: Feature.Endless);
 
-        public static readonly IReadOnlyList<Quest> All = new[] { Tutorial };
+        /// <summary>How tricks become points, up to a run as in endless.</summary>
+        public static readonly Quest Combos = new Quest("combos", "Combos", new[] { Combo(), Multiplier(), RealRun() });
+
+        public static readonly IReadOnlyList<Quest> All = new[] { Tutorial, Combos };
 
         /// <exception cref="ArgumentException">There is no such challenge.</exception>
         public static Challenge Find(string challengeId)
@@ -347,6 +377,53 @@ namespace Game.Core
             return new Challenge("flip", "Flip", config, rules, map.ToArray(),
                 new Prompt(at: 0, "High ramp: swipe down to Flip", Gesture.SwipeDown));
         }
+
+        /// <summary>
+        /// Five large ramps and two medium ones, the first a large one straight ahead: 29 seconds, three landings with two tricks or more.
+        /// A Spin and a Grab fit on every large ramp, also at its edge, and on a medium one unless it is hit at the edge.
+        /// </summary>
+        private static Challenge Combo()
+        {
+            GameConfig config = FlatSpeed(20);
+            RampDef large = config.LargeRamp;
+            var map = new List<TrackObject>();
+            RampWithCoins(map, config, z: 70, x: 0, large);
+            RampWithCoins(map, config, z: 145, x: 0.3);
+            RampWithCoins(map, config, z: 210, x: -0.3, large);
+            RampWithCoins(map, config, z: 285, x: 0);
+            RampWithCoins(map, config, z: 350, x: 0.35, large);
+            RampWithCoins(map, config, z: 430, x: -0.35, large);
+            RampWithCoins(map, config, z: 510, x: 0.2, large);
+            var rules = new RunRules(finishAt: 575, heartLoss: false, goals: new[] { new Goal(GoalKind.Combo, 3, atLeast: 2) });
+            return new Challenge("combo", "Combo", config, rules, map.ToArray(),
+                new Prompt(at: 0, "Two tricks: swipe left to Spin", Gesture.SwipeLeft),
+                new Prompt(at: 0, "Same jump: swipe up to Grab", Gesture.SwipeUp)); // the shortest trick: it fits after most others
+        }
+
+        /// <summary>
+        /// Eight medium ramps, all close enough to hit: 29 seconds. The third clean landing in a row is banked at x3, so one bail
+        /// leaves room to build the multiplier again. A Grab in every jump is enough for the points, but not without the multiplier.
+        /// </summary>
+        private static Challenge Multiplier()
+        {
+            GameConfig config = FlatSpeed(20);
+            var map = new List<TrackObject>();
+            RampWithCoins(map, config, z: 70, x: 0);
+            RampWithCoins(map, config, z: 135, x: 0.2);
+            RampWithCoins(map, config, z: 200, x: -0.1);
+            RampWithCoins(map, config, z: 265, x: -0.35);
+            RampWithCoins(map, config, z: 330, x: 0);
+            RampWithCoins(map, config, z: 395, x: 0.3);
+            RampWithCoins(map, config, z: 460, x: 0);
+            RampWithCoins(map, config, z: 525, x: -0.3);
+            var rules = new RunRules(finishAt: 585, heartLoss: false,
+                goals: new[] { new Goal(GoalKind.Multiplier, 3, atLeast: 3), new Goal(GoalKind.Points, 1500) });
+            return new Challenge("multiplier", "Multiplier", config, rules, map.ToArray());
+        }
+
+        /// <summary>A run as in endless, with its numbers, hearts and rails, on a track that is always the same. It ends when the points are banked. This seed has its first rail late, at 535 m: no quest teaches rails yet.</summary>
+        private static Challenge RealRun() => new Challenge("real-run", "Real run", new GameConfig(),
+            new RunRules(goals: new[] { new Goal(GoalKind.Points, 10000) }), seed: 1);
 
         private static GameConfig FlatSpeed(double speed) => new GameConfig
         {

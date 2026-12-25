@@ -132,12 +132,15 @@ Decided by Dennis in December 2026; the prototype has nothing like it. The words
   - **Allowed tricks.** Any other trick is locked and refused. `Simulation.Allows` tells a locked trick from a refusal for another reason. This is a rule of the challenge; an endless run always has all tricks.
   - **Heart loss** on or off. When off, a bail or crash happens as always (stumble, lost combo, multiplier back to 1) and only the heart stays.
 - **The end.** A map ends at its finish line, and the goals are judged there. A generated track ends in the step in which the last goal is met. Either way the run can end earlier by game over. All goals must be met in the one run; a game over never completes a challenge, not even in the step or after the step that met the goals.
-- **Prompts** are part of the challenge's data (where, one line, a gesture) but not of the rules: the app takes no steps until the player has made the input, so a prompt changes nothing in the run. A steer prompt comes at its place on the track. A swipe prompt comes in every jump in which the player has not done its trick: a quarter into the first one, and in later ones as late as the trick still fits, which is its duration plus 0.02 s (for a Grab 0.32 s of air left; Dennis, 25 December 2026). Tricks that are already queued in the jump count: the air they still need is not free. Where the trick does not fit there is no prompt, so a small ramp never asks for a Flip. With several swipe prompts the next one takes over once the goal for the trick of the one before is met; the last one stays. A steer prompt comes back whenever the player tries to steer above the steering zone.
+- **Prompts** are part of the challenge's data (where, one line, a gesture) but not of the rules: the app takes no steps until the player has made the input, so a prompt changes nothing in the run. A steer prompt comes at its place on the track. A swipe prompt comes in every jump in which the player has not done its trick: a quarter into the first one, and in later ones as late as the trick still fits, which is its duration plus 0.02 s (for a Grab 0.32 s of air left; Dennis, 25 December 2026). Tricks that are already queued in the jump count: the air they still need is not free. Where the trick does not fit there is no prompt, so a small ramp never asks for a Flip. With several swipe prompts the next one takes over once the goal for the trick of the one before is met; the last one stays. In a challenge with a combo goal they are the tricks of one jump instead: the first comes in a jump without a trick, the second in a jump with exactly one, whichever that was, and the first comes only where there is air for both. A steer prompt comes back whenever the player tries to steer above the steering zone.
 - **The finish line cuts off whatever is going on.** A combo still open there is not banked, so a map needs room after its last ramp.
 - **Goals** count the run's events:
   - coins picked up;
   - ramps taken: every jump off a ramp;
-  - clean landings with a given trick: landings that bank a combo with that trick in it. Two Grabs in one combo are one landing. Spin left and spin right are different tricks here.
+  - clean landings with a given trick: landings that bank a combo with that trick in it. Two Grabs in one combo are one landing. Spin left and spin right are different tricks here;
+  - combos with a least number of tricks: landings that bank a combo with that many or more. Two of the same trick are two;
+  - clean tricks at a least multiplier: landings that bank a combo with a trick in it at that multiplier or higher. The multiplier is the one the combo is paid with, not the one after it;
+  - trick points: what combos bank, multiplier and rails included. Coins, lines and metres count for the score only, so this number is lower than the score on the screen.
 
 | Challenge | Track | Rules | Goal | Prompts |
 | --- | --- | --- | --- | --- |
@@ -147,10 +150,19 @@ Decided by Dennis in December 2026; the prototype has nothing like it. The words
 | `grab` (`tutorial`) | Map, 480 m, 24 s: 6 medium ramps, the first in the middle | as `steer`, but Grab is allowed | 3 clean landings with a Grab | Every jump without a Grab: swipe up |
 | `spin` (`tutorial`) | Map, 550 m, 28 s: 7 medium ramps, the first in the middle | as `steer`, but both Spins are allowed | 2 clean landings with a left Spin and 2 with a right one; one jump can give both | Every jump without a left Spin: swipe left. Once that goal is met, the same to the right |
 | `flip` (`tutorial`) | Map, 575 m, 29 s: 5 large ramps and 3 small ones, the first a large one in the middle, the last two side by side | as `steer`, but Flip is allowed | 3 clean landings with a Flip | Every jump without a Flip off a large ramp: swipe down |
+| `combo` (`combos`) | Map, 575 m, 29 s: 5 large ramps and 2 medium ones, the first a large one in the middle | 20 m/s flat, no heart loss, all tricks | 3 combos with 2 tricks or more | Every jump without a trick: swipe left. Then, in the same jump, or in one with another single trick: swipe up |
+| `multiplier` (`combos`) | Map, 585 m, 29 s: 8 medium ramps | as `combo` | 3 clean tricks at x3 or higher, and 1,500 trick points | none |
+| `real-run` (`combos`) | Generated, seed 1. The first rail comes at 535 m | as endless: rising speed, 3 hearts, all tricks | 10,000 trick points | none |
 
 The numbers are placeholders.
 
 **Air in `flip`.** A Flip takes 0.90 s. The large ramps give 2.4 s in the middle and 1.44 s at the edge, so it fits on every hit. The small ones are the lowest the game has, 80% of the base: 0.72 s at best, so it never fits, not even with the grace. A Flip there ends in a bail or a sloppy landing without a cost, and that is how the player learns it. The large ramps have no rocks beside them, unlike in endless.
+
+**Air in `combo`.** The Spin and the Grab of the prompts take 0.85 s together. That fits on every large ramp and in the middle of a medium one (1.4 s, 0.84 s at the very edge).
+
+**Room in `multiplier`.** A Grab in each of the eight jumps meets both goals, also with one bail at the third ramp. Without the multiplier those Grabs would be worth 800 points at most.
+
+**10,000 in `real-run`** (Dennis, 25 December 2026; the plan said 3,000). A simulated thumb needs 19 to 30 s for it and has 2 of 3 hearts left; one that does a single Grab per jump needs about a minute. It would be done with 3,000 after 14 s. Bots steer more steadily than people.
 
 ### Quest progress
 
@@ -160,6 +172,7 @@ In code: `Game.Core/QuestProgress.cs`.
 - A quest is **open**, **done** when all of its challenges are, or **skipped**. Done and skipped both count as finished, and that opens the next quest; until then the next one is locked.
 - A **tutorial** is a quest that gates a feature of the app (`Quest.Gates`): the feature opens when the tutorial is finished. Only a tutorial can be skipped, and only as a whole while it is open; an ordinary quest or a single challenge cannot. All challenges of a skipped tutorial are open, and once all are done, it is done.
 - **The first tutorial gates endless** (Dennis, 25 December 2026). It is the first quest, `tutorial`, with the challenges `steer`, `obstacles`, `ramp`, `grab`, `spin` and `flip`. Until it is finished the player cannot get to endless (the test menu still starts a run). So nothing locks a trick in an endless run. No quest gives a reward yet.
+- **The second quest** is `combos`, an ordinary one: it opens when the tutorial is finished, gates nothing and cannot be skipped.
 - **A tutorial stays finished.** If a later version adds challenges to a tutorial that a player has finished, it counts like a skipped one: its feature stays open, the new challenges are open, the count is the real one (such as "4 / 6"), and it is done again once all are.
 - Only the done challenges and the finished or skipped tutorials are saved. The rest follows from them.
 

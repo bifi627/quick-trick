@@ -14,10 +14,10 @@ public class ReplayTests
     /// A simulated thumb: steers around obstacles toward ramps, rails and coins, swipes tricks that mostly fit.
     /// Good enough to get a kilometre or two down the slope; it says nothing about balance.
     /// </summary>
-    private static (Simulation sim, RunRecord record, Replay replay) PlayBot(RunSetup setup)
+    internal static (Simulation sim, RunRecord record, Replay replay) PlayBot(RunSetup setup)
     {
         GameConfig config = setup.CreateConfig();
-        var sim = new Simulation(config, setup.CreateTrack(config));
+        var sim = new Simulation(config, setup.CreateTrack(config), setup.CreateRules());
         var recorder = new RunRecorder(sim, setup);
         var record = new RunRecord { Seed = setup.Seed, Tricks = setup.Tricks };
         var random = new SeededRandom(setup.Seed + 1);
@@ -47,7 +47,7 @@ public class ReplayTests
         return (sim, record, recorder.Replay);
     }
 
-    private static double Cost(Simulation sim, double x)
+    internal static double Cost(Simulation sim, double x)
     {
         double cost = Math.Abs(x - sim.X) * 0.5;
         foreach (TrackObject o in sim.Objects)

@@ -255,13 +255,16 @@ public sealed class GameRunner : MonoBehaviour
     {
         if (Sim.State != RiderState.Air) jumpTricks = 0;
         // A swipe's prompt stays the next one until its goal is met, and the last one for good: it comes in every jump without its trick.
-        while (promptsShown < (Challenge?.Prompts.Count ?? 0) - 1 && NextPrompt.Trick is Trick asked && Challenge.IsMet(asked, Sim.GoalCounts)) promptsShown++;
+        // Where a combo is taught, the tricks of the jump decide instead: see NextPrompt.
+        while (promptsShown < (Challenge?.Prompts.Count ?? 0) - 1 && !Challenge.TeachesCombo && NextPrompt.Trick is Trick asked && Challenge.IsMet(asked, Sim.GoalCounts)) promptsShown++;
         if (Sim.State == RiderState.Over || NextPrompt is not Prompt next || Sim.Distance < next.At) return false;
         if (next.Trick is Trick trick)
         {
-            if (Sim.State != RiderState.Air || Has(jumpTricks, trick)) return false;
+            if (Sim.State != RiderState.Air || (!Challenge.TeachesCombo && Has(jumpTricks, trick))) return false;
             double free = Sim.AirTotal - Sim.AirElapsed - Sim.QueuedSeconds; // air that no trick has taken yet
             double duration = Config.Def(trick).Duration;
+            if (Challenge.TeachesCombo) // the prompts after this one come in the same jump
+                for (int i = Sim.ComboTricks + 1; i < Challenge.Prompts.Count; i++) duration += Config.Def(Challenge.Prompts[i].Trick.Value).Duration;
             double from = Math.Max(duration + SwipePromptSpare, Has(runTricks, trick) ? 0 : Sim.AirTotal * FirstSwipePrompt);
             if (free > from || free < duration) return false; // not yet, or it does not fit in this jump
             NoteTrick(trick);
@@ -287,8 +290,15 @@ public sealed class GameRunner : MonoBehaviour
         Prompt = prompt;
     }
 
-    /// <summary>The first prompt of this challenge that is not over, or null.</summary>
-    private Prompt NextPrompt => Challenge != null && promptsShown < Challenge.Prompts.Count ? Challenge.Prompts[promptsShown] : null;
+    /// <summary>The first prompt of this challenge that is not over, or null. Where a combo is taught, the one for the jump's next trick.</summary>
+    private Prompt NextPrompt
+    {
+        get
+        {
+            int next = Challenge?.TeachesCombo == true ? Sim.ComboTricks : promptsShown;
+            return next < (Challenge?.Prompts.Count ?? 0) ? Challenge.Prompts[next] : null;
+        }
+    }
 
     /// <summary>
     /// Whether the player has made the prompt's input. A steering finger is followed from where it was first seen, and that is

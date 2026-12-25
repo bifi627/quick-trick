@@ -2,7 +2,7 @@
 
 The words this project uses for runs, quests and tasks, agreed with Dennis in December 2026. When code, docs, issues or pull requests talk about runs, quests and tasks, they use these words with exactly these meanings. The rules' own words (clean, sloppy, bail, combo, multiplier) are defined in `docs/design/rules-spec.md`.
 
-Quest mode is being built under issue #16: the tutorial teaches steering, ramps and all three tricks, and progress is saved. Tasks are defined here and not planned yet.
+Quest mode is being built under issue #16: the tutorial teaches steering, ramps and all three tricks, the Combos quest teaches how tricks become points, and progress is saved. Tasks are defined here and not planned yet.
 
 | Term | Meaning |
 | --- | --- |
