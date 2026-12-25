@@ -414,19 +414,18 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// Two medium ramps up to x3, then a row of low ones across the whole slope where the player is asked to bail, then seven medium ones:
+        /// Two medium ramps up to x3, then a low one across the whole slope where the player is asked to bail, then seven medium ones:
         /// 36 seconds. After the bail two landings lead back to x3 and two more meet the goal, which leaves room for one more bail.
         /// A Grab in every jump is enough for the points, but not without the multiplier.
         /// </summary>
         private static Challenge Multiplier()
         {
             GameConfig config = FlatSpeed(20);
-            var low = new RampDef(0.6, config.SmallRamp.Half); // a Flip gets two thirds of its time at best: always a bail, never just sloppy
+            var low = new RampDef(0.6, half: 1); // nobody gets past it, and a Flip gets two thirds of its time at best: always a bail, never just sloppy
             var map = new List<TrackObject>();
             RampWithCoins(map, config, z: 70, x: 0);
             RampWithCoins(map, config, z: 135, x: 0.2);
             RampWithCoins(map, config, z: 200, x: 0, low);
-            foreach (double x in new[] { -0.8, -0.4, 0.4, 0.8 }) map.Add(new TrackObject(ObjectType.Ramp, x, 200, low.Half, low.Air));
             RampWithCoins(map, config, z: 265, x: -0.3);
             RampWithCoins(map, config, z: 330, x: 0);
             RampWithCoins(map, config, z: 395, x: 0.3);

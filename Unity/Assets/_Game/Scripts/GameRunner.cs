@@ -93,7 +93,7 @@ public sealed class GameRunner : MonoBehaviour
     public bool CanRestart => Sim.State == RiderState.Over && overSeconds >= restartDelay;
 
     private bool paused;
-    private int promptsShown; // of this run's challenge
+    private int promptsShown; // of this run's challenge; where the multiplier is taught, a bit per multiplier
     private int jumpTricks; // done in this jump, or a prompt has asked for them; a bit per trick
     private int runTricks;  // the same for this run
     private RunRecorder recorder; // the way into the rules for all of the player's inputs
@@ -265,11 +265,11 @@ public sealed class GameRunner : MonoBehaviour
             double duration = Config.Def(trick).Duration;
             if (Challenge.TeachesCombo) // the prompts after this one come in the same jump
                 for (int i = Sim.ComboTricks + 1; i < Challenge.Prompts.Count; i++) duration += Config.Def(Challenge.Prompts[i].Trick.Value).Duration;
-            double from = Math.Max(duration + SwipePromptSpare, (Challenge.TeachesMultiplier ? Sim.Multiplier <= promptsShown : Has(runTricks, trick)) ? 0 : Sim.AirTotal * FirstSwipePrompt);
+            double from = Math.Max(duration + SwipePromptSpare, (Challenge.TeachesMultiplier ? (promptsShown & 1 << Sim.Multiplier) != 0 : Has(runTricks, trick)) ? 0 : Sim.AirTotal * FirstSwipePrompt);
             if (next.ToBail) from = Sim.AirTotal * FirstSwipePrompt;
             if (free > from || (free < duration && !next.ToBail)) return false; // not yet, or it does not fit in this jump
             NoteTrick(trick);
-            if (Challenge.TeachesMultiplier && !next.ToBail) promptsShown = Math.Max(promptsShown, Sim.Multiplier); // the first one at each multiplier comes early
+            if (Challenge.TeachesMultiplier && !next.ToBail) promptsShown |= 1 << Sim.Multiplier; // the first one at each multiplier comes early
         }
         else promptsShown++;
         Hold(next);

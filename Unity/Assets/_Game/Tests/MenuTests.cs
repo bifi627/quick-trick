@@ -804,7 +804,7 @@ public sealed class MenuTests
     }
 
     [UnityTest]
-    public IEnumerator The_low_ramps_ask_for_the_bail_also_after_a_trick_of_the_player_but_not_at_x1([Values(true, false)] bool tricks)
+    public IEnumerator The_low_ramp_asks_for_the_bail_also_after_a_trick_of_the_player_but_not_at_x1([Values(true, false)] bool tricks)
     {
         QuestSave.Complete("combo");
         yield return Load();
@@ -816,6 +816,11 @@ public sealed class MenuTests
         if (tricks) run.QueueTrick(Trick.Grab);
         while (runner.Prompt == null) { Assert.That(run.State, Is.EqualTo(RiderState.Air)); yield return null; }
         Assert.That((run.Multiplier, runner.Prompt.Gesture), Is.EqualTo(tricks ? (3, Gesture.SwipeDown) : (1, Gesture.SwipeUp)));
+        if (!tricks) yield break;
+        yield return Swipe(1, new Vector2(0f, -0.1f));
+        Ride(until: () => run.State == RiderState.Ground && run.Distance >= 261);
+        while (runner.Prompt == null) { Assert.That(run.Distance, Is.LessThan(300)); yield return null; }
+        Assert.That((run.Multiplier, run.AirElapsed / run.AirTotal < 0.35), Is.EqualTo((1, true)), "early: the player did the first tricks unasked and has not seen it");
     }
 
     [UnityTest]

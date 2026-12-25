@@ -151,7 +151,7 @@ Decided by Dennis in December 2026; the prototype has nothing like it. The words
 | `spin` (`tutorial`) | Map, 550 m, 28 s: 7 medium ramps, the first in the middle | as `steer`, but both Spins are allowed | 2 clean landings with a left Spin and 2 with a right one; one jump can give both | Every jump without a left Spin: swipe left. Once that goal is met, the same to the right |
 | `flip` (`tutorial`) | Map, 575 m, 29 s: 5 large ramps and 3 small ones, the first a large one in the middle, the last two side by side | as `steer`, but Flip is allowed | 3 clean landings with a Flip | Every jump without a Flip off a large ramp: swipe down |
 | `combo` (`combos`) | Map, 575 m, 29 s: 5 large ramps and 2 medium ones, the first a large one in the middle | 20 m/s flat, no heart loss, all tricks | 3 combos with 2 tricks or more | Every jump without a trick: swipe left. Then, in the same jump, or in one with another single trick: swipe up |
-| `multiplier` (`combos`) | Map, 715 m, 36 s: 9 medium ramps, and as the third jump a row of 5 low ones across the whole slope | as `combo` | 2 clean landings with a trick at x3 or higher, and 1,500 trick points | Every jump without a trick at x1, x2 and x3: swipe up, with what the landing does to the multiplier. On the low ramps, above x1: swipe down, "Do it anyway: back to x1" |
+| `multiplier` (`combos`) | Map, 715 m, 36 s: 9 medium ramps, and as the third jump a low one across the whole slope | as `combo` | 2 clean landings with a trick at x3 or higher, and 1,500 trick points | Every jump without a trick at x1, x2 and x3: swipe up, with what the landing does to the multiplier. On the low ramp, above x1: swipe down, "Do it anyway: back to x1" |
 | `real-run` (`combos`) | Generated, seed 1. The first rail comes at 535 m | as endless: rising speed, 3 hearts, all tricks | 10,000 trick points | none |
 
 The numbers are placeholders.
@@ -160,9 +160,9 @@ The numbers are placeholders.
 
 **Air in `combo`.** The Spin and the Grab of the prompts take 0.85 s together. That fits on every large ramp and in the middle of a medium one (1.4 s, 0.84 s at the very edge).
 
-**Room in `multiplier`.** A Grab in every other jump meets both goals after the bail that is asked for, also with one more bail later. Without the multiplier ten Grabs would be worth 1,000 points.
+**Room in `multiplier`.** A Grab in each of the other nine jumps meets both goals after the bail that is asked for, also with one more bail later. Without the multiplier ten Grabs would be worth 1,000 points.
 
-**Guidance in `multiplier`** (Dennis, 25 December 2026: it needed more). Besides the prompts, the word after a landing or a hit also says what the multiplier became, such as "NOW x2" or "BACK TO x1". Only in this challenge. The player also has to bail once: the third jump is off a row of ramps with 0.6 s of air that nobody gets past, and the game asks for a Flip there. It gets two thirds of its time at best, so it is always a bail and never sloppy. It costs no heart.
+**Guidance in `multiplier`** (Dennis, 25 December 2026: it needed more). Besides the prompts, the word after a landing or a hit also says what the multiplier became, such as "NOW x2" or "BACK TO x1". Only in this challenge. The player also has to bail once: the third jump is off a ramp as wide as the slope with 0.6 s of air, and the game asks for a Flip there. It gets two thirds of its time at best, so it is always a bail and never sloppy. It costs no heart.
 
 **10,000 in `real-run`** (Dennis, 25 December 2026; the plan said 3,000). A simulated thumb needs 19 to 30 s for it and has 2 of 3 hearts left; one that does a single Grab per jump needs about a minute. It would be done with 3,000 after 14 s. Bots steer more steadily than people.
 

@@ -317,14 +317,15 @@ public class QuestRunTests
     }
 
     [Test]
-    public void A_flip_in_the_low_row_of_the_multiplier_challenge_is_always_a_bail_wherever_the_rider_is()
+    public void Nobody_gets_past_the_low_ramp_of_the_multiplier_challenge_and_a_flip_there_is_always_a_bail()
     {
+        foreach (double drag in new[] { 0, 0.3, 1, 2.5, 4 }) // slope half-widths per second, begun shortly before the ramp
         for (double x = -1; x <= 1; x += 0.05)
         {
             Simulation sim = Start("multiplier");
             while (sim.Distance < 170) sim.Step(0); // past the ramp before it
-            while (sim.Distance < 199 || sim.State == RiderState.Ground && sim.Distance < 201) sim.Step((x - sim.X) * 0.06);
-            sim.State.Should().Be(RiderState.Air, $"nobody gets past it at {x:0.00}");
+            while (sim.Distance < 199 || sim.State == RiderState.Ground && sim.Distance < 201) sim.Step(sim.Distance < 190 ? (x - sim.X) * 0.06 : -Math.Sign(x) * drag / 120);
+            sim.State.Should().Be(RiderState.Air, $"from {x:0.00} with a drag of {drag}");
             sim.QueueTrick(Trick.Flip);
             sim.Events.Clear();
             while (sim.State == RiderState.Air) sim.Step(0);
