@@ -31,6 +31,7 @@ public static class Texts
         set
         {
             LocalizationSettings.SelectedLocale = LocalizationSettings.Instance.GetLocale(value);
+            PlayerPrefs.SetString("language", value); // Unity does not, if it is the language that is already shown
             PlayerPrefs.Save(); // at once: Android may end the app without telling it
         }
     }

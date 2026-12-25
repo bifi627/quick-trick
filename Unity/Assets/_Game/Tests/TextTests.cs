@@ -168,6 +168,8 @@ public sealed class TextTests
         Assert.That(settings.ProjectLocale.Code, Is.EqualTo("en"), "what is taken when no selector finds one");
         PlayerPrefs.DeleteKey("language");
         Assert.That(settings.StartupSelectors[0].GetStartupLocale(settings), Is.Null);
+        Texts.Language = Texts.Language;
+        Assert.That(settings.StartupSelectors[0].GetStartupLocale(settings)?.Code, Is.EqualTo("en"), "choosing the language that is shown is a choice too");
     }
 
     [UnityTest]
