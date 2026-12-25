@@ -653,6 +653,17 @@ public sealed class MenuTests
         yield return Steer(-0.3f);
         for (int i = 0; i < 10; i++) yield return null;
         Assert.That((runner.Paused, runner.Sim.X < x - 0.2), Is.EqualTo((false, true)), "the right place steers and the run goes on");
+
+        yield return Touch(3, TouchPhase.Began, At(0.5f, 0.1f)); // the thumb rests in the zone, a second finger drags above it and stays down
+        yield return Touch(4, TouchPhase.Began, At(0.5f, 0.5f));
+        yield return Touch(4, TouchPhase.Moved, At(0.7f, 0.5f));
+        yield return null;
+        Assert.That(runner.Paused);
+        yield return Touch(3, TouchPhase.Moved, At(0.7f, 0.1f));
+        for (int i = 0; i < 10; i++) yield return null;
+        Assert.That(runner.Paused, Is.False, "the finger that stays down does not ask again");
+        yield return Touch(3, TouchPhase.Ended, At(0.7f, 0.1f));
+        yield return Touch(4, TouchPhase.Ended, At(0.7f, 0.5f));
     }
 
     [UnityTest]

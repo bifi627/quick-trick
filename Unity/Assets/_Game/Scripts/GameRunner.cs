@@ -335,6 +335,7 @@ public sealed class GameRunner : MonoBehaviour
                 if (trick == null) continue;
                 if (trick is Trick.SpinLeft or Trick.SpinRight && Challenge?.Teaches(Gesture.Steer) == true && Sim.State != RiderState.Over)
                 {
+                    swiped.Add(touch.touchId); // asks once, also when it stays down
                     Hold(Prompt.Steer); // steers in the wrong place
                     return;
                 }
