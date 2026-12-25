@@ -83,14 +83,17 @@ namespace Game.Core
     {
         /// <summary>Dragging left and right in the steering zone.</summary>
         Steer,
-        /// <summary>Swiping up above the steering zone, in the air.</summary>
+        // Swiping above the steering zone, in the air. Each does its trick: see Prompt.Trick.
         SwipeUp,
+        SwipeLeft,
+        SwipeRight,
+        SwipeDown,
     }
 
     /// <summary>A hint at the moment an input is needed. The app freezes the run until the player does it; the rules do not know it.</summary>
     public sealed class Prompt
     {
-        /// <summary>Metres from the start. SwipeUp: from there on it comes in every jump without a Grab.</summary>
+        /// <summary>Metres from the start. A swipe: from there on it comes in every jump without its trick, if the trick fits.</summary>
         public readonly double At;
         public readonly string Line;
         public readonly Gesture Gesture;
@@ -104,6 +107,16 @@ namespace Game.Core
             Line = line;
             Gesture = gesture;
         }
+
+        /// <summary>The trick that a swipe does, or null for steering.</summary>
+        public Trick? Trick => Gesture switch
+        {
+            Gesture.SwipeUp => Core.Trick.Grab,
+            Gesture.SwipeLeft => Core.Trick.SpinLeft,
+            Gesture.SwipeRight => Core.Trick.SpinRight,
+            Gesture.SwipeDown => Core.Trick.Flip,
+            _ => null,
+        };
     }
 
     /// <summary>A single run on a track that is the same for every player, with its own rules and goals.</summary>
@@ -112,7 +125,7 @@ namespace Game.Core
         public readonly string Id; // in RunSetup.ChallengeId
         public readonly string Name;
         public readonly RunRules Rules;
-        /// <summary>In the order they come on the track.</summary>
+        /// <summary>In the order they come. The next one follows once a steer prompt was shown, or once the goal for a swipe's trick is met.</summary>
         public readonly IReadOnlyList<Prompt> Prompts;
         private readonly GameConfig config;
         private readonly TrackObject[]? map; // null: a generated track
@@ -141,6 +154,15 @@ namespace Game.Core
             this.config = config;
             Rules = rules;
             Prompts = prompts;
+        }
+
+        /// <summary>Whether the goal for this trick is met. False if there is none.</summary>
+        /// <param name="counts">How often each goal has happened, as in <see cref="Simulation.GoalCounts"/>.</param>
+        public bool IsMet(Trick trick, IReadOnlyList<int> counts)
+        {
+            for (int i = 0; i < Rules.Goals.Count; i++)
+                if (Rules.Goals[i].Kind == GoalKind.CleanLanding && Rules.Goals[i].Trick == trick) return counts[i] >= Rules.Goals[i].Count;
+            return false;
         }
 
         /// <summary>Whether one of its prompts asks for this gesture.</summary>
@@ -190,7 +212,7 @@ namespace Game.Core
     public static class Quests
     {
         /// <summary>All that a new player has to learn before the first endless run.</summary>
-        public static readonly Quest Tutorial = new Quest("tutorial", "Tutorial", new[] { Steer(), Obstacles(), Ramp(), Grab() }, gates: Feature.Endless);
+        public static readonly Quest Tutorial = new Quest("tutorial", "Tutorial", new[] { Steer(), Obstacles(), Ramp(), Grab(), Spin(), Flip() }, gates: Feature.Endless);
 
         public static readonly IReadOnlyList<Quest> All = new[] { Tutorial };
 
@@ -283,6 +305,49 @@ namespace Game.Core
                 new Prompt(at: 0, "Swipe up here to Grab", Gesture.SwipeUp));
         }
 
+        /// <summary>Seven ramps, the first straight ahead: 28 seconds, two clean Spins to each side. Two fit in one jump.</summary>
+        private static Challenge Spin()
+        {
+            GameConfig config = FlatSpeed(20);
+            var map = new List<TrackObject>();
+            RampWithCoins(map, config, z: 70, x: 0);
+            RampWithCoins(map, config, z: 140, x: 0.3);
+            RampWithCoins(map, config, z: 210, x: -0.3);
+            RampWithCoins(map, config, z: 280, x: 0);
+            RampWithCoins(map, config, z: 350, x: 0.4);
+            RampWithCoins(map, config, z: 420, x: -0.4);
+            RampWithCoins(map, config, z: 490, x: 0);
+            var rules = new RunRules(finishAt: 550, heartLoss: false, tricks: new[] { Trick.SpinLeft, Trick.SpinRight },
+                goals: new[] { new Goal(GoalKind.CleanLanding, 2, Trick.SpinLeft), new Goal(GoalKind.CleanLanding, 2, Trick.SpinRight) });
+            return new Challenge("spin", "Spin", config, rules, map.ToArray(),
+                new Prompt(at: 0, "Swipe left to Spin", Gesture.SwipeLeft),
+                new Prompt(at: 0, "Swipe right to Spin", Gesture.SwipeRight));
+        }
+
+        /// <summary>
+        /// Five large ramps and three small ones, the first a large one straight ahead and the last two side by side: 29 seconds, three clean Flips.
+        /// A Flip fits on every large ramp, also at its edge, and on none of the small ones: they are the lowest there are.
+        /// No rocks beside the large ramps, unlike in endless: this is about the air.
+        /// </summary>
+        private static Challenge Flip()
+        {
+            GameConfig config = FlatSpeed(20);
+            RampDef large = config.LargeRamp, small = new RampDef(config.SmallRamp.Air * (1 - config.RampAirSpread), config.SmallRamp.Half);
+            var map = new List<TrackObject>();
+            RampWithCoins(map, config, z: 70, x: 0, large);
+            RampWithCoins(map, config, z: 145, x: 0.3, small);
+            RampWithCoins(map, config, z: 210, x: -0.3, large);
+            RampWithCoins(map, config, z: 285, x: 0, small);
+            RampWithCoins(map, config, z: 350, x: 0.35, large);
+            RampWithCoins(map, config, z: 430, x: -0.35, large);
+            RampWithCoins(map, config, z: 510, x: 0.3, large);
+            map.Add(new TrackObject(ObjectType.Ramp, -0.3, 510, small.Half, small.Air));
+            var rules = new RunRules(finishAt: 575, heartLoss: false, tricks: new[] { Trick.Flip },
+                goals: new[] { new Goal(GoalKind.CleanLanding, 3, Trick.Flip) });
+            return new Challenge("flip", "Flip", config, rules, map.ToArray(),
+                new Prompt(at: 0, "High ramp: swipe down to Flip", Gesture.SwipeDown));
+        }
+
         private static GameConfig FlatSpeed(double speed) => new GameConfig
         {
             BaseSpeed = speed,
@@ -293,10 +358,14 @@ namespace Game.Core
         };
 
         /// <summary>A medium ramp. A jump off it is at most 28 m long at 20 m/s.</summary>
-        private static void RampWithCoins(List<TrackObject> map, GameConfig config, double z, double x)
+        private static void RampWithCoins(List<TrackObject> map, GameConfig config, double z, double x) =>
+            RampWithCoins(map, config, z, x, config.MediumRamp);
+
+        /// <summary>At 20 m/s a jump is at most 20 m long per second of the ramp's air.</summary>
+        private static void RampWithCoins(List<TrackObject> map, GameConfig config, double z, double x, RampDef ramp)
         {
             CoinLine(map, config, z - 20, x, x); // ends well before the ramp's front
-            map.Add(new TrackObject(ObjectType.Ramp, x, z, config.MediumRamp.Half, config.MediumRamp.Air));
+            map.Add(new TrackObject(ObjectType.Ramp, x, z, ramp.Half, ramp.Air));
         }
 
         private static void CoinLine(List<TrackObject> map, GameConfig config, double z, double from, double to)
