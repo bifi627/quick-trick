@@ -37,6 +37,9 @@ public sealed class GameRunner : MonoBehaviour
     private const float RailRise = 25f; // how fast the board climbs onto a rail; higher is quicker
     private const float DropGravity = 30f; // m/s², for a rider who slides off the side of a ramp
     private const float SyncSeconds = 30f; // how often to try again what the server has not got yet
+    // When a swipe prompt holds a jump. The first comes early; later ones as late as the Grab still fits, so the player has time to do it unasked.
+    private const double FirstSwipePrompt = 0.75; // share of the jump that is left
+    private const double SwipePromptSpare = 0.02; // seconds that are left beside the Grab
     private const float MaxFrameSeconds = 0.1f; // a longer frame slows the game down instead of running a burst of steps
 
     public Simulation Sim { get; private set; }
@@ -66,6 +69,8 @@ public sealed class GameRunner : MonoBehaviour
     public Prompt Prompt { get; private set; }
     /// <summary>What this run plays, or null in an endless run.</summary>
     public Challenge Challenge { get; private set; }
+    /// <summary>The quest that this run finished, for the first time, or null.</summary>
+    public Quest FinishedQuest { get; private set; }
     /// <summary>True while no run was started: on the menu pages. The scene shows a run that stands still and never counts.</summary>
     public bool Waiting { get; private set; }
     /// <summary>The player's choice: runs take no ticket and are not ranked. It holds until they choose again or the app closes.</summary>
@@ -89,6 +94,8 @@ public sealed class GameRunner : MonoBehaviour
 
     private bool paused;
     private int promptsShown; // of this run's challenge
+    private bool grabbed;     // in this jump, or a prompt has asked for it
+    private bool grabbedOnce; // the same for this run
     private RunRecorder recorder; // the way into the rules for all of the player's inputs
     private bool replayable;
     private double accumulator;
@@ -146,19 +153,13 @@ public sealed class GameRunner : MonoBehaviour
         else StartRun();
     }
 
-    /// <summary>Starts a quest run.</summary>
+    /// <summary>Starts a quest run. Does nothing if the challenge is locked.</summary>
     public void StartChallenge(string id)
     {
+        if (QuestSave.Load().State(id) == ProgressState.Locked) return;
         Counts = false;
         Waiting = false;
         Begin(new RunSetup { Mode = RunSetup.Quest, ChallengeId = id }, null);
-    }
-
-    /// <summary>Ends a quest run as completed. The end is then shown like any other.</summary>
-    public void Skip()
-    {
-        Prompt = null; // or time would stand still at the end screen
-        Sim.Skip();
     }
 
     /// <summary>Starts an endless run on a new random track, or on the given one, which is how a test gets a track it knows.</summary>
@@ -180,6 +181,8 @@ public sealed class GameRunner : MonoBehaviour
         Challenge = setup.Mode == RunSetup.Quest ? Quests.Find(setup.ChallengeId) : null;
         Prompt = null;
         promptsShown = 0;
+        grabbed = grabbedOnce = false;
+        FinishedQuest = null;
         Config = setup.CreateConfig();
         Debug.Log(Challenge != null ? $"Challenge {Challenge.Id}" : $"Track seed {setup.Seed}, {(setup.TicketId == "" ? "no ticket" : "ticket " + setup.TicketId)}"); // rebuilds the same track when something looks wrong
         Record = new RunRecord { Seed = setup.Seed, Tricks = setup.Tricks, Version = Application.version };
@@ -234,6 +237,7 @@ public sealed class GameRunner : MonoBehaviour
             Record.Date = DateTime.UtcNow.ToString("s") + "Z";
             if (Counts) RunLog.Add(Record, replayable ? recorder.Replay : null);
             if (Counts && replayable) Leaderboard.Current.Add(recorder.Replay, Practice);
+            if (Challenge != null && Sim.Completed) FinishedQuest = QuestSave.Complete(Challenge.Id);
         }
         if (Time.unscaledTime >= nextSync)
         {
@@ -249,20 +253,47 @@ public sealed class GameRunner : MonoBehaviour
     /// <summary>Freezes the run if the rider has reached the place of the challenge's next prompt.</summary>
     private bool ShowPrompt()
     {
-        if (Challenge == null || promptsShown == Challenge.Prompts.Count || Sim.State == RiderState.Over) return false;
-        if (Sim.Distance < Challenge.Prompts[promptsShown].At) return false;
-        LiftFingers();
-        steerTouch = -1; // a finger that is down already has to make the input anew
-        Prompt = Challenge.Prompts[promptsShown++];
+        if (Sim.State == RiderState.Over || NextPrompt is not Prompt next || Sim.Distance < next.At) return false;
+        if (next.Gesture == Gesture.SwipeUp)
+        {
+            // Stays the next one: it comes in every jump in which the player does not grab.
+            if (Sim.State != RiderState.Air) grabbed = false;
+            double left = Math.Max(Config.Grab.Duration + SwipePromptSpare, grabbedOnce ? 0 : Sim.AirTotal * FirstSwipePrompt);
+            if (Sim.State != RiderState.Air || grabbed || Sim.AirTotal - Sim.AirElapsed > left) return false;
+            grabbed = grabbedOnce = true;
+        }
+        else promptsShown++;
+        Hold(next);
         return true;
     }
 
+    private void Hold(Prompt prompt)
+    {
+        LiftFingers();
+        steerTouch = -1; // a finger that is down already has to make the input anew
+        Prompt = prompt;
+    }
+
+    /// <summary>The first prompt of this challenge that is not over, or null.</summary>
+    private Prompt NextPrompt => Challenge != null && promptsShown < Challenge.Prompts.Count ? Challenge.Prompts[promptsShown] : null;
+
     /// <summary>
     /// Whether the player has made the prompt's input. A steering finger is followed from where it was first seen, and that is
-    /// kept: once the prompt is gone, the whole drag reaches the rules.
+    /// kept: once the prompt is gone, the whole drag reaches the rules. A swipe is not spent here either, so it does its trick.
     /// </summary>
     private bool PromptAnswered()
     {
+        if (Prompt.Gesture == Gesture.SwipeUp)
+        {
+            foreach (Touch touch in Touch.activeTouches)
+            {
+                if (touch.began) swiped.Remove(touch.touchId);
+                if (touch.startScreenPosition.y <= Screen.height * steerZone || swiped.Contains(touch.touchId)) continue;
+                if (OnPauseButton?.Invoke(touch.startScreenPosition) == true) continue;
+                if (SwipeToTrick(touch.screenPosition - touch.startScreenPosition, Screen.width * swipeMin) == Trick.Grab) return true;
+            }
+            return false;
+        }
         foreach (Touch touch in Touch.activeTouches)
         {
             if (touch.startScreenPosition.y > Screen.height * steerZone) { swiped.Add(touch.touchId); continue; }
@@ -301,7 +332,16 @@ public sealed class GameRunner : MonoBehaviour
                 // Both as in the prototype.
                 if (swiped.Contains(touch.touchId)) continue;
                 Trick? trick = SwipeToTrick(touch.screenPosition - touch.startScreenPosition, Screen.width * swipeMin);
-                if (trick != null && (recorder.QueueTrick(trick.Value) || Sim.State == RiderState.Air)) swiped.Add(touch.touchId);
+                if (trick == null) continue;
+                if (trick is Trick.SpinLeft or Trick.SpinRight && Challenge?.Teaches(Gesture.Steer) == true && Sim.State != RiderState.Over)
+                {
+                    swiped.Add(touch.touchId); // asks once, also when it stays down
+                    Hold(Prompt.Steer); // steers in the wrong place
+                    return;
+                }
+                bool done = recorder.QueueTrick(trick.Value);
+                if (done && trick == Trick.Grab) grabbed = grabbedOnce = true; // no need to ask
+                if (done || Sim.State == RiderState.Air) swiped.Add(touch.touchId);
                 continue;
             }
             if (steering) continue;

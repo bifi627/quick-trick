@@ -53,6 +53,7 @@ public sealed class MenuTests
     public void TearDown()
     {
         Time.captureDeltaTime = 0f;
+        NoNetwork.TutorialDone();
         RunLog.FilePath = null;
         File.Delete(LogFile);
         File.Delete(AccountFile);
@@ -400,10 +401,6 @@ public sealed class MenuTests
         yield return Press("play");
         Assert.That((runner.Challenge, runner.Record.Seed, ui.Q<Label>("goals").text), Is.EqualTo(((Challenge)null, 7u, "")));
         Assert.That(FinishShown(), Is.False, "endless has no finish line");
-        yield return Press("pause");
-        Assert.That(Displayed("skip"), Is.False, "only a challenge can be skipped");
-        yield return Press("resume");
-        yield return Countdown();
         while (!runner.CanRestart) yield return null;
         yield return null;
         Assert.That(ui.Q<Label>("over-title").text, Is.EqualTo("NEW BEST"), "a quest run was not one");
@@ -412,44 +409,278 @@ public sealed class MenuTests
     }
 
     [UnityTest]
-    public IEnumerator A_challenge_that_is_met_or_skipped_leads_on()
+    public IEnumerator A_new_player_starts_in_the_tutorial_once_and_continue_leads_from_challenge_to_challenge_and_on_to_endless()
     {
+        NoNetwork.NewPlayer();
         yield return Load();
-        yield return Press("quests");
-        yield return Press("challenge-steer");
-        Simulation run = runner.Sim;
-        void Ride() => // to the next coin; at once, instead of 23 seconds of virtual touches
-            run.Step(((run.Objects.FirstOrDefault(o => o.Type == ObjectType.Coin && o.Z > run.Distance)?.X ?? run.X) - run.X) * 0.06);
+        Assert.That((runner.Challenge?.Id, runner.Waiting, Shown("landing"), Displayed("hud")), Is.EqualTo(("steer", false, false, true)));
+        Assert.That(Displayed("hearts"), Is.False, "it costs none");
         yield return Steer(0.3f);
-        while (run.GoalCounts[0] < 19) Ride();
+        Ride(until: () => runner.Sim.GoalCounts[0] == 19);
         yield return null;
         Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("19 / 20 coins"));
-        while (run.GoalCounts[0] < 20) Ride();
+        Ride(until: () => runner.Sim.GoalCounts[0] == 20);
         yield return null;
         Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("Get to the finish!"));
-        while (run.Distance < 400) Ride();
+        Ride(until: () => runner.Sim.Distance >= 400);
         yield return null;
         Assert.That(GameObject.Find("Finish").transform.position.z, Is.EqualTo(460f), "the line is where the run ends");
         Assert.That(FinishShown());
-        while (run.State != RiderState.Over) Ride();
-        while (!runner.CanRestart) yield return null;
-        yield return null;
-        Assert.That((run.Completed, ui.Q<Label>("over-title").text, ui.Q<Button>("retry").text), Is.EqualTo((true, "DONE", "CONTINUE")));
+        yield return RideToTheEnd();
+        Assert.That((runner.Sim.Completed, ui.Q<Label>("over-title").text, ui.Q<Button>("retry").text), Is.EqualTo((true, "DONE", "CONTINUE")));
+        Assert.That(Displayed("endless-open"), Is.False, "the tutorial goes on");
         yield return Press("retry");
-        Assert.That(Shown("quests-page") && runner.Waiting && !Shown("over"), "it is the last one of its quest");
+        Assert.That((runner.Challenge?.Id, runner.Waiting, Shown("over")), Is.EqualTo(("obstacles", false, false)));
         Assert.That((RunLog.Runs.Count, uploaded), Is.EqualTo((0, (string)null)));
 
-        yield return Press("challenge-steer");
-        while (runner.Prompt == null) yield return null; // the prompt holds the run, and must not hold its end
-        yield return Press("pause");
-        yield return Press("skip");
-        Assert.That((runner.Sim.Completed, Shown("pause-screen"), AudioListener.pause), Is.EqualTo((true, false, false)));
-        while (!runner.CanRestart) yield return null;
-        yield return null;
-        Assert.That((ui.Q<Label>("over-title").text, ui.Q<Button>("retry").text), Is.EqualTo(("SKIPPED", "CONTINUE")));
+        yield return Abort();
+        Assert.That(Shown("landing") && runner.Waiting, "the first start is left for the landing page");
+        Assert.That(ui.Q<Label>("quests-note").text, Is.EqualTo("Tutorial 1 / 4"));
+        yield return Load();
+        Assert.That(Shown("landing") && runner.Waiting, "the app was closed: it does not start by itself again, although it is unfinished");
+        yield return Press("quests");
+        Assert.That(ui.Q<Label>("quest-tutorial").text, Is.EqualTo("Tutorial 1 / 4"));
+        Assert.That(Buttons(), Is.EqualTo(new[] { ("Steer - DONE", true), ("Obstacles", true), ("Ramp - LOCKED", false), ("Grab - LOCKED", false) }));
+        runner.StartChallenge("grab");
+        yield return Press("challenge-ramp");
+        Assert.That(runner.Waiting, "a locked challenge does not start");
+
+        yield return Press("challenge-obstacles");
+        yield return Abort();
+        Assert.That(Shown("quests-page"), "back to the page it was started from");
+        yield return Press("challenge-obstacles");
+        foreach (string next in new[] { "ramp", "grab" })
+        {
+            yield return RideToTheEnd();
+            yield return Press("retry");
+            Assert.That(runner.Challenge?.Id, Is.EqualTo(next));
+        }
+        yield return RideToTheEnd();
+        Assert.That(Displayed("endless-open"));
+        yield return Press("retry");
+        Assert.That(Shown("mode") && runner.Waiting && !Shown("over"), "on to endless");
+        yield return Press("play");
+        Assert.That(Displayed("hearts"), "a run that costs hearts shows them");
+
+        yield return Load();
+        Assert.That(Shown("landing") && runner.Waiting);
+        yield return Press("endless");
+        Assert.That(Shown("mode"), "without a warning");
+        yield return Back();
+        yield return Press("quests");
+        Assert.That(ui.Q<Label>("quest-tutorial").text, Is.EqualTo("Tutorial 4 / 4 - DONE"));
+        Assert.That(ui.Q("skip-tutorial"), Is.Null, "there is nothing left to skip");
+        yield return Press("challenge-grab");
+        yield return RideToTheEnd();
+        Assert.That(Displayed("endless-open"), Is.False, "that is news only once");
         yield return Press("retry");
         Assert.That(Shown("quests-page") && runner.Waiting);
     }
+
+    [UnityTest]
+    public IEnumerator Endless_warns_until_the_tutorial_is_finished_or_skipped()
+    {
+        NoNetwork.NewPlayer();
+        QuestSave.FirstStart(); // an earlier start, left at once
+        yield return Load();
+        yield return Press("endless");
+        Assert.That((Shown("warning"), Shown("mode"), Shown("landing")), Is.EqualTo((true, false, false)));
+        Assert.That(ui.Q<Button>("warning-play").text, Is.EqualTo("PLAY TUTORIAL"));
+        yield return Press("warning-skip");
+        Assert.That(Shown("warning"), "asks first");
+        yield return Back();
+        Assert.That(Shown("landing") && !Shown("warning"), "back from the warning");
+        yield return Press("endless");
+        Assert.That(ui.Q<Button>("warning-skip").text, Is.EqualTo("SKIP TUTORIAL"), "asks again");
+
+        yield return Press("warning-play");
+        Assert.That((runner.Challenge?.Id, Shown("warning")), Is.EqualTo(("steer", false)));
+        yield return RideToTheEnd();
+        yield return Press("home");
+        Assert.That(Shown("landing"));
+        yield return Press("endless");
+        Assert.That(ui.Q<Button>("warning-play").text, Is.EqualTo("CONTINUE TUTORIAL"));
+        yield return Press("warning-play");
+        Assert.That(runner.Challenge?.Id, Is.EqualTo("obstacles"), "the next open one");
+        yield return Abort();
+
+        yield return Press("endless");
+        yield return Press("warning-skip");
+        yield return Press("warning-skip");
+        Assert.That(Shown("mode") && !Shown("warning"));
+        yield return Load();
+        Assert.That(ui.Q<Label>("quests-note").text, Is.EqualTo("Tutorial 1 / 4 - SKIPPED"));
+        yield return Press("endless");
+        Assert.That(Shown("mode"), "no warning after that");
+        yield return Press("play");
+        Assert.That((runner.Challenge, runner.Waiting), Is.EqualTo(((Challenge)null, false)));
+    }
+
+    [UnityTest]
+    public IEnumerator An_open_tutorial_is_skipped_on_the_Quests_page_after_a_second_tap()
+    {
+        NoNetwork.NewPlayer();
+        QuestSave.FirstStart();
+        QuestSave.Complete("steer");
+        yield return Load();
+        yield return Press("quests");
+        yield return Press("skip-tutorial");
+        Assert.That(QuestSave.Load().State(Quests.Tutorial), Is.EqualTo(ProgressState.Open), "asks first");
+        yield return Press("skip-tutorial");
+        Assert.That(ui.Q<Label>("quest-tutorial").text, Is.EqualTo("Tutorial 1 / 4 - SKIPPED"));
+        Assert.That(Buttons(), Is.EqualTo(new[] { ("Steer - DONE", true), ("Obstacles", true), ("Ramp", true), ("Grab", true) }));
+        yield return Press("challenge-grab");
+        Assert.That(runner.Challenge?.Id, Is.EqualTo("grab"));
+    }
+
+    /// <summary>Plays the running challenge at once, instead of 20 seconds of virtual touches: to the next coin or ramp, with a Grab where one is allowed.</summary>
+    private void Ride(System.Func<bool> until)
+    {
+        Simulation run = runner.Sim;
+        while (!until())
+        {
+            Assert.That(run.State, Is.Not.EqualTo(RiderState.Over), "the ride ended too early"); // or this would go on for ever
+            TrackObject next = run.Objects.FirstOrDefault(o => o.Type is ObjectType.Coin or ObjectType.Ramp && o.Z > run.Distance);
+            run.Step(((next?.X ?? run.X) - run.X) * 0.06);
+            if (run.State == RiderState.Air && run.AirElapsed == 0) run.QueueTrick(Trick.Grab);
+        }
+    }
+
+    private IEnumerator RideToTheEnd()
+    {
+        Ride(until: () => runner.Sim.Distance >= runner.Challenge.Rules.FinishAt - 1); // the game itself takes the last step, as it does for a player
+        while (!runner.CanRestart)
+        {
+            if (runner.Prompt != null) yield return Steer(0.3f); // the ride went past its place
+            yield return null;
+        }
+        yield return null;
+    }
+
+    private IEnumerator Abort()
+    {
+        yield return Press("pause");
+        yield return Press("abort");
+        yield return Press("abort");
+    }
+
+    [UnityTest]
+    public IEnumerator The_swipe_prompt_holds_the_run_in_the_air_until_a_swipe_up_grabs()
+    {
+        yield return Load();
+        yield return Press("quests");
+        yield return Press("challenge-grab");
+        while (runner.Prompt == null) yield return null; // the first ramp is straight ahead
+        yield return null;
+        Simulation run = runner.Sim;
+        Assert.That((run.State, run.CurrentTrick), Is.EqualTo((RiderState.Air, (Trick?)null)));
+        Assert.That(run.AirElapsed / run.AirTotal, Is.InRange(0.25, 0.3));
+        Assert.That(ui.Q<Label>("prompt-line").text, Is.EqualTo("Swipe up here to Grab"));
+        float line = ui.Q("steer-line").worldBound.center.y;
+        Assert.That(ui.Q("prompt").worldBound.yMax, Is.EqualTo(line).Within(2f), "from the steering zone");
+        Assert.That(ui.Q("prompt").worldBound.yMin, Is.EqualTo(0f).Within(2f), "to the top: a swipe can start anywhere there");
+        ulong still = run.StateHash();
+        float top = float.MaxValue, bottom = 0f;
+        for (float start = Time.unscaledTime; Time.unscaledTime < start + 1.2f;)
+        {
+            top = Mathf.Min(top, ui.Q("finger").worldBound.center.y);
+            bottom = Mathf.Max(bottom, ui.Q("finger").worldBound.center.y);
+            yield return null;
+        }
+        Assert.That(bottom - top, Is.GreaterThan(100f), "the finger moves");
+        Assert.That(bottom, Is.LessThan(line), "and starts where a swipe has to start");
+        Vector3 rider = Camera.main.WorldToViewportPoint(GameObject.Find("Rider").transform.position);
+        Assert.That(ui.Q("finger").worldBound.xMin, Is.GreaterThan(rider.x * ui.worldBound.width + 50f), "beside the rider");
+
+        // Not in the steering zone, not sideways.
+        yield return Touch(1, TouchPhase.Began, At(0.5f, 0.1f));
+        yield return Touch(1, TouchPhase.Moved, At(0.5f, 0.5f));
+        yield return Touch(1, TouchPhase.Ended, At(0.5f, 0.5f));
+        yield return Touch(2, TouchPhase.Began, At(0.5f, 0.5f));
+        yield return Touch(2, TouchPhase.Moved, At(0.8f, 0.5f));
+        yield return Touch(2, TouchPhase.Ended, At(0.8f, 0.5f));
+        yield return null;
+        Assert.That((runner.Prompt != null, run.StateHash()), Is.EqualTo((true, still)));
+
+        yield return Touch(3, TouchPhase.Began, At(0.5f, 0.4f));
+        yield return Touch(3, TouchPhase.Moved, At(0.5f, 0.6f));
+        Assert.That((runner.Paused, run.State, run.CurrentTrick), Is.EqualTo((false, RiderState.Air, (Trick?)Trick.Grab)));
+        yield return Touch(3, TouchPhase.Ended, At(0.5f, 0.6f));
+        while (run.State == RiderState.Air) yield return null;
+        yield return null;
+        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("1 / 3 clean Grabs"));
+        yield return Touch(4, TouchPhase.Began, At(0.5f, 0.1f)); // to the second ramp
+        yield return Touch(4, TouchPhase.Moved, At(0.5f - 0.3f / 1.3f / 2f, 0.1f));
+        yield return Touch(4, TouchPhase.Ended, At(0.5f - 0.3f / 1.3f / 2f, 0.1f));
+        while (run.State != RiderState.Air) yield return null;
+        while (runner.Prompt == null) { Assert.That(run.State, Is.EqualTo(RiderState.Air), "asks again in a jump without a Grab"); yield return null; }
+        Assert.That(run.AirTotal - run.AirElapsed, Is.InRange(0.3, 0.32), "as late as a Grab still fits");
+        yield return Touch(5, TouchPhase.Began, At(0.5f, 0.4f));
+        yield return Touch(5, TouchPhase.Moved, At(0.5f, 0.6f));
+        yield return Touch(5, TouchPhase.Ended, At(0.5f, 0.6f));
+        while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null, "once in a jump"); yield return null; }
+        yield return null;
+        Assert.That(run.GoalCounts[0], Is.EqualTo(2), "there is still air for the Grab");
+    }
+
+    [UnityTest]
+    public IEnumerator Steering_above_the_zone_brings_the_steer_prompt_back_where_steering_is_taught([Values("obstacles", "grab")] string id)
+    {
+        yield return Load();
+        yield return Press("quests");
+        yield return Press("challenge-" + id);
+        bool taught = id == "obstacles";
+        if (taught) yield return Steer(0.3f);
+        else while (runner.Sim.Distance < 10) yield return null;
+        yield return null;
+
+        yield return Touch(1, TouchPhase.Began, At(0.5f, 0.5f));
+        yield return Touch(1, TouchPhase.Moved, At(0.5f, 0.7f)); // up is no steering
+        yield return Touch(1, TouchPhase.Ended, At(0.5f, 0.7f));
+        yield return null;
+        Assert.That(runner.Prompt, Is.Null);
+        yield return Touch(2, TouchPhase.Began, At(0.5f, 0.5f));
+        yield return Touch(2, TouchPhase.Moved, At(0.7f, 0.5f));
+        yield return null;
+        Assert.That((runner.Paused, Shown("prompt")), Is.EqualTo((taught, taught)));
+        yield return Touch(2, TouchPhase.Moved, At(0.3f, 0.5f)); // the same finger goes on in the wrong place
+        yield return Touch(2, TouchPhase.Ended, At(0.3f, 0.5f));
+        if (!taught) yield break;
+        Assert.That(ui.Q<Label>("prompt-line").text, Is.EqualTo("Drag left and right down here"));
+        Assert.That(runner.Paused, "still held");
+
+        double x = runner.Sim.X;
+        yield return Steer(-0.3f);
+        for (int i = 0; i < 10; i++) yield return null;
+        Assert.That((runner.Paused, runner.Sim.X < x - 0.2), Is.EqualTo((false, true)), "the right place steers and the run goes on");
+
+        yield return Touch(3, TouchPhase.Began, At(0.5f, 0.1f)); // the thumb rests in the zone, a second finger drags above it and stays down
+        yield return Touch(4, TouchPhase.Began, At(0.5f, 0.5f));
+        yield return Touch(4, TouchPhase.Moved, At(0.7f, 0.5f));
+        yield return null;
+        Assert.That(runner.Paused);
+        yield return Touch(3, TouchPhase.Moved, At(0.7f, 0.1f));
+        for (int i = 0; i < 10; i++) yield return null;
+        Assert.That(runner.Paused, Is.False, "the finger that stays down does not ask again");
+        yield return Touch(3, TouchPhase.Ended, At(0.7f, 0.1f));
+        yield return Touch(4, TouchPhase.Ended, At(0.7f, 0.5f));
+    }
+
+    [UnityTest]
+    public IEnumerator A_player_who_grabs_unasked_is_not_asked()
+    {
+        yield return Load();
+        yield return Press("quests");
+        yield return Press("challenge-grab");
+        yield return Touch(1, TouchPhase.Began, At(0.5f, 0.4f)); // on the ground: fires at takeoff
+        yield return Touch(1, TouchPhase.Moved, At(0.5f, 0.6f));
+        while (runner.Sim.State != RiderState.Air) yield return null;
+        yield return Touch(1, TouchPhase.Ended, At(0.5f, 0.6f));
+        while (runner.Sim.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null); yield return null; }
+        Assert.That(runner.Sim.GoalCounts[0], Is.EqualTo(1));
+    }
+
+    private (string, bool)[] Buttons() => ui.Q("quest-list").Query<Button>().Where(b => b.name.StartsWith("challenge-")).ToList().Select(b => (b.text, b.enabledSelf)).ToArray();
 
     [UnityTest]
     public IEnumerator A_prompt_holds_the_run_through_a_pause_until_its_input_is_made_and_that_input_steers()

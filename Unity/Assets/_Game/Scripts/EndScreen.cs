@@ -11,7 +11,7 @@ public sealed class EndScreen : MonoBehaviour
     [SerializeField] private NamePrompt namePrompt;
 
     private VisualElement screen, stats;
-    private Label title, score, gap, rank, why, next;
+    private Label title, score, gap, rank, why, next, opened;
     private Button retry, home, share;
     private RunRecord shown;
 
@@ -26,6 +26,7 @@ public sealed class EndScreen : MonoBehaviour
         rank = root.Q<Label>("rank");
         why = root.Q<Label>("why");
         next = root.Q<Label>("next-run");
+        opened = root.Q<Label>("endless-open");
         retry = root.Q<Button>("retry");
         home = root.Q<Button>("home"); // MenuPages goes there
         share = root.Q<Button>("share");
@@ -60,12 +61,15 @@ public sealed class EndScreen : MonoBehaviour
         if (runner.Challenge == null) namePrompt.Before(runner.NextIsRanked, runner.Restart);
         else if (!runner.Sim.Completed) runner.Restart();
         else if (Quests.After(runner.Challenge.Id) is Challenge following) runner.StartChallenge(following.Id);
+        else if (runner.FinishedQuest?.Gates == Feature.Endless) GetComponent<MenuPages>().ToEndless();
         else GetComponent<MenuPages>().Home();
     }
 
     private void Fill(RunRecord run)
     {
         screen.EnableInClassList("challenge", runner.Challenge != null);
+        opened.text = runner.FinishedQuest?.Gates == Feature.Endless ? "ENDLESS IS OPEN" : "";
+        opened.EnableInClassList("hide", opened.text == "");
         retry.text = "RETRY";
         if (runner.Challenge != null)
         {
@@ -96,10 +100,9 @@ public sealed class EndScreen : MonoBehaviour
 
     private void FillChallenge(Simulation run)
     {
-        string missing = Hud.Goals(runner, onlyMissing: true, ", ");
-        title.text = !run.Completed ? "NOT YET" : missing == "" ? "DONE" : "SKIPPED";
+        title.text = run.Completed ? "DONE" : "NOT YET";
         title.EnableInClassList("good", run.Completed);
-        why.text = run.Completed ? runner.Challenge.Name : run.Hearts <= 0 ? "Out of hearts" : "Only " + missing;
+        why.text = run.Completed ? runner.Challenge.Name : run.Hearts <= 0 ? "Out of hearts" : "Only " + Hud.Goals(runner, onlyMissing: true, ", ");
         retry.text = run.Completed ? "CONTINUE" : "PLAY AGAIN";
     }
 

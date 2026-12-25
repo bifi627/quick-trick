@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Game.Core;
@@ -12,7 +13,10 @@ using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
-/// <summary>No test in this assembly may reach Firebase or our server: the scene signs in when it loads.</summary>
+/// <summary>
+/// No test in this assembly may reach Firebase or our server: the scene signs in when it loads. Nor may one touch the player's quest
+/// progress; the one they get has the tutorial done and is not on its first start, so that the scene starts on the landing page.
+/// </summary>
 [SetUpFixture]
 public sealed class NoNetwork
 {
@@ -24,6 +28,21 @@ public sealed class NoNetwork
     {
         Account.Current = Offline();
         Leaderboard.Current = Runs();
+        QuestSave.Key = "test-quests";
+        TutorialDone();
+    }
+
+    public static void TutorialDone()
+    {
+        QuestSave.FirstStart();
+        PlayerPrefs.SetString(QuestSave.Key, string.Join(",", Quests.Tutorial.Challenges.Select(c => c.Id)));
+    }
+
+    /// <summary>As after the app was installed.</summary>
+    public static void NewPlayer()
+    {
+        PlayerPrefs.DeleteKey(QuestSave.Key);
+        PlayerPrefs.DeleteKey(QuestSave.Key + "-offered");
     }
 
     [OneTimeTearDown]
@@ -31,6 +50,8 @@ public sealed class NoNetwork
     {
         Account.Current = null;
         Leaderboard.Current = null;
+        NewPlayer();
+        QuestSave.Key = "quests";
     }
 
     /// <summary>An empty queue in a folder of its own, so that no run of a test is ever uploaded.</summary>

@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// The pause button and what it opens: RESUME, which counts down before the run goes on, ABORT RUN, in a challenge SKIP, and SETTINGS.
+/// The pause button and what it opens: RESUME, which counts down before the run goes on, ABORT RUN and SETTINGS.
 /// Also opens by itself when the app goes to the background during a run.
 /// </summary>
 [RequireComponent(typeof(UIDocument), typeof(SettingsPanel))]
@@ -15,7 +15,7 @@ public sealed class PauseScreen : MonoBehaviour
 
     private VisualElement screen;
     private Label count;
-    private Button pause, resume, skip, abort, settings;
+    private Button pause, resume, abort, settings;
     private float runsAt; // when the countdown ends, in unscaled time; 0 while there is none
     private bool sure;    // ABORT RUN was tapped once
 
@@ -26,12 +26,10 @@ public sealed class PauseScreen : MonoBehaviour
         count = root.Q<Label>("countdown");
         pause = root.Q<Button>("pause");
         resume = root.Q<Button>("resume");
-        skip = root.Q<Button>("skip");
         abort = root.Q<Button>("abort");
         settings = root.Q<Button>("pause-settings");
         pause.clicked += Pause;
         resume.clicked += Resume;
-        skip.clicked += Skip;
         abort.clicked += Abort;
         settings.clicked += GetComponent<SettingsPanel>().Open;
         runner.OnPauseButton = at => pause.worldBound.Contains(
@@ -42,7 +40,6 @@ public sealed class PauseScreen : MonoBehaviour
     {
         pause.clicked -= Pause;
         resume.clicked -= Resume;
-        skip.clicked -= Skip;
         abort.clicked -= Abort;
         settings.clicked -= GetComponent<SettingsPanel>().Open;
         runner.OnPauseButton = null;
@@ -80,7 +77,6 @@ public sealed class PauseScreen : MonoBehaviour
         runsAt = 0f;
         sure = false;
         abort.text = "ABORT RUN";
-        skip.EnableInClassList("hide", runner.Challenge == null);
         screen.RemoveFromClassList("counting");
         screen.BringToFront(); // over the test menu's button, which is added later
         screen.AddToClassList("show");
@@ -92,12 +88,6 @@ public sealed class PauseScreen : MonoBehaviour
         runsAt = Time.unscaledTime + CountdownSeconds;
         count.text = CountdownSeconds.ToString("0");
         screen.AddToClassList("counting");
-    }
-
-    private void Skip()
-    {
-        Close();
-        runner.Skip();
     }
 
     private void Abort()

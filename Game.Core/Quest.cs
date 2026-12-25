@@ -83,15 +83,20 @@ namespace Game.Core
     {
         /// <summary>Dragging left and right in the steering zone.</summary>
         Steer,
+        /// <summary>Swiping up above the steering zone, in the air.</summary>
+        SwipeUp,
     }
 
     /// <summary>A hint at the moment an input is needed. The app freezes the run until the player does it; the rules do not know it.</summary>
     public sealed class Prompt
     {
-        /// <summary>Metres from the start.</summary>
+        /// <summary>Metres from the start. SwipeUp: from there on it comes in every jump without a Grab.</summary>
         public readonly double At;
         public readonly string Line;
         public readonly Gesture Gesture;
+
+        /// <summary>Where to steer. Also shown whenever the player tries it in the wrong place, in a challenge that asks for steering.</summary>
+        public static readonly Prompt Steer = new Prompt(at: 10, "Drag left and right down here", Gesture.Steer);
 
         public Prompt(double at, string line, Gesture gesture)
         {
@@ -138,26 +143,38 @@ namespace Game.Core
             Prompts = prompts;
         }
 
+        /// <summary>Whether one of its prompts asks for this gesture.</summary>
+        public bool Teaches(Gesture gesture)
+        {
+            foreach (Prompt prompt in Prompts)
+                if (prompt.Gesture == gesture) return true;
+            return false;
+        }
+
         public GameConfig CreateConfig() => config.Clone();
 
         public ITrackSource CreateTrack() => map != null ? new FixedTrack(map) : new RowTrack(new SeededRandom(seed), config);
     }
 
-    /// <summary>An ordered series of challenges with a reward at the end.</summary>
+    /// <summary>A part of the app that a tutorial can gate.</summary>
+    public enum Feature { Endless }
+
+    /// <summary>An ordered series of challenges. One that gates a feature is a tutorial, and only a tutorial can be skipped.</summary>
     public sealed class Quest
     {
         public readonly string Id;
         public readonly string Name;
         public readonly IReadOnlyList<Challenge> Challenges;
-        /// <summary>The tricks it unlocks.</summary>
-        public readonly IReadOnlyList<Trick> Reward;
 
-        public Quest(string id, string name, Challenge[] challenges, Trick[] reward)
+        /// <summary>The feature that stays closed until this quest is finished, or null for an ordinary quest.</summary>
+        public readonly Feature? Gates;
+
+        public Quest(string id, string name, Challenge[] challenges, Feature? gates = null)
         {
             Id = id;
             Name = name;
             Challenges = challenges;
-            Reward = reward;
+            Gates = gates;
         }
 
         /// <summary>The challenge after the one with this id. Null after the last one, and if it is not in this quest.</summary>
@@ -172,10 +189,10 @@ namespace Game.Core
     /// <summary>The quests of the game, in order. All numbers are placeholders.</summary>
     public static class Quests
     {
-        public static readonly IReadOnlyList<Quest> All = new[]
-        {
-            new Quest("first-steps", "First steps", new[] { Steer() }, reward: new[] { Trick.Grab }),
-        };
+        /// <summary>All that a new player has to learn before the first endless run.</summary>
+        public static readonly Quest Tutorial = new Quest("tutorial", "Tutorial", new[] { Steer(), Obstacles(), Ramp(), Grab() }, gates: Feature.Endless);
+
+        public static readonly IReadOnlyList<Quest> All = new[] { Tutorial };
 
         /// <exception cref="ArgumentException">There is no such challenge.</exception>
         public static Challenge Find(string challengeId)
@@ -209,7 +226,61 @@ namespace Game.Core
             CoinLine(map, config, z: 410, from: 0.7, to: 0.7);
             var rules = new RunRules(finishAt: 460, heartLoss: false, tricks: Array.Empty<Trick>(), goals: new[] { new Goal(GoalKind.Coins, 20) });
             return new Challenge("steer", "Steer", config, rules, map.ToArray(),
-                new Prompt(at: 10, "Drag left and right down here", Gesture.Steer)); // half a second in, long before the first coin
+                Prompt.Steer); // half a second in, long before the first coin
+        }
+
+        /// <summary>Six rows of rocks and trees, a line of coins through one gap of each: 22 seconds, half of the coins are enough.</summary>
+        private static Challenge Obstacles()
+        {
+            GameConfig config = FlatSpeed(20);
+            var map = new List<TrackObject>();
+            void Row(double z, double gap, double[] rocks, double[] trees)
+            {
+                CoinLine(map, config, z - 5, gap, gap);
+                foreach (double x in rocks) map.Add(new TrackObject(ObjectType.Rock, x, z, config.RockHalf));
+                foreach (double x in trees) map.Add(new TrackObject(ObjectType.Tree, x, z, config.TreeHalf));
+            }
+            Row(80, gap: 0.35, rocks: new[] { 0.0 }, trees: new double[0]);
+            Row(140, gap: -0.4, rocks: new[] { 0.0, 0.4 }, trees: new double[0]);
+            Row(200, gap: 0.3, rocks: new double[0], trees: new[] { -0.5, -0.05, 0.65 });
+            Row(260, gap: -0.35, rocks: new[] { 0.0, -0.7 }, trees: new[] { 0.5 });
+            Row(320, gap: 0.6, rocks: new[] { 0.25, -0.35 }, trees: new[] { 0.95 });
+            Row(380, gap: -0.3, rocks: new[] { 0.05, 0.7 }, trees: new[] { -0.65, 0.35 });
+            var rules = new RunRules(finishAt: 440, heartLoss: false, tricks: Array.Empty<Trick>(), goals: new[] { new Goal(GoalKind.Coins, 15) });
+            return new Challenge("obstacles", "Obstacles", config, rules, map.ToArray(),
+                new Prompt(at: 25, "Steer around rocks and trees", Gesture.Steer)); // the first rock is in plain sight, nearly three seconds away
+        }
+
+        /// <summary>Five ramps, none on the line of a rider who does not steer, with coins leading onto each: 21 seconds, three ramps are enough.</summary>
+        private static Challenge Ramp()
+        {
+            GameConfig config = FlatSpeed(20);
+            var map = new List<TrackObject>();
+            RampWithCoins(map, config, z: 80, x: 0.4);
+            RampWithCoins(map, config, z: 150, x: -0.4);
+            RampWithCoins(map, config, z: 220, x: 0.5);
+            RampWithCoins(map, config, z: 290, x: -0.5);
+            RampWithCoins(map, config, z: 360, x: 0.35);
+            var rules = new RunRules(finishAt: 420, heartLoss: false, tricks: Array.Empty<Trick>(), goals: new[] { new Goal(GoalKind.Ramps, 3) });
+            return new Challenge("ramp", "Ramp", config, rules, map.ToArray(),
+                new Prompt(at: 25, "Steer onto the ramp", Gesture.Steer));
+        }
+
+        /// <summary>Six ramps, the first straight ahead so that the prompt comes early: 24 seconds, half of them have to end in a clean Grab.</summary>
+        private static Challenge Grab()
+        {
+            GameConfig config = FlatSpeed(20);
+            var map = new List<TrackObject>();
+            RampWithCoins(map, config, z: 70, x: 0);
+            RampWithCoins(map, config, z: 140, x: -0.3);
+            RampWithCoins(map, config, z: 210, x: 0.3);
+            RampWithCoins(map, config, z: 280, x: 0);
+            RampWithCoins(map, config, z: 350, x: -0.4);
+            RampWithCoins(map, config, z: 420, x: 0.4);
+            var rules = new RunRules(finishAt: 480, heartLoss: false, tricks: new[] { Trick.Grab },
+                goals: new[] { new Goal(GoalKind.CleanLanding, 3, Trick.Grab) });
+            return new Challenge("grab", "Grab", config, rules, map.ToArray(),
+                new Prompt(at: 0, "Swipe up here to Grab", Gesture.SwipeUp));
         }
 
         private static GameConfig FlatSpeed(double speed) => new GameConfig
@@ -220,6 +291,13 @@ namespace Game.Core
             LateGain = 0,
             LevelInterval = double.PositiveInfinity, // no "faster" when nothing gets faster
         };
+
+        /// <summary>A medium ramp. A jump off it is at most 28 m long at 20 m/s.</summary>
+        private static void RampWithCoins(List<TrackObject> map, GameConfig config, double z, double x)
+        {
+            CoinLine(map, config, z - 20, x, x); // ends well before the ramp's front
+            map.Add(new TrackObject(ObjectType.Ramp, x, z, config.MediumRamp.Half, config.MediumRamp.Air));
+        }
 
         private static void CoinLine(List<TrackObject> map, GameConfig config, double z, double from, double to)
         {

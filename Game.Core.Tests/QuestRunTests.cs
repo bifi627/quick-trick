@@ -163,38 +163,17 @@ public class QuestRunTests
     }
 
     [Test]
-    public void A_skipped_challenge_ends_at_once_and_counts_as_completed()
-    {
-        Simulation sim = Start("steer");
-        sim.Step(0);
-        sim.Events.Clear();
-        sim.Skip();
-        sim.Skip();
-
-        (sim.State, sim.Completed).Should().Be((RiderState.Over, true));
-        sim.Events.Should().Equal([new GameEvent(EventType.Finish)]);
-    }
-
-    [Test]
-    public void A_skip_after_the_end_changes_nothing()
-    {
-        Simulation sim = Start("steer");
-        Play(sim);
-        sim.Skip();
-        sim.Completed.Should().BeFalse();
-    }
-
-    [Test]
     public void The_next_challenge_is_the_one_after_it_in_the_same_quest()
     {
         Challenge Make(string id) => new(id, id, Config, new RunRules(goals: Coins(1)), seed: 1);
         Challenge a = Make("a"), b = Make("b");
-        var quest = new Quest("q", "Q", [a, b], []);
+        var quest = new Quest("q", "Q", [a, b]);
 
         quest.After("a").Should().BeSameAs(b);
         quest.After("b").Should().BeNull();
         quest.After("other").Should().BeNull();
-        Quests.After("steer").Should().BeNull("it is the only challenge so far");
+        Quests.After("steer")!.Id.Should().Be("obstacles");
+        Quests.After("grab").Should().BeNull("it is the last one of its quest");
     }
 
     // The real challenges.
@@ -220,6 +199,38 @@ public class QuestRunTests
         sim.Speed.Should().Be(20);
         sim.Allows(Trick.Grab).Should().BeFalse();
         sim.Completed.Should().BeFalse();
+    }
+
+    private static IEnumerable<string> ChallengeIds => Quests.All.SelectMany(q => q.Challenges).Select(c => c.Id);
+
+    [TestCaseSource(nameof(ChallengeIds))]
+    public void A_bot_completes_every_challenge_without_a_hit_and_a_hands_off_run_completes_none(string id)
+    {
+        Simulation sim = Start(id);
+        // To whatever comes next of coins and ramps, with a Grab off every ramp where that is allowed.
+        List<GameEvent> events = Play(sim, () =>
+            ((sim.Objects.FirstOrDefault(o => o.Type is ObjectType.Coin or ObjectType.Ramp && o.Z > sim.Distance)?.X ?? sim.X) - sim.X) * 0.06, Trick.Grab);
+
+        Goal goal = Quests.Find(id).Rules.Goals[0];
+        TestContext.Out.WriteLine($"{goal.Progress(sim.GoalCounts[0])}, {sim.Distance:0} m, {sim.Time:0.0} s");
+        sim.Completed.Should().BeTrue();
+        sim.GoalCounts[0].Should().BeGreaterThan(goal.Count, "a player may miss some");
+        events.Should().NotContain(e => e.Type == EventType.Crash || e.Type == EventType.Bail);
+        events[^2].Type.Should().NotBe(EventType.Launch, "the last jump ends before the finish line");
+        sim.Time.Should().BeInRange(20, 30);
+
+        Simulation handsOff = Start(id);
+        Play(handsOff);
+        TestContext.Out.WriteLine("hands off: " + goal.Progress(handsOff.GoalCounts[0]));
+        handsOff.Completed.Should().BeFalse();
+        handsOff.Hearts.Should().Be(3);
+    }
+
+    [Test]
+    public void Only_the_grab_challenge_allows_a_trick_and_it_is_grab()
+    {
+        Trick[] all = [Trick.Grab, Trick.SpinLeft, Trick.SpinRight, Trick.Flip];
+        Quests.Tutorial.Challenges.SelectMany(c => all.Where(c.Rules.Allows).Select(t => (c.Id, t))).Should().Equal(("grab", Trick.Grab));
     }
 
     [Test]

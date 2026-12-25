@@ -5,7 +5,8 @@ using UnityEngine.UIElements;
 
 /// <summary>
 /// The pages before a run: the landing page with the game modes, the page of endless with PLAY and Ranked or Practice, and the Quests page
-/// with every challenge.
+/// with every quest and its challenges. The very first start of the app goes into the tutorial instead, and until that is finished, a
+/// warning stands before the page of endless.
 /// Also shows the icons top right, which the end screen shares, and answers Android's back gesture.
 /// </summary>
 [RequireComponent(typeof(UIDocument), typeof(NamePrompt), typeof(SettingsPanel))]
@@ -15,11 +16,12 @@ public sealed class MenuPages : MonoBehaviour
     [SerializeField] private GameRunner runner;
     [SerializeField] private RiderView rider;
 
-    private enum Page { Landing, Endless, Quests }
+    private enum Page { Landing, Warning, Endless, Quests }
 
-    private VisualElement hud, landing, mode, questPage, corner, board;
-    private Button endless, quests, modeBack, questsBack, play, ranked, practice, home;
-    private Label note;
+    private VisualElement hud, landing, warning, mode, questPage, questList, corner, board;
+    private Button endless, quests, modeBack, questsBack, warningBack, warningPlay, warningSkip, play, ranked, practice, home;
+    private Label note, questsNote;
+    private Button sure; // the skip button that was tapped once
     private Page page;
 
     private void OnEnable()
@@ -27,6 +29,7 @@ public sealed class MenuPages : MonoBehaviour
         VisualElement root = GetComponent<UIDocument>().rootVisualElement;
         hud = root.Q("hud");
         landing = root.Q("landing");
+        warning = root.Q("warning");
         mode = root.Q("mode");
         questPage = root.Q("quests-page");
         corner = root.Q("corner");
@@ -36,6 +39,10 @@ public sealed class MenuPages : MonoBehaviour
         quests = root.Q<Button>("quests");
         modeBack = root.Q<Button>("mode-back");
         questsBack = root.Q<Button>("quests-back");
+        questsNote = root.Q<Label>("quests-note");
+        warningBack = root.Q<Button>("warning-back");
+        warningPlay = root.Q<Button>("warning-play");
+        warningSkip = root.Q<Button>("warning-skip");
         play = root.Q<Button>("play");
         ranked = root.Q<Button>("ranked");
         practice = root.Q<Button>("practice");
@@ -44,11 +51,20 @@ public sealed class MenuPages : MonoBehaviour
         quests.clicked += OpenQuests;
         modeBack.clicked += OpenLanding;
         questsBack.clicked += OpenLanding;
+        warningBack.clicked += OpenLanding;
+        warningPlay.clicked += PlayTutorial;
+        warningSkip.clicked += SkipTutorial;
         play.clicked += Play;
         ranked.clicked += ChooseRanked;
         practice.clicked += ChoosePractice;
         home.clicked += Home;
-        ListQuests(root.Q("quest-list"));
+        questList = root.Q("quest-list");
+    }
+
+    private void Start()
+    {
+        OpenLanding();
+        if (QuestSave.FirstStart() && !EndlessOpen) PlayTutorial();
     }
 
     private void OnDisable()
@@ -57,6 +73,9 @@ public sealed class MenuPages : MonoBehaviour
         quests.clicked -= OpenQuests;
         modeBack.clicked -= OpenLanding;
         questsBack.clicked -= OpenLanding;
+        warningBack.clicked -= OpenLanding;
+        warningPlay.clicked -= PlayTutorial;
+        warningSkip.clicked -= SkipTutorial;
         play.clicked -= Play;
         ranked.clicked -= ChooseRanked;
         practice.clicked -= ChoosePractice;
@@ -75,6 +94,7 @@ public sealed class MenuPages : MonoBehaviour
         bool over = runner.Sim.State == RiderState.Over;
         hud.EnableInClassList("hide", waiting || over);
         landing.EnableInClassList("show", waiting && page == Page.Landing);
+        warning.EnableInClassList("show", waiting && page == Page.Warning);
         mode.EnableInClassList("show", waiting && page == Page.Endless);
         questPage.EnableInClassList("show", waiting && page == Page.Quests);
         rider.FacesCamera = waiting && page == Page.Landing;
@@ -90,30 +110,100 @@ public sealed class MenuPages : MonoBehaviour
         note.text = canRank ? "" : runner.NextRunNotice;
     }
 
-    /// <summary>Leaves the run for its mode's page.</summary>
+    /// <summary>Leaves the run: an endless one for its page, a challenge for the Quests page, or for the landing page if it was not started there.</summary>
     public void Home()
     {
-        page = runner.Challenge != null ? Page.Quests : Page.Endless;
+        if (runner.Challenge == null) OpenEndless();
+        else Open(page);
         runner.ShowWaiting();
     }
 
-    private void OpenLanding() => page = Page.Landing;
-
-    private void OpenEndless() => page = Page.Endless;
-
-    private void OpenQuests() => page = Page.Quests;
-
-    /// <summary>Every quest with a button per challenge.</summary>
-    private void ListQuests(VisualElement list)
+    /// <summary>Leaves the tutorial that has just opened endless for the page of endless.</summary>
+    public void ToEndless()
     {
-        list.Clear();
+        OpenEndless();
+        runner.ShowWaiting();
+    }
+
+    private static bool EndlessOpen => QuestSave.Load().IsOpen(Feature.Endless);
+
+    private void OpenLanding() => Open(Page.Landing);
+
+    private void OpenEndless() => Open(EndlessOpen ? Page.Endless : Page.Warning);
+
+    private void OpenQuests() => Open(Page.Quests);
+
+    /// <summary>Shows a page, with the progress as it is now.</summary>
+    private void Open(Page next)
+    {
+        page = next;
+        sure = null;
+        QuestProgress progress = QuestSave.Load();
+        questsNote.text = Count(progress, progress.Current);
+        warningPlay.text = progress.CountDone(Quests.Tutorial) == 0 ? "PLAY TUTORIAL" : "CONTINUE TUTORIAL";
+        warningSkip.text = "SKIP TUTORIAL";
+        ListQuests(progress);
+    }
+
+    /// <summary>Such as "Tutorial 2 / 4", and how it was finished.</summary>
+    private static string Count(QuestProgress progress, Quest quest) =>
+        $"{quest.Name} {progress.CountDone(quest)} / {quest.Challenges.Count}{Suffix(progress.State(quest))}";
+
+    private static string Suffix(ProgressState state) => state == ProgressState.Open ? "" : " - " + state.ToString().ToUpperInvariant();
+
+    private void PlayTutorial()
+    {
+        page = Page.Landing; // where leaving it leads
+        runner.StartChallenge(QuestSave.Load().Next(Quests.Tutorial).Id);
+    }
+
+    private void SkipTutorial()
+    {
+        if (!Sure(warningSkip)) return;
+        QuestSave.Skip(Quests.Tutorial);
+        OpenEndless();
+    }
+
+    /// <summary>False for the first tap, which only asks.</summary>
+    private bool Sure(Button skip)
+    {
+        if (sure == skip) return true;
+        sure = skip;
+        skip.text = "SKIP IT - TAP AGAIN";
+        return false;
+    }
+
+    /// <summary>Every quest with its count, a button per challenge that says how far the player is, and a way to skip an open tutorial.</summary>
+    private void ListQuests(QuestProgress progress)
+    {
+        questList.Clear();
         foreach (Quest quest in Quests.All)
         {
-            var name = new Label(quest.Name) { pickingMode = PickingMode.Ignore };
+            var name = new Label(Count(progress, quest)) { name = "quest-" + quest.Id, pickingMode = PickingMode.Ignore };
             name.AddToClassList("quest-name");
-            list.Add(name);
+            questList.Add(name);
             foreach (Challenge challenge in quest.Challenges)
-                list.Add(new Button(() => runner.StartChallenge(challenge.Id)) { name = "challenge-" + challenge.Id, text = challenge.Name });
+            {
+                ProgressState state = progress.State(challenge.Id);
+                var button = new Button(() => runner.StartChallenge(challenge.Id))
+                {
+                    name = "challenge-" + challenge.Id,
+                    text = challenge.Name + Suffix(state),
+                };
+                button.EnableInClassList("next", state == ProgressState.Open);
+                button.SetEnabled(state != ProgressState.Locked);
+                questList.Add(button);
+            }
+            if (!progress.CanSkip(quest)) continue;
+            var skip = new Button { name = "skip-" + quest.Id, text = "SKIP " + quest.Name.ToUpperInvariant() };
+            skip.AddToClassList("skip-quest");
+            skip.clicked += () =>
+            {
+                if (!Sure(skip)) return;
+                QuestSave.Skip(quest);
+                OpenQuests();
+            };
+            questList.Add(skip);
         }
     }
 
