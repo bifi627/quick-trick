@@ -47,7 +47,7 @@ namespace Game.Core
             GoalKind.Coins => "coins",
             GoalKind.Ramps => "ramps",
             GoalKind.Combo => $"combos of {AtLeast}+ tricks",
-            GoalKind.Multiplier => $"clean tricks at x{AtLeast}+",
+            GoalKind.Multiplier => $"clean landings at x{AtLeast}+",
             GoalKind.Points => "trick points", // the score on the screen has more in it
             _ => $"clean {(Trick == Trick.SpinLeft ? "left Spin" : Trick == Trick.SpinRight ? "right Spin" : Trick.ToString())}s",
         });
@@ -113,7 +113,7 @@ namespace Game.Core
     /// <summary>A hint at the moment an input is needed. The app freezes the run until the player does it; the rules do not know it.</summary>
     public sealed class Prompt
     {
-        /// <summary>Metres from the start. A swipe: from there on it comes in every jump without its trick, if the trick fits.</summary>
+        /// <summary>Metres from the start. A swipe: from there on it comes in every jump without its trick, if the trick fits. Where a combo is taught, see <see cref="Challenge.TeachesCombo"/>.</summary>
         public readonly double At;
         public readonly string Line;
         public readonly Gesture Gesture;
@@ -145,7 +145,7 @@ namespace Game.Core
         public readonly string Id; // in RunSetup.ChallengeId
         public readonly string Name;
         public readonly RunRules Rules;
-        /// <summary>In the order they come. The next one follows once a steer prompt was shown, or once the goal for a swipe's trick is met.</summary>
+        /// <summary>In the order they come. The next one follows once a steer prompt was shown, or once the goal for a swipe's trick is met. Not so with <see cref="TeachesCombo"/>.</summary>
         public readonly IReadOnlyList<Prompt> Prompts;
         private readonly GameConfig config;
         private readonly TrackObject[]? map; // null: a generated track

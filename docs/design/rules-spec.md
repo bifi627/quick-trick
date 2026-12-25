@@ -139,7 +139,7 @@ Decided by Dennis in December 2026; the prototype has nothing like it. The words
   - ramps taken: every jump off a ramp;
   - clean landings with a given trick: landings that bank a combo with that trick in it. Two Grabs in one combo are one landing. Spin left and spin right are different tricks here;
   - combos with a least number of tricks: landings that bank a combo with that many or more. Two of the same trick are two;
-  - clean tricks at a least multiplier: landings that bank a combo with a trick in it at that multiplier or higher. The multiplier is the one the combo is paid with, not the one after it;
+  - clean landings at a least multiplier: landings that bank a combo with a trick in it at that multiplier or higher. The multiplier is the one the combo is paid with, not the one after it;
   - trick points: what combos bank, multiplier and rails included. Coins, lines and metres count for the score only, so this number is lower than the score on the screen.
 
 | Challenge | Track | Rules | Goal | Prompts |
@@ -151,7 +151,7 @@ Decided by Dennis in December 2026; the prototype has nothing like it. The words
 | `spin` (`tutorial`) | Map, 550 m, 28 s: 7 medium ramps, the first in the middle | as `steer`, but both Spins are allowed | 2 clean landings with a left Spin and 2 with a right one; one jump can give both | Every jump without a left Spin: swipe left. Once that goal is met, the same to the right |
 | `flip` (`tutorial`) | Map, 575 m, 29 s: 5 large ramps and 3 small ones, the first a large one in the middle, the last two side by side | as `steer`, but Flip is allowed | 3 clean landings with a Flip | Every jump without a Flip off a large ramp: swipe down |
 | `combo` (`combos`) | Map, 575 m, 29 s: 5 large ramps and 2 medium ones, the first a large one in the middle | 20 m/s flat, no heart loss, all tricks | 3 combos with 2 tricks or more | Every jump without a trick: swipe left. Then, in the same jump, or in one with another single trick: swipe up |
-| `multiplier` (`combos`) | Map, 585 m, 29 s: 8 medium ramps | as `combo` | 3 clean tricks at x3 or higher, and 1,500 trick points | none |
+| `multiplier` (`combos`) | Map, 585 m, 29 s: 8 medium ramps | as `combo` | 3 clean landings with a trick at x3 or higher, and 1,500 trick points | none |
 | `real-run` (`combos`) | Generated, seed 1. The first rail comes at 535 m | as endless: rising speed, 3 hearts, all tricks | 10,000 trick points | none |
 
 The numbers are placeholders.

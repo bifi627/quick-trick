@@ -177,7 +177,7 @@ public class QuestRunTests
 
         sim.GoalCounts.Should().Equal(2, 100 + 200 + 300);
         sim.Score.Should().BeGreaterThan(900, "metres and the coin are in the score and not in the goal");
-        goals.Select((goal, i) => goal.Progress(sim.GoalCounts[i])).Should().Equal("2 / 2 clean tricks at x2+", "600 / 1000 trick points");
+        goals.Select((goal, i) => goal.Progress(sim.GoalCounts[i])).Should().Equal("2 / 2 clean landings at x2+", "600 / 1000 trick points");
         new Goal(GoalKind.Combo, 3, atLeast: 2).Progress(1).Should().Be("1 / 3 combos of 2+ tricks");
     }
 

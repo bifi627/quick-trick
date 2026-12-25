@@ -783,7 +783,7 @@ public sealed class MenuTests
         while (!runner.CanRestart) yield return null; // hands off, to the end
         yield return null;
         Assert.That((run.Hearts, run.Completed), Is.EqualTo((0, false)));
-        Assert.That((ui.Q<Label>("over-title").text, ui.Q<Label>("why").text, ui.Q<Button>("retry").text), Is.EqualTo(("NOT YET", "Out of hearts", "PLAY AGAIN")));
+        Assert.That((ui.Q<Label>("over-title").text, ui.Q<Label>("why").text, ui.Q<Button>("retry").text), Is.EqualTo(("NOT YET", "Out of hearts\nOnly 0 / 10000 trick points", "PLAY AGAIN")));
         Assert.That(FinishShown(), Is.False, "a generated track has no finish line");
         yield return Press("retry");
         Assert.That((runner.Challenge?.Id, runner.Sim.Hearts, runner.Sim == run), Is.EqualTo(("real-run", 3, false)));
