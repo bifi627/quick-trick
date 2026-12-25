@@ -1,4 +1,5 @@
 using System;
+using Game.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -54,8 +55,8 @@ public sealed class NamePrompt : MonoBehaviour
     {
         then = after;
         field.value = "";
-        problem.text = "";
-        keep.text = "STAY " + Account.Current.Player.name.ToUpperInvariant();
+        problem.Say((string)null);
+        keep.Say("keep-name", Account.Current.Player.name.ToUpperInvariant());
         prompt.BringToFront(); // over the test menu's button, which is added later
         prompt.AddToClassList("show");
     }
@@ -69,12 +70,12 @@ public sealed class NamePrompt : MonoBehaviour
     private async void Save()
     {
         SetEnabled(false);
-        problem.text = "";
-        string answer = await Account.Current.Rename(field.value);
+        problem.Say((string)null);
+        Message answer = await Account.Current.Rename(field.value);
         if (this == null) return; // the scene is gone
         SetEnabled(true);
         if (answer == null) Done();
-        else problem.text = answer;
+        else problem.Say(answer);
     }
 
     private void Done()

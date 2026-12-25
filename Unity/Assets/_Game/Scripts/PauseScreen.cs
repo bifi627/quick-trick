@@ -76,7 +76,7 @@ public sealed class PauseScreen : MonoBehaviour
         AudioListener.pause = true; // or a rail's scrape would go on
         runsAt = 0f;
         sure = false;
-        abort.text = "ABORT RUN";
+        abort.Say("abort");
         screen.RemoveFromClassList("counting");
         screen.BringToFront(); // over the test menu's button, which is added later
         screen.AddToClassList("show");
@@ -95,7 +95,7 @@ public sealed class PauseScreen : MonoBehaviour
         if (!sure)
         {
             sure = true;
-            abort.text = "RUN IS LOST - TAP AGAIN";
+            abort.Say("abort-sure");
             return;
         }
         Close();

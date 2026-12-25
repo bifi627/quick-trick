@@ -17,9 +17,9 @@ This is not a port of the prototype. It is the first five minutes of the real ga
 
 ## Out of scope for now
 
-Rails, rush, moving obstacles, heart pickups, signature combos, air hazards, zones, enemies and bosses, the roguelite and idle layers, multiplayer, ads, purchases, accounts, iOS, final art, translations. Most are described in the design document and several are already specified in `docs/design/rules-spec.md`. They come back once the first five minutes work.
+Rails, rush, moving obstacles, heart pickups, signature combos, air hazards, zones, enemies and bosses, the roguelite and idle layers, multiplayer, ads, purchases, accounts, iOS, final art. Most are described in the design document and several are already specified in `docs/design/rules-spec.md`. They come back once the first five minutes work.
 
-**For now (Dennis, December 2026): rails are in already**, ahead of the rest of this list (issue #22).
+**For now (Dennis, December 2026): rails are in already**, ahead of the rest of this list (issue #22). **Translations are in too** (25 December 2026, issue #68): English, German and Russian. The Play Store listing is still English only.
 
 ## Order of work
 

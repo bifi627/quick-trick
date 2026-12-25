@@ -80,7 +80,7 @@ public sealed class GameRunner : MonoBehaviour
     /// <summary>True if the next run will be a ranked one.</summary>
     public bool NextIsRanked => CanRank && !Practice;
     /// <summary>What to tell the player before a run: whether it will be ranked, and if not, why.</summary>
-    public string NextRunNotice => StartMetres > 0f ? "test: not ranked" : NextIsRanked || !CanRank ? Leaderboard.Current.NextRunNotice : "Practice: not ranked";
+    public string NextRunNotice => StartMetres > 0f ? "next-test" : NextIsRanked || !CanRank ? Leaderboard.Current.NextRunNotice : "practice-unranked";
     /// <summary>For trying things out: the next run starts at the speed a normal run has after this many metres. Such a run is not saved.</summary>
     public float StartMetres { get; set; }
     /// <summary>False for a run that started faster than normal and for a quest run: it is not saved, not uploaded and never the best.</summary>

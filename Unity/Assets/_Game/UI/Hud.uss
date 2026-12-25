@@ -9,7 +9,7 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #score { position: absolute; top: 120px; left: 0; right: 0; font-size: 80px; -unity-text-align: upper-center; }
 /* Below the numbers, because a line can be as wide as the way to them. */
 #goals { position: absolute; top: 530px; left: 50%; translate: -50% 0; padding: 12px 20px; border-radius: 24px; background-color: rgba(20, 28, 42, 0.4); }
-#goals Label { font-size: 56px; }
+#goals Label { font-size: 56px; max-width: 1000px; white-space: normal; }
 #goals #finish { display: none; color: rgb(120, 240, 140); }
 #goals.met #finish { display: flex; }
 #goals.met #goal-rows { display: none; }
@@ -24,7 +24,7 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 /* Covers the steering zone, or for a swipe everything above it; Hud sets height and place. Touches go to GameRunner, which waits for the input. */
 #prompt { display: none; position: absolute; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
 #prompt.show { display: flex; }
-#prompt-line { margin-bottom: 104px; font-size: 64px; -unity-text-align: upper-center; }
+#prompt-line { max-width: 1040px; margin-bottom: 104px; font-size: 64px; white-space: normal; -unity-text-align: upper-center; }
 #finger-path { width: 50%; height: 12px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.5); }
 #prompt.swipe { justify-content: flex-end; padding-bottom: 420px; background-color: rgba(20, 28, 42, 0.4); } /* a sideways path crosses the screen above the rider */
 #prompt.swipe #prompt-line { margin-bottom: 88px; }
@@ -57,23 +57,23 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #place { margin-top: 16px; }
 #place Label { font-size: 48px; }
 #place-up { margin-left: 48px; }
-#rank { font-size: 48px; margin: 8px 0; max-width: 1000px; white-space: normal; -unity-text-align: middle-center; color: rgb(150, 210, 255); }
+.rank { font-size: 48px; margin: 8px 0; max-width: 1000px; white-space: normal; -unity-text-align: middle-center; color: rgb(150, 210, 255); }
 #why { margin-bottom: 24px; }
 #why Label { font-size: 44px; }
 #why .pic { width: 88px; height: 88px; }
 #missing { margin-bottom: 40px; }
-#missing Label { font-size: 64px; color: rgb(255, 110, 100); }
+#missing Label { max-width: 860px; font-size: 64px; white-space: normal; color: rgb(255, 110, 100); }
 #missing .pic { width: 88px; height: 88px; -unity-background-image-tint-color: rgb(255, 110, 100); }
 #quest-done { margin: 24px 0 48px 0; }
 #quest-done Label { font-size: 88px; color: rgb(255, 210, 70); }
 #quest-done .pic { width: 144px; height: 144px; -unity-background-image-tint-color: rgb(255, 210, 70); }
 #endless-open, #endless-name, #quest-done.opens-endless #quest-medal { display: none; }
 #quest-done.opens-endless #endless-open, #quest-done.opens-endless #endless-name { display: flex; }
-#over.challenge #final-score, #over.challenge #gap, #over.challenge #place, #over.challenge #rank, #over.challenge #stats, #over.challenge #next, #over.challenge #share { display: none; }
+#over.challenge #final-score, #over.challenge #gap, #over.challenge #place, #over.challenge .rank, #over.challenge #stats, #over.challenge #next, #over.challenge #share { display: none; }
 #stats { width: 840px; margin-bottom: 32px; flex-shrink: 100; overflow: hidden; } /* on a short screen the last rows are cut off */
 .row { flex-shrink: 0; flex-direction: row; justify-content: space-between; border-bottom-width: 2px; border-bottom-color: rgba(255, 255, 255, 0.2); }
 .row Label { font-size: 40px; -unity-font-style: normal; }
-Button { font-size: 48px; -unity-font-style: bold; color: white; background-color: rgb(60, 80, 110); border-width: 0; border-radius: 24px; padding: 32px 40px; margin: 12px; }
+Button { font-size: 48px; white-space: normal; -unity-font-style: bold; color: white; background-color: rgb(60, 80, 110); border-width: 0; border-radius: 24px; padding: 32px 40px; margin: 12px; }
 Button:active { background-color: rgb(90, 115, 150); }
 #retry { width: 840px; height: 156px; background-color: rgb(230, 110, 40); }
 #retry:active { background-color: rgb(255, 140, 70); }
@@ -94,7 +94,7 @@ Button:active { background-color: rgb(90, 115, 150); }
 .quest-name { font-size: 56px; margin: 24px 12px 0 12px; }
 /* A background and not a child: a text element with children is no longer as large as its text. */
 .mark { background-size: 56px 56px; background-position-x: right 32px; }
-#kind Button.chosen { background-color: rgb(150, 210, 255); color: rgb(20, 28, 42); }
+#kind Button.chosen, #languages Button.chosen { background-color: rgb(150, 210, 255); color: rgb(20, 28, 42); }
 #kind-note { height: 64px; }
 .back { position: absolute; top: 110px; left: 36px; background-image: url("Back.png"); }
 
@@ -166,6 +166,7 @@ Button:active { background-color: rgb(90, 115, 150); }
 #settings { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgb(20, 28, 42); }
 #settings.show { display: flex; }
 #settings Button { width: 840px; }
+#settings #languages Button { width: auto; }
 #settings-title { font-size: 96px; margin-bottom: 48px; }
 
 /* From the top, not centred: the phone's keyboard covers the lower half. */
@@ -177,6 +178,7 @@ Button:active { background-color: rgb(90, 115, 150); }
 #name-problem { height: 64px; color: rgb(255, 110, 100); }
 #name-field { width: 840px; margin: 32px 0; font-size: 72px; }
 #name-field > .unity-base-text-field__input { padding: 24px; border-width: 0; border-radius: 24px; color: white; background-color: rgb(60, 80, 110); --unity-cursor-color: white; }
+#name-keep { padding: 32px 20px; } /* a name of 16 wide letters */
 #name-save { font-size: 80px; background-color: rgb(230, 110, 40); }
 #name-save:active { background-color: rgb(255, 140, 70); }
 

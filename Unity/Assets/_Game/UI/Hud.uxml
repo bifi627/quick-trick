@@ -1,11 +1,15 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements">
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:loc="Unity.Localization">
     <Style src="Hud.uss" />
     <ui:VisualElement name="hud" picking-mode="Ignore">
         <ui:VisualElement name="hearts" picking-mode="Ignore" />
         <ui:Label name="score" text="0" picking-mode="Ignore" />
         <ui:VisualElement name="goals" picking-mode="Ignore">
             <ui:VisualElement name="goal-rows" picking-mode="Ignore" />
-            <ui:Label name="finish" text="Get to the finish!" picking-mode="Ignore" />
+            <ui:Label name="finish" picking-mode="Ignore">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="finish" />
+                </Bindings>
+            </ui:Label>
         </ui:VisualElement>
         <ui:Button name="pause" class="icon" />
         <ui:VisualElement name="numbers" picking-mode="Ignore">
@@ -39,13 +43,22 @@
             <ui:VisualElement name="place-up" class="pic i-up" picking-mode="Ignore" />
             <ui:Label name="place-next" picking-mode="Ignore" />
         </ui:VisualElement>
-        <ui:Label name="rank" picking-mode="Ignore" />
+        <ui:Label name="rank" class="rank" picking-mode="Ignore" />
+        <ui:Label name="no-rank" class="rank" picking-mode="Ignore">
+            <Bindings>
+                <loc:LocalizedString property="text" table="Texts" entry="no-ranked-run" />
+            </Bindings>
+        </ui:Label>
         <ui:VisualElement name="why" class="line" picking-mode="Ignore" />
         <ui:VisualElement name="missing" picking-mode="Ignore" />
         <ui:VisualElement name="quest-done" class="line" picking-mode="Ignore">
             <ui:VisualElement name="quest-medal" class="pic i-medal" picking-mode="Ignore" />
             <ui:VisualElement name="endless-open" class="pic i-lock-open" picking-mode="Ignore" />
-            <ui:Label name="endless-name" text="ENDLESS" picking-mode="Ignore" />
+            <ui:Label name="endless-name" picking-mode="Ignore">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="endless" />
+                </Bindings>
+            </ui:Label>
         </ui:VisualElement>
         <ui:VisualElement name="stats" picking-mode="Ignore" />
         <ui:Button name="retry" class="wide i-retry" />
@@ -61,39 +74,75 @@
     <ui:VisualElement name="pause-screen">
         <ui:Label name="countdown" picking-mode="Ignore" />
         <ui:Button name="resume" class="wide i-play" />
-        <ui:Button name="abort" text="ABORT RUN" />
+        <ui:Button name="abort" />
         <ui:Button name="pause-settings" class="wide i-cog" />
     </ui:VisualElement>
     <ui:VisualElement name="landing" class="page">
         <ui:Label class="page-title" text="QUICK TRICK" picking-mode="Ignore" />
         <ui:Button name="endless" class="card">
-            <ui:Label class="card-title" text="ENDLESS" picking-mode="Ignore" />
-            <ui:Label class="next-run" text="Ride until your hearts run out" picking-mode="Ignore" />
+            <ui:Label class="card-title" picking-mode="Ignore">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="endless" />
+                </Bindings>
+            </ui:Label>
+            <ui:Label class="next-run" picking-mode="Ignore">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="endless-note" />
+                </Bindings>
+            </ui:Label>
         </ui:Button>
         <ui:Button name="quests" class="card">
-            <ui:Label class="card-title" text="QUESTS" picking-mode="Ignore" />
+            <ui:Label class="card-title" picking-mode="Ignore">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="quests" />
+                </Bindings>
+            </ui:Label>
             <ui:Label name="quests-note" class="next-run" picking-mode="Ignore" />
         </ui:Button>
     </ui:VisualElement>
     <ui:VisualElement name="warning" class="page">
-        <ui:Label class="page-title" text="NEW HERE?" picking-mode="Ignore" />
+        <ui:Label class="page-title" picking-mode="Ignore">
+            <Bindings>
+                <loc:LocalizedString property="text" table="Texts" entry="new-here" />
+            </Bindings>
+        </ui:Label>
         <ui:Button name="warning-back" class="icon back" />
-        <ui:Label name="warning-text" text="The tutorial shows you how to ride. It takes about three minutes. Endless opens when you finish or skip it." picking-mode="Ignore" />
+        <ui:Label name="warning-text" picking-mode="Ignore">
+            <Bindings>
+                <loc:LocalizedString property="text" table="Texts" entry="tutorial-note" />
+            </Bindings>
+        </ui:Label>
         <ui:Button name="warning-play" />
         <ui:Button name="warning-skip" />
     </ui:VisualElement>
     <ui:VisualElement name="mode" class="page">
-        <ui:Label class="page-title" text="ENDLESS" picking-mode="Ignore" />
+        <ui:Label class="page-title" picking-mode="Ignore">
+            <Bindings>
+                <loc:LocalizedString property="text" table="Texts" entry="endless" />
+            </Bindings>
+        </ui:Label>
         <ui:Button name="mode-back" class="icon back" />
         <ui:Button name="play" class="wide i-play" />
         <ui:VisualElement name="kind" class="buttons" picking-mode="Ignore">
-            <ui:Button name="ranked" text="RANKED" />
-            <ui:Button name="practice" text="PRACTICE" />
+            <ui:Button name="ranked">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="ranked" />
+                </Bindings>
+            </ui:Button>
+            <ui:Button name="practice">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="practice" />
+                </Bindings>
+            </ui:Button>
         </ui:VisualElement>
         <ui:Label name="kind-note" class="next-run" picking-mode="Ignore" />
     </ui:VisualElement>
     <ui:VisualElement name="quests-page" class="page">
-        <ui:Label class="page-title" text="QUESTS" picking-mode="Ignore" />
+        <ui:Label class="page-title" picking-mode="Ignore">
+            <Bindings>
+                <loc:LocalizedString property="text" table="Texts" entry="quests" />
+            </Bindings>
+        </ui:Label>
         <ui:Button name="quests-back" class="icon back" />
         <ui:ScrollView name="quest-list" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden" />
     </ui:VisualElement>
@@ -102,25 +151,54 @@
         <ui:Button name="settings-open" class="icon" />
     </ui:VisualElement>
     <ui:VisualElement name="board">
-        <ui:Label name="board-title" text="LEADERBOARD" picking-mode="Ignore" />
+        <ui:Label name="board-title" picking-mode="Ignore">
+            <Bindings>
+                <loc:LocalizedString property="text" table="Texts" entry="leaderboard" />
+            </Bindings>
+        </ui:Label>
         <ui:Label name="board-note" picking-mode="Ignore" />
         <ui:ScrollView name="board-rows" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden" />
         <ui:Button name="board-close" class="wide i-back" />
     </ui:VisualElement>
     <ui:VisualElement name="settings">
-        <ui:Label name="settings-title" text="SETTINGS" picking-mode="Ignore" />
+        <ui:Label name="settings-title" picking-mode="Ignore">
+            <Bindings>
+                <loc:LocalizedString property="text" table="Texts" entry="settings" />
+            </Bindings>
+        </ui:Label>
         <ui:Button name="sound" class="wide i-sound" />
         <ui:Button name="vibration" class="wide i-vibration" />
-        <ui:Button name="change-name" text="CHANGE NAME" />
+        <ui:VisualElement name="languages" class="buttons">
+            <ui:Button name="lang-en" text="English" />
+            <ui:Button name="lang-de" text="Deutsch" />
+            <ui:Button name="lang-ru" text="Русский" />
+        </ui:VisualElement>
+        <ui:Button name="change-name">
+            <Bindings>
+                <loc:LocalizedString property="text" table="Texts" entry="change-name" />
+            </Bindings>
+        </ui:Button>
         <ui:Button name="settings-close" class="wide i-back" />
         <ui:Button name="version" />
     </ui:VisualElement>
     <ui:VisualElement name="name-prompt">
-        <ui:Label name="name-title" text="YOUR NAME" picking-mode="Ignore" />
-        <ui:Label class="name-text" text="for the leaderboard" picking-mode="Ignore" />
+        <ui:Label name="name-title" picking-mode="Ignore">
+            <Bindings>
+                <loc:LocalizedString property="text" table="Texts" entry="your-name" />
+            </Bindings>
+        </ui:Label>
+        <ui:Label class="name-text" picking-mode="Ignore">
+            <Bindings>
+                <loc:LocalizedString property="text" table="Texts" entry="your-name-note" />
+            </Bindings>
+        </ui:Label>
         <ui:TextField name="name-field" max-length="16" />
         <ui:Label name="name-problem" class="name-text" picking-mode="Ignore" />
-        <ui:Button name="name-save" text="SAVE" />
+        <ui:Button name="name-save">
+            <Bindings>
+                <loc:LocalizedString property="text" table="Texts" entry="save" />
+            </Bindings>
+        </ui:Button>
         <ui:Button name="name-keep" />
     </ui:VisualElement>
 </ui:UXML>

@@ -75,7 +75,7 @@ public class QuestRunTests
     [Test]
     public void A_generated_track_is_the_same_every_time_and_ends_when_the_goals_are_met()
     {
-        var challenge = new Challenge("generated", "Generated", Config, new RunRules(heartLoss: false, goals: Coins(12)), seed: 5);
+        var challenge = new Challenge("generated", Config, new RunRules(heartLoss: false, goals: Coins(12)), seed: 5);
         (Simulation sim, List<GameEvent> events) Run()
         {
             var sim = new Simulation(challenge.CreateConfig(), challenge.CreateTrack(), challenge.Rules);
@@ -93,7 +93,7 @@ public class QuestRunTests
     [Test]
     public void A_generated_track_ends_at_game_over_without_completing()
     {
-        var challenge = new Challenge("generated", "Generated", Config, new RunRules(goals: Coins(10000)), seed: 5);
+        var challenge = new Challenge("generated", Config, new RunRules(goals: Coins(10000)), seed: 5);
         var sim = new Simulation(challenge.CreateConfig(), challenge.CreateTrack(), challenge.Rules);
         List<GameEvent> events = Play(sim);
 
@@ -177,9 +177,12 @@ public class QuestRunTests
 
         sim.GoalCounts.Should().Equal(2, 100 + 200 + 300);
         sim.Score.Should().BeGreaterThan(900, "metres and the coin are in the score and not in the goal");
-        goals.Select((goal, i) => goal.Sentence(sim.GoalCounts[i])).Should().Equal("2 / 2 clean landings at x2+", null);
-        new Goal(GoalKind.Combo, 3, atLeast: 2).Sentence(1).Should().Be("1 / 3 combos of 2+ tricks");
+        goals.Select((goal, i) => Said(goal, sim.GoalCounts[i])).Should().Equal("goal-multiplier 2 2 2", "");
+        Said(new Goal(GoalKind.Combo, 3, atLeast: 2), 1).Should().Be("goal-combo 1 3 2");
     }
+
+    /// <summary>What the app is told to say: the key and the numbers. The sentences are in Texts.json and tested in Unity.</summary>
+    private static string Said(Goal goal, int count) => goal.Sentence(count) is { } message ? $"{message.Key} {string.Join(" ", message.Numbers)}" : "";
 
     [Test]
     public void The_progress_toward_every_goal_can_be_read_during_the_run()
@@ -189,16 +192,16 @@ public class QuestRunTests
         while (sim.Distance < 50) sim.Step(0);
 
         sim.GoalCounts.Should().Equal(2, 0, 0);
-        goals.Select((goal, i) => goal.Sentence(sim.GoalCounts[i])).Should().Equal([null, null, "0 / 5 clean Grabs"], "a plain count has no words: its kind and numbers are enough");
+        goals.Select((goal, i) => Said(goal, sim.GoalCounts[i])).Should().Equal(["", "", "goal-clean-grab 0 5"], "a plain count has no words: its kind and numbers are enough");
         goals.Select(goal => (goal.Kind, goal.Count)).Should().Equal((GoalKind.Coins, 3), (GoalKind.Ramps, 1), (GoalKind.CleanLanding, 5));
     }
 
     [Test]
     public void The_next_challenge_is_the_one_after_it_in_the_same_quest()
     {
-        Challenge Make(string id) => new(id, id, Config, new RunRules(goals: Coins(1)), seed: 1);
+        Challenge Make(string id) => new(id, Config, new RunRules(goals: Coins(1)), seed: 1);
         Challenge a = Make("a"), b = Make("b");
-        var quest = new Quest("q", "Q", [a, b]);
+        var quest = new Quest("q", [a, b]);
 
         quest.After("a").Should().BeSameAs(b);
         quest.After("b").Should().BeNull();
@@ -390,7 +393,7 @@ public class QuestRunTests
         spin.IsMet(Trick.SpinLeft, [2, 1]).Should().BeTrue();
         spin.IsMet(Trick.SpinRight, [2, 1]).Should().BeFalse();
         spin.IsMet(Trick.Flip, [2, 2]).Should().BeFalse("it has no goal");
-        spin.Rules.Goals.Select(g => g.Sentence(1)).Should().Equal("1 / 2 clean left Spins", "1 / 2 clean right Spins");
+        spin.Rules.Goals.Select(g => Said(g, 1)).Should().Equal("goal-clean-spin-left 1 2", "goal-clean-spin-right 1 2");
     }
 
     [Test]

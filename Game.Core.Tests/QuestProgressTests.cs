@@ -6,10 +6,10 @@ namespace Game.Core.Tests;
 /// <summary>What is done, skipped, open and locked (docs/design/rules-spec.md, "Quest progress").</summary>
 public class QuestProgressTests
 {
-    private static Challenge Make(string id) => new(id, id, new GameConfig(), new RunRules(goals: [new Goal(GoalKind.Coins, 1)]), seed: 1);
+    private static Challenge Make(string id) => new(id, new GameConfig(), new RunRules(goals: [new Goal(GoalKind.Coins, 1)]), seed: 1);
 
-    private static readonly Quest First = new("first", "First", [Make("a"), Make("b")], gates: Feature.Endless);
-    private static readonly Quest Second = new("second", "Second", [Make("c"), Make("d")]);
+    private static readonly Quest First = new("first", [Make("a"), Make("b")], gates: Feature.Endless);
+    private static readonly Quest Second = new("second", [Make("c"), Make("d")]);
     private static readonly Quest[] Both = [First, Second];
 
     /// <summary>The states of a, b, c and d by their first letters, and of the two quests.</summary>
@@ -77,7 +77,7 @@ public class QuestProgressTests
         before.Complete("b");
         before.ToString().Should().Be("a,b,-first");
 
-        Quest longer = new("first", "First", [Make("a"), Make("b"), Make("e"), Make("f")], gates: Feature.Endless);
+        Quest longer = new("first", [Make("a"), Make("b"), Make("e"), Make("f")], gates: Feature.Endless);
         var progress = new QuestProgress([longer, Second], before.ToString());
         progress.IsOpen(Feature.Endless).Should().BeTrue();
         progress.State(longer).Should().Be(ProgressState.Skipped);

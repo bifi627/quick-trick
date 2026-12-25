@@ -50,14 +50,14 @@ public sealed class Hud : MonoBehaviour
         score.text = ((long)sim.Score).ToString();
         multiplier.text = "x" + sim.Multiplier;
         time.text = $"{(int)sim.Time / 60}:{(int)sim.Time % 60:00}";
-        distance.text = $"{(int)sim.Distance} m";
+        distance.Say("metres", (int)sim.Distance);
         for (int i = 0; i < hearts.childCount; i++) hearts[i].EnableInClassList("lost", i >= sim.Hearts);
 
         bool allMet = true;
         for (int i = 0; i < goalRows.childCount; i++)
         {
             Goal goal = runner.Challenge.Rules.Goals[i];
-            goalRows[i].Q<Label>().text = GoalText(goal, sim.GoalCounts[i]);
+            ShowCount(goalRows[i].Q<Label>(), goal, sim.GoalCounts[i]);
             allMet &= sim.GoalCounts[i] >= goal.Count;
         }
         goals.EnableInClassList("met", allMet && runner.Challenge != null && !double.IsInfinity(runner.Challenge.Rules.FinishAt));
@@ -80,11 +80,17 @@ public sealed class Hud : MonoBehaviour
         var row = new VisualElement { pickingMode = PickingMode.Ignore };
         row.AddToClassList("line");
         if (goal.Sentence(count) == null) row.Add(Icon(goal.Kind.ToString()));
-        row.Add(new Label(GoalText(goal, count)) { pickingMode = PickingMode.Ignore });
+        var text = new Label { pickingMode = PickingMode.Ignore };
+        ShowCount(text, goal, count);
+        row.Add(text);
         return row;
     }
 
-    private static string GoalText(Goal goal, int count) => goal.Sentence(count) ?? $"{count} / {goal.Count}";
+    private static void ShowCount(Label label, Goal goal, int count)
+    {
+        if (goal.Sentence(count) is Message sentence) label.Say(sentence);
+        else label.text = $"{count} / {goal.Count}";
+    }
 
     /// <summary>An icon to put beside a text. Hud.uss has a class for each, such as i-coins.</summary>
     public static VisualElement Icon(string name)
@@ -101,7 +107,7 @@ public sealed class Hud : MonoBehaviour
         bool shown = runner.Prompt != null && !runner.InMenu;
         prompt.EnableInClassList("show", shown);
         if (!shown) return;
-        promptLine.text = runner.Prompt.Line;
+        promptLine.Say(runner.Prompt.Text);
         Gesture gesture = runner.Prompt.Gesture;
         bool swipe = gesture != Gesture.Steer;
         prompt.EnableInClassList("swipe", swipe);
@@ -127,7 +133,7 @@ public sealed class Hud : MonoBehaviour
     private void ShowGrind(int points)
     {
         if (points == shownGrind || holdLeft > 0) return;
-        Pop($"GRIND +{points}", null);
+        Pop("pop-grind", null, points);
         shownGrind = points;
         holdLeft = 0;
     }
@@ -155,22 +161,22 @@ public sealed class Hud : MonoBehaviour
         switch (e.Type)
         {
             // Coming down on a ramp near its lip lands and launches in one step: how the landing went matters more.
-            case EventType.Launch when e.Quality == HitQuality.Perfect && !shownRun.Events.Exists(IsLanding): Pop("PERFECT", "good"); break;
+            case EventType.Launch when e.Quality == HitQuality.Perfect && !shownRun.Events.Exists(IsLanding): Pop("pop-perfect", "good"); break;
             case EventType.Trick: Pop(Name(e.Trick), null); break;
-            case EventType.Land when e.Score > 0: Pop($"CLEAN +{e.Score}", "good"); break;
-            case EventType.Line: Pop($"LINE +{e.Score}", "good"); break;
-            case EventType.Sloppy: Pop("SLOPPY", "bad"); break;
-            case EventType.Bail: Pop("BAIL", "bad"); break;
-            case EventType.Crash: Pop("CRASH", "bad"); break;
+            case EventType.Land when e.Score > 0: Pop("pop-clean", "good", e.Score); break;
+            case EventType.Line: Pop("pop-line", "good", e.Score); break;
+            case EventType.Sloppy: Pop("pop-sloppy", "bad"); break;
+            case EventType.Bail: Pop("pop-bail", "bad"); break;
+            case EventType.Crash: Pop("pop-crash", "bad"); break;
         }
     }
 
     private static bool IsLanding(GameEvent e) =>
         e.Type == EventType.Sloppy || e.Type == EventType.Bail || (e.Type == EventType.Land && e.Score > 0);
 
-    private void Pop(string text, string tone)
+    private void Pop(string key, string tone, params object[] values)
     {
-        popup.text = text;
+        popup.Say(key, values);
         popup.EnableInClassList("good", tone == "good");
         popup.EnableInClassList("bad", tone == "bad");
         popup.AddToClassList("show");
@@ -180,8 +186,8 @@ public sealed class Hud : MonoBehaviour
 
     private static string Name(Trick trick) => trick switch
     {
-        Trick.Grab => "GRAB",
-        Trick.Flip => "FLIP",
-        _ => "SPIN",
+        Trick.Grab => "pop-grab",
+        Trick.Flip => "pop-flip",
+        _ => "pop-spin",
     };
 }

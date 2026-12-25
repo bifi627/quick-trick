@@ -53,6 +53,7 @@ public sealed class MenuTests
     public void TearDown()
     {
         Time.captureDeltaTime = 0f;
+        Texts.Language = "en";
         NoNetwork.TutorialDone();
         RunLog.FilePath = null;
         File.Delete(LogFile);
@@ -1024,7 +1025,7 @@ public sealed class MenuTests
         yield return null;
         Assert.That(runner.Sim.Distance, Is.InRange(10, 11));
         Assert.That(Shown("prompt"));
-        Assert.That(ui.Q<Label>("prompt-line").text, Is.EqualTo(runner.Challenge.Prompts[0].Line));
+        Assert.That(ui.Q<Label>("prompt-line").text, Is.EqualTo("Drag left and right down here"));
         Assert.That(ui.Q("finger").worldBound.yMin, Is.GreaterThan(ui.Q("steer-line").worldBound.center.y), "in the steering zone");
         float finger = ui.Q("finger").worldBound.x;
         ulong still = runner.Sim.StateHash();
@@ -1139,8 +1140,9 @@ public sealed class MenuTests
     }
 
     [UnityTest]
-    public IEnumerator On_a_short_screen_nothing_of_the_end_screen_is_cut_off([Values(true, false)] bool practice)
+    public IEnumerator On_a_short_screen_nothing_of_the_end_screen_is_cut_off([Values(true, false)] bool practice, [Values("en", "de", "ru")] string language)
     {
+        Texts.Language = language;
         yield return Load();
         yield return ShortScreen();
         runner.Practice = practice; // the text about the place with the most lines, or without a connection the one with the longest line
@@ -1150,7 +1152,7 @@ public sealed class MenuTests
         yield return null;
         yield return null;
 
-        Assert.That(Look("rank") + Look("place"), practice ? Does.StartWith("Practice: not ranked[Pedestal]") : Does.StartWith("Not sent yet"));
+        Assert.That(Look("rank") + Look("place"), practice ? Does.StartWith(Texts.Get("practice-unranked") + "[Pedestal]") : Does.StartWith(Texts.Get("last-not-sent")));
         Rect screen = ui.worldBound, icons = ui.Q("corner").worldBound, stats = ui.Q("stats").worldBound;
         Assert.That((screen.width, screen.height), Is.EqualTo((1080f, 1920f)));
         foreach (VisualElement part in ui.Q("over").Children().Append(ui.Q("corner")).Append(ui.Q("home")).Append(ui.Q("share")))
