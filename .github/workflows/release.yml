@@ -134,7 +134,7 @@ jobs:
           base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/upload.keystore"
           zip -d "$aab" 'META-INF/*' || [ $? -eq 12 ] # 12 is "nothing to delete": the bundle was unsigned
           jarsigner -keystore "$RUNNER_TEMP/upload.keystore" -storepass:env PASS -sigalg SHA256withRSA -digestalg SHA-256 "$aab" upload
-          jarsigner -verify "$aab" > /dev/null # fails when the bundle is unsigned or changed after signing
+          jarsigner -verify "$aab" > /dev/null # fails when a signed file does not match its signature
           # The only signer must be the upload key: a second signer adds a second fingerprint.
           want=$(keytool -list -v -keystore "$RUNNER_TEMP/upload.keystore" -storepass:env PASS -alias upload | grep -o 'SHA256: .*')
           got=$(keytool -printcert -jarfile "$aab" | grep -o 'SHA256: .*')
