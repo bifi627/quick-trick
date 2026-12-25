@@ -19,14 +19,14 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #steer-line { position: absolute; left: 0; right: 0; height: 16px; translate: 0 50%; flex-direction: row; justify-content: space-between; }
 .steer-mark { width: 72px; background-color: rgb(20, 28, 42); border-width: 3px; border-color: white; } /* two colours: shows on snow and beside it */
 
-/* Covers the steering zone, or for a swipe as much right above it; Hud sets height and place. Touches go to GameRunner, which waits for the input. */
+/* Covers the steering zone, or for a swipe everything above it; Hud sets height and place. Touches go to GameRunner, which waits for the input. */
 #prompt { display: none; position: absolute; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
 #prompt.show { display: flex; }
 #prompt-line { margin-bottom: 104px; font-size: 64px; }
 #finger-path { width: 50%; height: 12px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.5); }
-#prompt.swipe { background-color: rgba(20, 28, 42, 0.4); }
+#prompt.swipe { justify-content: flex-end; padding-bottom: 90px; background-color: rgba(20, 28, 42, 0.4); } /* line and finger stay low, near the thumb */
 #prompt.swipe #prompt-line { margin-bottom: 88px; }
-#prompt.swipe #finger-path { width: 12px; height: 45%; translate: 280px 0; } /* beside the rider, not over them */
+#prompt.swipe #finger-path { width: 12px; height: 15%; translate: 280px 0; } /* beside the rider, not over them */
 #finger { position: absolute; top: 50%; width: 140px; height: 140px; translate: -50% -50%; border-radius: 70px; border-width: 10px; border-color: white; background-color: rgb(230, 110, 40); }
 
 #popup { position: absolute; top: 32%; left: 0; right: 0; font-size: 96px; -unity-text-align: middle-center; opacity: 0; scale: 0.8 0.8; transition: opacity 0.12s, scale 0.12s; }

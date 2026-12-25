@@ -132,7 +132,7 @@ Decided by Dennis in December 2026; the prototype has nothing like it. The words
   - **Allowed tricks.** Any other trick is locked and refused. `Simulation.Allows` tells a locked trick from a refusal for another reason. This is a rule of the challenge; an endless run always has all tricks.
   - **Heart loss** on or off. When off, a bail or crash happens as always (stumble, lost combo, multiplier back to 1) and only the heart stays.
 - **The end.** A map ends at its finish line, and the goals are judged there. A generated track ends in the step in which the last goal is met. Either way the run can end earlier by game over. All goals must be met in the one run; a game over never completes a challenge, not even in the step or after the step that met the goals.
-- **Prompts** are part of the challenge's data (where, one line, a gesture) but not of the rules: the app takes no steps until the player has made the input, so a prompt changes nothing in the run. A steer prompt comes at its place on the track. A swipe prompt comes in the first jump from its place on, a quarter into it, and not at all if the player has swiped that trick before.
+- **Prompts** are part of the challenge's data (where, one line, a gesture) but not of the rules: the app takes no steps until the player has made the input, so a prompt changes nothing in the run. A steer prompt comes at its place on the track. A swipe prompt comes in every jump in which the player has not done the Grab: a quarter into the first one, and in later ones as late as the Grab still fits, with 0.32 s of air left (Dennis, 25 December 2026). A steer prompt comes back whenever the player tries to steer above the steering zone.
 - **The finish line cuts off whatever is going on.** A combo still open there is not banked, so a map needs room after its last ramp.
 - **Goals** count the run's events:
   - coins picked up;
@@ -144,7 +144,7 @@ Decided by Dennis in December 2026; the prototype has nothing like it. The words
 | `steer` (quest `tutorial`) | Map, 460 m, 23 s: 8 lines of 5 coins, all beside the middle | 20 m/s flat, no heart loss, no tricks | 20 of the 40 coins | At 10 m: drag left and right |
 | `obstacles` (`tutorial`) | Map, 440 m, 22 s: 6 rows of rocks and trees, 5 coins through one gap of each | as `steer` | 15 of the 30 coins | At 25 m: steer around rocks and trees |
 | `ramp` (`tutorial`) | Map, 420 m, 21 s: 5 medium ramps beside the middle, coins leading onto each | as `steer` | 3 ramps | At 25 m: steer onto the ramp |
-| `grab` (`tutorial`) | Map, 480 m, 24 s: 6 medium ramps, the first in the middle | as `steer`, but Grab is allowed | 3 clean landings with a Grab | First jump: swipe up |
+| `grab` (`tutorial`) | Map, 480 m, 24 s: 6 medium ramps, the first in the middle | as `steer`, but Grab is allowed | 3 clean landings with a Grab | Every jump without a Grab: swipe up |
 
 The numbers are placeholders.
 

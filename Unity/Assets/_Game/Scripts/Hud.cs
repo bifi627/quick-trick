@@ -36,7 +36,6 @@ public sealed class Hud : MonoBehaviour
         prompt = root.Q("prompt");
         promptLine = root.Q<Label>("prompt-line");
         finger = root.Q("finger");
-        prompt.style.height = Length.Percent(runner.SteerZone * 100f); // for a swipe too, which is drawn right above the zone
         root.Q("steer-line").style.bottom = Length.Percent(runner.SteerZone * 100f);
         shownRun = null;
     }
@@ -85,7 +84,9 @@ public sealed class Hud : MonoBehaviour
         promptLine.text = runner.Prompt.Line;
         bool swipe = runner.Prompt.Gesture == Gesture.SwipeUp;
         prompt.EnableInClassList("swipe", swipe);
+        // Marks all of the screen where the gesture can start: the steering zone, or everything above it.
         prompt.style.bottom = Length.Percent(swipe ? runner.SteerZone * 100f : 0f);
+        prompt.style.height = Length.Percent((swipe ? 1f - runner.SteerZone : runner.SteerZone) * 100f);
         float time = Time.unscaledTime; // the game's own time stands still
         finger.style.left = Length.Percent(swipe ? 50f : 50f + 50f * Mathf.Sin(time * 3f));
         finger.style.top = Length.Percent(swipe ? 100f - 100f * Mathf.SmoothStep(0f, 1f, Mathf.Repeat(time, 1f)) : 50f);

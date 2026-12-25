@@ -577,7 +577,8 @@ public sealed class MenuTests
         Assert.That(run.AirElapsed / run.AirTotal, Is.InRange(0.25, 0.3));
         Assert.That(ui.Q<Label>("prompt-line").text, Is.EqualTo("Swipe up here to Grab"));
         float line = ui.Q("steer-line").worldBound.center.y;
-        Assert.That(ui.Q("prompt").worldBound.yMax, Is.EqualTo(line).Within(2f), "right above the steering zone");
+        Assert.That(ui.Q("prompt").worldBound.yMax, Is.EqualTo(line).Within(2f), "from the steering zone");
+        Assert.That(ui.Q("prompt").worldBound.yMin, Is.EqualTo(0f).Within(2f), "to the top: a swipe can start anywhere there");
         ulong still = run.StateHash();
         float top = float.MaxValue, bottom = 0f;
         for (float start = Time.unscaledTime; Time.unscaledTime < start + 1.2f;)
@@ -612,7 +613,46 @@ public sealed class MenuTests
         yield return Touch(4, TouchPhase.Moved, At(0.5f - 0.3f / 1.3f / 2f, 0.1f));
         yield return Touch(4, TouchPhase.Ended, At(0.5f - 0.3f / 1.3f / 2f, 0.1f));
         while (run.State != RiderState.Air) yield return null;
-        while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null, "only the first jump"); yield return null; }
+        while (runner.Prompt == null) { Assert.That(run.State, Is.EqualTo(RiderState.Air), "asks again in a jump without a Grab"); yield return null; }
+        Assert.That(run.AirTotal - run.AirElapsed, Is.InRange(0.3, 0.32), "as late as a Grab still fits");
+        yield return Touch(5, TouchPhase.Began, At(0.5f, 0.4f));
+        yield return Touch(5, TouchPhase.Moved, At(0.5f, 0.6f));
+        yield return Touch(5, TouchPhase.Ended, At(0.5f, 0.6f));
+        while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null, "once in a jump"); yield return null; }
+        yield return null;
+        Assert.That(run.GoalCounts[0], Is.EqualTo(2), "there is still air for the Grab");
+    }
+
+    [UnityTest]
+    public IEnumerator Steering_above_the_zone_brings_the_steer_prompt_back_where_steering_is_taught([Values("obstacles", "grab")] string id)
+    {
+        yield return Load();
+        yield return Press("quests");
+        yield return Press("challenge-" + id);
+        bool taught = id == "obstacles";
+        if (taught) yield return Steer(0.3f);
+        else while (runner.Sim.Distance < 10) yield return null;
+        yield return null;
+
+        yield return Touch(1, TouchPhase.Began, At(0.5f, 0.5f));
+        yield return Touch(1, TouchPhase.Moved, At(0.5f, 0.7f)); // up is no steering
+        yield return Touch(1, TouchPhase.Ended, At(0.5f, 0.7f));
+        yield return null;
+        Assert.That(runner.Prompt, Is.Null);
+        yield return Touch(2, TouchPhase.Began, At(0.5f, 0.5f));
+        yield return Touch(2, TouchPhase.Moved, At(0.7f, 0.5f));
+        yield return null;
+        Assert.That((runner.Paused, Shown("prompt")), Is.EqualTo((taught, taught)));
+        yield return Touch(2, TouchPhase.Moved, At(0.3f, 0.5f)); // the same finger goes on in the wrong place
+        yield return Touch(2, TouchPhase.Ended, At(0.3f, 0.5f));
+        if (!taught) yield break;
+        Assert.That(ui.Q<Label>("prompt-line").text, Is.EqualTo("Drag left and right down here"));
+        Assert.That(runner.Paused, "still held");
+
+        double x = runner.Sim.X;
+        yield return Steer(-0.3f);
+        for (int i = 0; i < 10; i++) yield return null;
+        Assert.That((runner.Paused, runner.Sim.X < x - 0.2), Is.EqualTo((false, true)), "the right place steers and the run goes on");
     }
 
     [UnityTest]

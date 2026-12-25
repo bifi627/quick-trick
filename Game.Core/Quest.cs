@@ -90,10 +90,13 @@ namespace Game.Core
     /// <summary>A hint at the moment an input is needed. The app freezes the run until the player does it; the rules do not know it.</summary>
     public sealed class Prompt
     {
-        /// <summary>Metres from the start. SwipeUp: from there on it comes in the first jump.</summary>
+        /// <summary>Metres from the start. SwipeUp: from there on it comes in every jump without a Grab.</summary>
         public readonly double At;
         public readonly string Line;
         public readonly Gesture Gesture;
+
+        /// <summary>Where to steer. Also shown whenever the player tries it in the wrong place, in a challenge that asks for steering.</summary>
+        public static readonly Prompt Steer = new Prompt(at: 10, "Drag left and right down here", Gesture.Steer);
 
         public Prompt(double at, string line, Gesture gesture)
         {
@@ -138,6 +141,14 @@ namespace Game.Core
             this.config = config;
             Rules = rules;
             Prompts = prompts;
+        }
+
+        /// <summary>Whether one of its prompts asks for this gesture.</summary>
+        public bool Teaches(Gesture gesture)
+        {
+            foreach (Prompt prompt in Prompts)
+                if (prompt.Gesture == gesture) return true;
+            return false;
         }
 
         public GameConfig CreateConfig() => config.Clone();
@@ -215,7 +226,7 @@ namespace Game.Core
             CoinLine(map, config, z: 410, from: 0.7, to: 0.7);
             var rules = new RunRules(finishAt: 460, heartLoss: false, tricks: Array.Empty<Trick>(), goals: new[] { new Goal(GoalKind.Coins, 20) });
             return new Challenge("steer", "Steer", config, rules, map.ToArray(),
-                new Prompt(at: 10, "Drag left and right down here", Gesture.Steer)); // half a second in, long before the first coin
+                Prompt.Steer); // half a second in, long before the first coin
         }
 
         /// <summary>Six rows of rocks and trees, a line of coins through one gap of each: 22 seconds, half of the coins are enough.</summary>
