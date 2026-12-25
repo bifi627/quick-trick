@@ -27,7 +27,7 @@ If the end hash in the file differs from the server's, the run counts all the sa
 
 **Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for each of tickets, uploads and boards. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
 
-**Versioned paths.** Endpoints for the app start with `/v1` (`app.MapGroup("/v1")`, no package), because old versions of the app stay installed: a change they cannot handle becomes `/v2` beside `/v1`. `/health` is for Railway and for us and has no version. `RulesVersion` is something else: it says whether a run can be ranked.
+**Versioned paths.** Endpoints for the app start with `/v1` (`app.MapGroup("/v1")`, no package), because old versions of the app stay installed: a change they cannot handle becomes `/v2` beside `/v1`. Until the public release this is suspended (decided on 25 December 2026, #68): `/v1` may change in place, and an older app has to be updated. `/health` is for Railway and for us and has no version. `RulesVersion` is something else: it says whether a run can be ranked.
 
 ## On your machine
 
