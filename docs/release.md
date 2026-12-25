@@ -10,7 +10,7 @@ Checked against the documentation of Google Play, GameCI and `r0adkll/upload-goo
 
 `bundleVersion` in the project settings gives the first two numbers, the workflow's run number the third: `0.1.0` and run 12 become version `0.1.12`, version code `1012`. Play refuses a version code it has already seen. The settings and the shared results show the version, so a tester can name the build. Local builds say `0.1.0`.
 
-To give one tester the test menu: seven quick taps on the version in the settings, then BACK.
+To give one tester the test menu: seven quick taps on the version in the settings, then the back button.
 
 Raise the second number for a bigger update; never lower it. Change it in the Android Test build profile as well (File, Build Profiles, Android Test, Player Settings), or CI fails: the profile holds a copy of the player settings.
 
