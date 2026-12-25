@@ -7,6 +7,7 @@ using UnityEngine.UIElements;
 [RequireComponent(typeof(UIDocument))]
 public sealed class EndScreen : MonoBehaviour
 {
+    public static int CachePocProbe() => 42; // temporary: measures an incremental release build
     [SerializeField] private GameRunner runner;
     [SerializeField] private NamePrompt namePrompt;
 
