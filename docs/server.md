@@ -27,7 +27,7 @@ If the end hash in the file differs from the server's, the run counts all the sa
 
 **Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for each of tickets, uploads and boards. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
 
-**Versioned paths.** Endpoints for the app start with `/v1` (`app.MapGroup("/v1")`, no package), because old versions of the app stay installed: a change they cannot handle becomes `/v2` beside `/v1`. Until the public release this is suspended (decided on 25 December 2026, #68): `/v1` may change in place, and an older app has to be updated. `/health` is for Railway and for us and has no version. `RulesVersion` is something else: it says whether a run can be ranked.
+**Versioned paths.** Endpoints for the app start with `/v1` (`app.MapGroup("/v1")`, no package), because old versions of the app stay installed: a change they cannot handle becomes `/v2` beside `/v1`. Until the public release only the last published build has to keep working (decided on 25 December 2026, #72): a merge reaches the server within minutes, the app hours later, after someone has published it and Play has delivered it. So first add the new beside the old, and remove the old in a later pull request, once a build that no longer uses it is published. Which build that is stands in Play Console, not in `main`. With new rules the old app plays on unranked. `/health` is for Railway and for us and has no version. `RulesVersion` is something else: it says whether a run can be ranked.
 
 ## On your machine
 
