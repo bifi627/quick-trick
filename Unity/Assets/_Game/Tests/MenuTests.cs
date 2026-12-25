@@ -641,10 +641,14 @@ public sealed class MenuTests
         Assert.That(run.AirElapsed / run.AirTotal, Is.InRange(0.25, 0.3));
         Assert.That(ui.Q<Label>("prompt-line").text, Is.EqualTo("Swipe left to Spin"));
         Assert.That(ui.Q("goals").worldBound.Overlaps(ui.Q("numbers").worldBound), Is.False, "two goals are the widest text there");
+        Assert.That(ui.Q("goals").worldBound.Overlaps(ui.Q("popup").worldBound), Is.False);
         yield return FingerMoves(new Vector2(-1f, 0f));
-        yield return Swipe(1, new Vector2(0.2f, 0f));
+        yield return Touch(1, TouchPhase.Began, At(0.5f, 0.5f));
+        yield return Touch(1, TouchPhase.Moved, At(0.7f, 0.5f)); // and stays down
         Assert.That(runner.Prompt, Is.Not.Null, "the other direction is another trick");
         yield return Swipe(2, new Vector2(-0.2f, 0f));
+        Assert.That(run.QueuedSeconds, Is.LessThan(runner.Config.Spin.Duration), "only the Spin that was asked for");
+        yield return Touch(1, TouchPhase.Ended, At(0.7f, 0.5f));
         Assert.That((runner.Prompt, run.CurrentTrick), Is.EqualTo(((Prompt)null, (Trick?)Trick.SpinLeft)));
 
         Ride(until: () => run.State == RiderState.Ground && run.GoalCounts[0] == 2);

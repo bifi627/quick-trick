@@ -303,7 +303,10 @@ public sealed class GameRunner : MonoBehaviour
                 if (touch.began) swiped.Remove(touch.touchId);
                 if (touch.startScreenPosition.y <= Screen.height * steerZone || swiped.Contains(touch.touchId)) continue;
                 if (OnPauseButton?.Invoke(touch.startScreenPosition) == true) continue;
-                if (SwipeToTrick(touch.screenPosition - touch.startScreenPosition, Screen.width * swipeMin) == asked) return true;
+                if (SwipeToTrick(touch.screenPosition - touch.startScreenPosition, Screen.width * swipeMin) != asked) continue;
+                foreach (Touch other in Touch.activeTouches)
+                    if (other.touchId != touch.touchId) swiped.Add(other.touchId); // one that went the wrong way and stays down must not do its trick too
+                return true;
             }
             return false;
         }
