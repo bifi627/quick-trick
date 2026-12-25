@@ -8,7 +8,7 @@ Checked against the documentation of Google Play, GameCI and `r0adkll/upload-goo
 
 ## Versions
 
-`bundleVersion` in the project settings gives the first two numbers, the workflow's run number the third: `0.1.0` and run 12 become version `0.1.12`, version code `1012`. Play refuses a version code it has already seen. The settings and the shared results show the version, so a tester can name the build. Local builds say `0.1.0`.
+`bundleVersion` in the project settings gives the first two numbers, the workflow's run number the third: `0.1.0` and run 12 become version `0.1.12`, version code `1012`. Play refuses a version code it has already seen. The settings and the shared results show the version, so a tester can name the build. Local builds say `0.1.0`. The upload names the release in Play Console after the version too, so the Release column and the bundle agree.
 
 To give one tester the test menu: seven quick taps on the version in the settings, then the back button.
 
