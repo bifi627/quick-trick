@@ -149,6 +149,37 @@ public sealed class MenuTests
     }
 
     [UnityTest]
+    public IEnumerator The_buttons_without_a_word_show_their_icon()
+    {
+        yield return Load();
+        foreach (var (buttons, icon) in new[]
+        {
+            ("play resume", "Play"), ("retry", "Retry"), ("home", "Home"), ("share", "Share"), ("pause", "Pause"), ("board-open", "Pedestal"),
+            ("settings-open pause-settings", "Cog"), ("settings-close board-close mode-back quests-back warning-back", "Back"),
+        })
+            foreach (string button in buttons.Split(' '))
+                Assert.That((ui.Q<Button>(button).resolvedStyle.backgroundImage.texture?.name, ui.Q<Button>(button).text), Is.EqualTo((icon, "")), button);
+        yield return Press("endless");
+        yield return Press("settings-open");
+        string sound = Look("sound"), vibration = Look("vibration");
+        yield return Press("sound");
+        yield return Press("vibration");
+        var other = new System.Func<string, string>(icon => icon.Contains("Off") ? icon.Replace("Off", "") : icon.Replace("]", "Off]"));
+        Assert.That((Look("sound"), Look("vibration")), Is.EqualTo((other(sound), other(vibration))));
+    }
+
+    [UnityTest]
+    public IEnumerator Everything_that_can_end_a_run_has_a_picture()
+    {
+        yield return Load();
+        ObjectType[] obstacles = System.Enum.GetValues(typeof(ObjectType)).Cast<ObjectType>().Where(type => type != ObjectType.Coin).ToArray();
+        foreach (ObjectType type in obstacles) ui.Add(Hud.Icon(type.ToString()));
+        yield return null;
+        yield return null;
+        Assert.That(ui.Children().Skip(ui.childCount - obstacles.Length).Select(Look), Is.EqualTo(obstacles.Select(type => $"[{type}]")));
+    }
+
+    [UnityTest]
     public IEnumerator Home_shows_the_rider_in_the_middle_again()
     {
         yield return Load();
@@ -236,8 +267,9 @@ public sealed class MenuTests
             yield return null;
             Assert.That(uploaded, Is.Not.Null, "the server gets it");
             Assert.That(Uploaded().Setup.TicketId, Is.Empty);
-            Assert.That(ui.Q<Label>("rank").text, Does.StartWith("Practice: not ranked\n#2 on the leaderboard"));
-            Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Next run - Practice: not ranked"));
+            Assert.That((Look("rank"), Look("place")), Is.EqualTo(("Practice: not ranked", "[Pedestal] #2 [Up] #1  -100")));
+            Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Practice: not ranked"));
+            Assert.That(Look("why"), Is.EqualTo($"[HeartBreak] [{runner.Record.EndedBy}]"), "nobody steers and nobody jumps for a trick: it ends at an obstacle");
             if (run == 0) yield return Press("retry");
         }
         Assert.That((tickets, Leaderboard.Current.HasTicket), Is.EqualTo((1, true)), "the ticket is still there for a ranked run");
@@ -366,7 +398,7 @@ public sealed class MenuTests
         yield return Press("quests");
         yield return Press("challenge-steer");
         Assert.That((Shown("quests-page"), Displayed("hud"), runner.Waiting), Is.EqualTo((false, true, false)));
-        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("0 / 20 coins"));
+        Assert.That(Look("goals"), Is.EqualTo("[Coin] 0 / 20"));
         yield return Steer(0.3f); // the first line of coins is at 0.3 and the second is not
 
         Simulation run = runner.Sim;
@@ -374,18 +406,18 @@ public sealed class MenuTests
         while (runner.Record.Crashes == 0) yield return null;
         yield return null;
         Assert.That(run.Hearts, Is.EqualTo(runner.Config.Hearts), "costs no heart");
-        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("5 / 20 coins"));
+        Assert.That(Look("goals"), Is.EqualTo("[Coin] 5 / 20"));
         Assert.That(new[] { Trick.Grab, Trick.SpinLeft, Trick.SpinRight, Trick.Flip }.Any(run.Allows), Is.False);
         while (!runner.CanRestart) yield return null;
         yield return null;
         Assert.That(run.Distance, Is.InRange(460, 461), "ends at the finish line");
         Assert.That(run.Completed, Is.False);
-        Assert.That((ui.Q<Label>("over-title").text, ui.Q<Label>("why").text), Is.EqualTo(("NOT YET", $"Only {run.GoalCounts[0]} / 20 coins")), "not the rock");
+        Assert.That((Look("outcome"), Look("why"), Look("missing")), Is.EqualTo(("", "", $"[Coin] {run.GoalCounts[0]} / 20")), "not the rock");
         Assert.That(Displayed("final-score") || Displayed("stats") || Displayed("share") || Displayed("rank") || Displayed("board-open"), Is.False);
         Assert.That(run.Score, Is.GreaterThan(400));
         Assert.That((RunLog.Runs.Count, RunLog.Best, uploaded), Is.EqualTo((0, 0, (string)null)));
 
-        Assert.That(ui.Q<Button>("retry").text, Is.EqualTo("PLAY AGAIN"));
+        Assert.That(Look("retry"), Is.EqualTo("[Retry]"));
         yield return Press("retry");
         Assert.That(runner.Sim, Is.Not.SameAs(run));
         Assert.That((runner.Challenge?.Id, runner.Waiting, Shown("over")), Is.EqualTo(("steer", false, false)));
@@ -399,12 +431,12 @@ public sealed class MenuTests
         yield return Back();
         yield return Press("endless");
         yield return Press("play");
-        Assert.That((runner.Challenge, runner.Record.Seed, ui.Q<Label>("goals").text), Is.EqualTo(((Challenge)null, 7u, "")));
+        Assert.That((runner.Challenge, runner.Record.Seed, Displayed("goals")), Is.EqualTo(((Challenge)null, 7u, false)));
         Assert.That(FinishShown(), Is.False, "endless has no finish line");
         while (!runner.CanRestart) yield return null;
         yield return null;
-        Assert.That(ui.Q<Label>("over-title").text, Is.EqualTo("NEW BEST"), "a quest run was not one");
-        Assert.That((ui.Q<Button>("retry").text, Displayed("final-score"), RunLog.Runs.Count), Is.EqualTo(("RETRY", true, 1)));
+        Assert.That(Look("outcome"), Is.EqualTo("[Trophy]"), "a quest run was not one");
+        Assert.That((Look("retry"), Displayed("final-score"), RunLog.Runs.Count), Is.EqualTo(("[Retry]", true, 1)));
         Assert.That(Uploaded().Setup.TicketId, Is.EqualTo("t1"));
     }
 
@@ -418,16 +450,16 @@ public sealed class MenuTests
         yield return Steer(0.3f);
         Ride(until: () => runner.Sim.GoalCounts[0] == 19);
         yield return null;
-        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("19 / 20 coins"));
+        Assert.That(Look("goals"), Is.EqualTo("[Coin] 19 / 20"));
         Ride(until: () => runner.Sim.GoalCounts[0] == 20);
         yield return null;
-        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("Get to the finish!"));
+        Assert.That(Look("goals"), Is.EqualTo("Get to the finish!"));
         Ride(until: () => runner.Sim.Distance >= 400);
         yield return null;
         Assert.That(GameObject.Find("Finish").transform.position.z, Is.EqualTo(460f), "the line is where the run ends");
         Assert.That(FinishShown());
         yield return RideToTheEnd();
-        Assert.That((runner.Sim.Completed, ui.Q<Label>("over-title").text, ui.Q<Button>("retry").text), Is.EqualTo((true, "DONE", "CONTINUE")));
+        Assert.That((runner.Sim.Completed, Look("outcome"), Look("why"), Look("missing"), Look("retry")), Is.EqualTo((true, "[Check]", "Steer", "", "[Play]")));
         Assert.That(Displayed("quest-done"), Is.False, "the tutorial goes on");
         yield return Press("retry");
         Assert.That((runner.Challenge?.Id, runner.Waiting, Shown("over")), Is.EqualTo(("obstacles", false, false)));
@@ -439,13 +471,13 @@ public sealed class MenuTests
         yield return Load();
         Assert.That(Shown("landing") && runner.Waiting, "the app was closed: it does not start by itself again, although it is unfinished");
         yield return Press("quests");
-        Assert.That(ui.Q<Label>("quest-tutorial").text, Is.EqualTo("Tutorial 1 / 6"));
+        Assert.That(Look("quest-tutorial"), Is.EqualTo("Tutorial 1 / 6"));
         Assert.That(Buttons(), Is.EqualTo(new[]
         {
-            ("Steer - DONE", true), ("Obstacles", true), ("Ramp - LOCKED", false), ("Grab - LOCKED", false), ("Spin - LOCKED", false), ("Flip - LOCKED", false),
-            ("Combo - LOCKED", false), ("Multiplier - LOCKED", false), ("Real run - LOCKED", false),
+            ("Steer [Check]", true), ("Obstacles", true), ("Ramp [Lock]", false), ("Grab [Lock]", false), ("Spin [Lock]", false), ("Flip [Lock]", false),
+            ("Combo [Lock]", false), ("Multiplier [Lock]", false), ("Real run [Lock]", false),
         }));
-        Assert.That(ui.Q<Label>("quest-combos").text, Is.EqualTo("Combos 0 / 3 - LOCKED"));
+        Assert.That(Look("quest-combos"), Is.EqualTo("Combos 0 / 3 [Lock]"));
         runner.StartChallenge("grab");
         yield return Press("challenge-ramp");
         Assert.That(runner.Waiting, "a locked challenge does not start");
@@ -473,7 +505,7 @@ public sealed class MenuTests
         Assert.That(Shown("mode"), "without a warning");
         yield return Back();
         yield return Press("quests");
-        Assert.That(ui.Q<Label>("quest-tutorial").text, Is.EqualTo("Tutorial 6 / 6 - DONE"));
+        Assert.That(Look("quest-tutorial"), Is.EqualTo("Tutorial 6 / 6 [Check]"));
         Assert.That(ui.Q("skip-tutorial"), Is.Null, "there is nothing left to skip");
         yield return Press("challenge-flip"); // the last one, which finished it
         yield return RideToTheEnd();
@@ -532,9 +564,9 @@ public sealed class MenuTests
         yield return Press("skip-tutorial");
         Assert.That(QuestSave.Load().State(Quests.Tutorial), Is.EqualTo(ProgressState.Open), "asks first");
         yield return Press("skip-tutorial");
-        Assert.That(ui.Q<Label>("quest-tutorial").text, Is.EqualTo("Tutorial 1 / 6 - SKIPPED"));
-        Assert.That(Buttons(), Is.EqualTo(new[] { ("Steer - DONE", true), ("Obstacles", true), ("Ramp", true), ("Grab", true), ("Spin", true), ("Flip", true),
-            ("Combo", true), ("Multiplier - LOCKED", false), ("Real run - LOCKED", false) }));
+        Assert.That(Look("quest-tutorial"), Is.EqualTo("Tutorial 1 / 6 [Skipped]"));
+        Assert.That(Buttons(), Is.EqualTo(new[] { ("Steer [Check]", true), ("Obstacles", true), ("Ramp", true), ("Grab", true), ("Spin", true), ("Flip", true),
+            ("Combo", true), ("Multiplier [Lock]", false), ("Real run [Lock]", false) }));
         Assert.That(ui.Q("skip-combos"), Is.Null, "an ordinary quest has no skip");
         yield return Press("challenge-grab");
         Assert.That(runner.Challenge?.Id, Is.EqualTo("grab"));
@@ -623,7 +655,7 @@ public sealed class MenuTests
         yield return Touch(3, TouchPhase.Ended, At(0.5f, 0.6f));
         while (run.State == RiderState.Air) yield return null;
         yield return null;
-        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("1 / 3 clean Grabs"));
+        Assert.That(Look("goals"), Is.EqualTo("1 / 3 clean Grabs"));
         yield return Touch(4, TouchPhase.Began, At(0.5f, 0.1f)); // to the second ramp
         yield return Touch(4, TouchPhase.Moved, At(0.5f - 0.3f / 1.3f / 2f, 0.1f));
         yield return Touch(4, TouchPhase.Ended, At(0.5f - 0.3f / 1.3f / 2f, 0.1f));
@@ -708,7 +740,7 @@ public sealed class MenuTests
         yield return Swipe(2, new Vector2(0f, -0.1f));
         while (run.State == RiderState.Air) yield return null;
         yield return null;
-        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("2 / 3 clean Flips"));
+        Assert.That(Look("goals"), Is.EqualTo("2 / 3 clean Flips"));
     }
 
     [UnityTest]
@@ -722,7 +754,7 @@ public sealed class MenuTests
         Simulation run = runner.Sim;
         Assert.That(run.AirElapsed / run.AirTotal, Is.InRange(0.25, 0.3));
         Assert.That(ui.Q<Label>("prompt-line").text, Is.EqualTo("Two tricks: swipe left to Spin"));
-        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("0 / 3 combos of 2+ tricks"));
+        Assert.That(Look("goals"), Is.EqualTo("0 / 3 combos of 2+ tricks"));
         foreach (string box in new[] { "prompt-line", "goals" })
             Assert.That(ui.Q(box).worldBound.xMin >= 0f && ui.Q(box).worldBound.xMax <= ui.worldBound.xMax, box + " fits on the screen");
         yield return Swipe(1, new Vector2(-0.2f, 0f));
@@ -732,7 +764,7 @@ public sealed class MenuTests
         yield return Swipe(2, new Vector2(0f, 0.1f));
         while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null); yield return null; }
         yield return null;
-        Assert.That(ui.Q<Label>("goals").text, Is.EqualTo("1 / 3 combos of 2+ tricks"));
+        Assert.That(Look("goals"), Is.EqualTo("1 / 3 combos of 2+ tricks"));
 
         // Later jumps: as late as both tricks still fit, and the second one after the first.
         Ride(until: () => run.Distance >= 205);
@@ -771,13 +803,13 @@ public sealed class MenuTests
         yield return Press("quests");
         yield return Press("challenge-multiplier");
         Simulation run = runner.Sim;
-        yield return Jump("x1 becomes x2", early: true, 0.1f, "CLEAN +100\nNOW x2");
-        yield return Jump("x2 becomes x3", early: true, 0.1f, "CLEAN +200\nNOW x3");
-        yield return Jump("Do it anyway: back to x1", early: true, -0.1f, "BAIL\nBACK TO x1");
+        yield return Jump("x1 becomes x2", early: true, 0.1f, "CLEAN +100\nx2");
+        yield return Jump("x2 becomes x3", early: true, 0.1f, "CLEAN +200\nx3");
+        yield return Jump("Do it anyway: back to x1", early: true, -0.1f, "BAIL\nx1");
         Assert.That(run.Hearts, Is.EqualTo(3));
-        yield return Jump("x1 becomes x2", early: false, 0.1f, "CLEAN +100\nNOW x2");
-        yield return Jump("x2 becomes x3", early: false, 0.1f, "CLEAN +200\nNOW x3");
-        yield return Jump("A bail takes you back to x1", early: true, 0.1f, "CLEAN +300\nNOW x4");
+        yield return Jump("x1 becomes x2", early: false, 0.1f, "CLEAN +100\nx2");
+        yield return Jump("x2 becomes x3", early: false, 0.1f, "CLEAN +200\nx3");
+        yield return Jump("A bail takes you back to x1", early: true, 0.1f, "CLEAN +300\nx4");
         yield return ToTheNextRamp();
         while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null, "nothing new at x4"); yield return null; }
 
@@ -843,7 +875,7 @@ public sealed class MenuTests
         while (!runner.CanRestart) yield return null; // hands off, to the end
         yield return null;
         Assert.That((run.Hearts, run.Completed), Is.EqualTo((0, false)));
-        Assert.That((ui.Q<Label>("over-title").text, ui.Q<Label>("why").text, ui.Q<Button>("retry").text), Is.EqualTo(("NOT YET", "Out of hearts\nOnly 0 / 10000 trick points", "PLAY AGAIN")));
+        Assert.That((Look("outcome"), Look("why"), Look("missing"), Look("retry")), Is.EqualTo(("", "[HeartBreak]", "[Snowboarder] 0 / 10000", "[Retry]")));
         Assert.That(FinishShown(), Is.False, "a generated track has no finish line");
         yield return Press("retry");
         Assert.That((runner.Challenge?.Id, runner.Sim.Hearts, runner.Sim == run), Is.EqualTo(("real-run", 3, false)));
@@ -861,16 +893,16 @@ public sealed class MenuTests
         Assert.That((run.Completed, run.GoalCounts[0] >= runner.Challenge.Rules.Goals[0].Count), Is.EqualTo((true, true)));
         while (!runner.CanRestart) yield return null;
         yield return null;
-        Assert.That((ui.Q<Label>("over-title").text, ui.Q<Label>("quest-done").text, Displayed("quest-done")), Is.EqualTo(("DONE", "QUEST DONE", true)));
+        Assert.That((Look("outcome"), Look("quest-done")), Is.EqualTo(("[Check]", "[Medal]")));
         Assert.That(run.Score, Is.GreaterThan(1000));
         Assert.That((RunLog.Runs.Count, RunLog.Best, uploaded, runner.Counts), Is.EqualTo((0, 0, (string)null, false)), "neither the lost run nor the won one");
         yield return Press("retry");
         Assert.That(Shown("quests-page") && runner.Waiting);
 
         yield return Load();
-        Assert.That(ui.Q<Label>("quests-note").text, Is.EqualTo("Combos 3 / 3 - DONE"));
+        Assert.That(ui.Q<Label>("quests-note").text, Is.EqualTo("Combos 3 / 3"));
         yield return Press("quests");
-        Assert.That((ui.Q<Label>("quest-tutorial").text, ui.Q<Label>("quest-combos").text), Is.EqualTo(("Tutorial 6 / 6 - DONE", "Combos 3 / 3 - DONE")));
+        Assert.That((Look("quest-tutorial"), Look("quest-combos")), Is.EqualTo(("Tutorial 6 / 6 [Check]", "Combos 3 / 3 [Check]")));
     }
 
     [UnityTest]
@@ -980,7 +1012,7 @@ public sealed class MenuTests
         Assert.That(runner.Sim.GoalCounts[0], Is.EqualTo(1));
     }
 
-    private (string, bool)[] Buttons() => ui.Q("quest-list").Query<Button>().Where(b => b.name.StartsWith("challenge-")).ToList().Select(b => (b.text, b.enabledSelf)).ToArray();
+    private (string, bool)[] Buttons() => ui.Q("quest-list").Query<Button>().Where(b => b.name.StartsWith("challenge-")).ToList().Select(b => (Look(b), b.enabledSelf)).ToArray();
 
     [UnityTest]
     public IEnumerator A_prompt_holds_the_run_through_a_pause_until_its_input_is_made_and_that_input_steers()
@@ -1103,7 +1135,7 @@ public sealed class MenuTests
         Vibration.On = true;
         yield return Load();
         Assert.That((AudioListener.volume, Vibration.On), Is.EqualTo((0f, false)));
-        Assert.That((ui.Q<Button>("sound").text, ui.Q<Button>("vibration").text), Is.EqualTo(("SOUND OFF", "VIBRATION OFF")));
+        Assert.That((Look("sound"), Look("vibration")), Is.EqualTo(("[SoundOff]", "[VibrationOff]")));
     }
 
     [UnityTest]
@@ -1118,7 +1150,7 @@ public sealed class MenuTests
         yield return null;
         yield return null;
 
-        Assert.That(ui.Q<Label>("rank").text, practice ? Has.Exactly(2).EqualTo('\n') : Does.StartWith("Not sent yet"));
+        Assert.That(Look("rank") + Look("place"), practice ? Does.StartWith("Practice: not ranked[Pedestal]") : Does.StartWith("Not sent yet"));
         Rect screen = ui.worldBound, icons = ui.Q("corner").worldBound, stats = ui.Q("stats").worldBound;
         Assert.That((screen.width, screen.height), Is.EqualTo((1080f, 1920f)));
         foreach (VisualElement part in ui.Q("over").Children().Append(ui.Q("corner")).Append(ui.Q("home")).Append(ui.Q("share")))
@@ -1126,14 +1158,18 @@ public sealed class MenuTests
             Rect r = part.worldBound;
             Assert.That(r.yMin >= 0f && r.yMax <= screen.yMax && r.xMin >= 0f && r.xMax <= screen.xMax, $"{part.name} {r}");
         }
-        // A text on one line can be wider than its label.
-        foreach (TextElement text in ui.Q("over").Query<TextElement>().Where(t => t.resolvedStyle.whiteSpace == WhiteSpace.NoWrap).ToList())
+        // A text on one line can be wider than its label. One in a hidden line has no size.
+        List<TextElement> texts = ui.Q("over").Query<TextElement>().Where(t => t.resolvedStyle.whiteSpace == WhiteSpace.NoWrap && !Hidden(t)).ToList();
+        Assert.That(texts.Count, Is.GreaterThan(20), "the score, the rows of numbers and more");
+        foreach (TextElement text in texts)
         {
             float width = text.MeasureTextSize(text.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
             Assert.That(width, Is.LessThanOrEqualTo(text.contentRect.width + 1f), text.text);
         }
         Assert.That(ui.Q("stats").Children().Last().worldBound.yMax, Is.LessThanOrEqualTo(stats.yMax + 0.5f), "all rows of numbers");
         Assert.That(ui.Q("over-title").worldBound.Overlaps(icons), Is.False, "the title is clear of the icons");
+        Assert.That(Look("outcome"), Is.EqualTo("[Trophy]"));
+        Assert.That(ui.Q("outcome").worldBound.Overlaps(icons), Is.False, "the trophy too");
         Assert.That(ui.Q("final-score").worldBound.Overlaps(icons), Is.False, "the score too");
     }
 
@@ -1154,7 +1190,22 @@ public sealed class MenuTests
 
     private string Chosen => string.Join(",", ui.Q("kind").Query(className: "chosen").ToList().Select(b => b.name));
 
+    /// <summary>What a player sees of an element: its images as [file name] and its texts, in order. Empty if it is hidden.</summary>
+    private string Look(string name) => Look(ui.Q(name));
+
+    private static string Look(VisualElement element) => string.Join(" ", Parts(element));
+
+    private static IEnumerable<string> Parts(VisualElement element)
+    {
+        if (element.resolvedStyle.display == DisplayStyle.None) yield break;
+        if (element is TextElement { text: { Length: > 0 } text }) yield return text;
+        if (element.resolvedStyle.backgroundImage.texture is Texture2D image) yield return $"[{image.name}]";
+        foreach (string part in element.Children().SelectMany(Parts)) yield return part;
+    }
+
     private bool Shown(string name) => ui.Q(name).ClassListContains("show");
+
+    private static bool Hidden(VisualElement element) => element != null && (element.resolvedStyle.display == DisplayStyle.None || Hidden(element.parent));
 
     private bool Displayed(string name) => ui.Q(name).resolvedStyle.display == DisplayStyle.Flex;
 

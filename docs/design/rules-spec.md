@@ -162,7 +162,7 @@ The numbers are placeholders.
 
 **Room in `multiplier`.** A Grab in each of the other nine jumps meets both goals after the bail that is asked for, also with one more bail later. Without the multiplier ten Grabs would be worth 1,000 points.
 
-**Guidance in `multiplier`** (Dennis, 25 December 2026: it needed more). Besides the prompts, the word after a landing or a hit also says what the multiplier became, such as "NOW x2" or "BACK TO x1". Only in this challenge. The player also has to bail once: the third jump is off a ramp as wide as the slope with 0.6 s of air, and the game asks for a Flip there. It gets two thirds of its time at best, so it is always a bail and never sloppy. It costs no heart.
+**Guidance in `multiplier`** (Dennis, 25 December 2026: it needed more). Besides the prompts, the word after a landing or a hit also shows what the multiplier became, such as "x2" in green or "x1" in red. Only in this challenge. The player also has to bail once: the third jump is off a ramp as wide as the slope with 0.6 s of air, and the game asks for a Flip there. It gets two thirds of its time at best, so it is always a bail and never sloppy. It costs no heart.
 
 **10,000 in `real-run`** (Dennis, 25 December 2026; the plan said 3,000). A simulated thumb needs 19 to 30 s for it and has 2 of 3 hearts left; one that does a single Grab per jump needs about a minute. It would be done with 3,000 after 14 s. Bots steer more steadily than people.
 

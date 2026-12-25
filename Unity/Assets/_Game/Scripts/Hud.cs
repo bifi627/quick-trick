@@ -1,4 +1,3 @@
-using System.Linq;
 using Game.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -16,8 +15,8 @@ public sealed class Hud : MonoBehaviour
     [Tooltip("Seconds a pop-up word stays on screen.")]
     [SerializeField] private float popupSeconds = 0.9f;
 
-    private Label score, multiplier, time, distance, popup, goals, promptLine;
-    private VisualElement hearts, prompt, finger;
+    private Label score, multiplier, time, distance, popup, promptLine;
+    private VisualElement hearts, goals, goalRows, prompt, finger;
     private Simulation shownRun;
     private float popupLeft;
     private int shownGrind;
@@ -32,7 +31,8 @@ public sealed class Hud : MonoBehaviour
         time = root.Q<Label>("time");
         distance = root.Q<Label>("distance");
         popup = root.Q<Label>("popup");
-        goals = root.Q<Label>("goals");
+        goals = root.Q("goals");
+        goalRows = root.Q("goal-rows");
         hearts = root.Q("hearts");
         prompt = root.Q("prompt");
         promptLine = root.Q<Label>("prompt-line");
@@ -53,15 +53,20 @@ public sealed class Hud : MonoBehaviour
         distance.text = $"{(int)sim.Distance} m";
         for (int i = 0; i < hearts.childCount; i++) hearts[i].EnableInClassList("lost", i >= sim.Hearts);
 
-        bool toFinish = runner.Challenge != null && !double.IsInfinity(runner.Challenge.Rules.FinishAt) && Goals(runner, onlyMissing: true, "") == "";
-        goals.text = toFinish ? "Get to the finish!" : Goals(runner, onlyMissing: false, "\n");
-        goals.EnableInClassList("good", toFinish);
+        bool allMet = true;
+        for (int i = 0; i < goalRows.childCount; i++)
+        {
+            Goal goal = runner.Challenge.Rules.Goals[i];
+            goalRows[i].Q<Label>().text = GoalText(goal, sim.GoalCounts[i]);
+            allMet &= sim.GoalCounts[i] >= goal.Count;
+        }
+        goals.EnableInClassList("met", allMet && runner.Challenge != null && !double.IsInfinity(runner.Challenge.Rules.FinishAt));
         goals.EnableInClassList("hide", runner.Challenge == null);
         ShowPrompt();
 
         foreach (GameEvent e in sim.Events) Show(e);
         // Where the multiplier is taught, the landing or hit that changed it says so.
-        if (sim.Multiplier != shownMultiplier && runner.Challenge?.TeachesMultiplier == true) popup.text += sim.Multiplier > shownMultiplier ? $"\nNOW x{sim.Multiplier}" : $"\nBACK TO x{sim.Multiplier}";
+        if (sim.Multiplier != shownMultiplier && runner.Challenge?.TeachesMultiplier == true) popup.text += $"\nx{sim.Multiplier}"; // in the good or the bad colour of the word
         shownMultiplier = sim.Multiplier;
         if (sim.State == RiderState.Grind) ShowGrind((int)(sim.GrindPoints * sim.Multiplier));
         popupLeft -= Time.deltaTime;
@@ -69,14 +74,25 @@ public sealed class Hud : MonoBehaviour
         if (popupLeft <= 0) popup.RemoveFromClassList("show");
     }
 
-    /// <summary>The goals of the running challenge with their progress. Empty in an endless run.</summary>
-    public static string Goals(GameRunner runner, bool onlyMissing, string between)
+    /// <summary>A goal with its progress: a plain count beside the icon of its kind, any other as a sentence.</summary>
+    public static VisualElement GoalRow(Goal goal, int count)
     {
-        if (runner.Challenge == null) return "";
-        return string.Join(between, runner.Challenge.Rules.Goals
-            .Select((goal, i) => (goal, count: runner.Sim.GoalCounts[i]))
-            .Where(g => !onlyMissing || g.count < g.goal.Count)
-            .Select(g => g.goal.Progress(g.count)));
+        var row = new VisualElement { pickingMode = PickingMode.Ignore };
+        row.AddToClassList("line");
+        if (goal.Sentence(count) == null) row.Add(Icon(goal.Kind.ToString()));
+        row.Add(new Label(GoalText(goal, count)) { pickingMode = PickingMode.Ignore });
+        return row;
+    }
+
+    private static string GoalText(Goal goal, int count) => goal.Sentence(count) ?? $"{count} / {goal.Count}";
+
+    /// <summary>An icon to put beside a text. Hud.uss has a class for each, such as i-coins.</summary>
+    public static VisualElement Icon(string name)
+    {
+        var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+        icon.AddToClassList("pic");
+        icon.AddToClassList("i-" + name.ToLowerInvariant());
+        return icon;
     }
 
     /// <summary>The line and a finger that makes the gesture, where the player has to make it.</summary>
@@ -127,6 +143,9 @@ public sealed class Hud : MonoBehaviour
             heart.AddToClassList("heart");
             hearts.Add(heart);
         }
+        goalRows.Clear();
+        if (runner.Challenge != null)
+            foreach (Goal goal in runner.Challenge.Rules.Goals) goalRows.Add(GoalRow(goal, 0));
         popupLeft = holdLeft = 0;
         shownMultiplier = sim.Multiplier;
     }

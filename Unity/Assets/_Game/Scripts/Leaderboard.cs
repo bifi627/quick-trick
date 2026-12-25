@@ -65,24 +65,40 @@ public sealed class Leaderboard
         : fetching is { IsCompleted: false } ? "Connecting ..."
         : "Offline: not ranked";
 
-    /// <summary>What the last run means for the player's place. Changes by itself when the server answers, so ask every frame.</summary>
+    /// <summary>
+    /// What to tell the player about the last run: that it is on its way, or why it is not ranked. Empty if there is nothing to explain.
+    /// Changes by itself when the server answers, so ask every frame.
+    /// </summary>
     public string LastRunNotice
     {
         get
         {
+            if (Unanswered) return uploading is { IsCompleted: false } ? "Sending your run ..." : "Not sent yet: your place comes with the connection";
             bool ranked = lastRanked && lastState != RunState.Refused;
-            if (ranked && lastState == RunState.Waiting)
-                return uploading is { IsCompleted: false } ? "Sending your run ..." : "Not sent yet: your place comes with the connection";
-            string why = ranked ? "" : lastPractice ? "Practice: not ranked\n" : Outdated ? "Not ranked: update needed\n" : lastRanked ? "Not ranked: the server refused the run\n" : "Not ranked: no connection at the start\n";
-            if (Board == null || boardHad != boardWanted) return ranked ? "Your run is stored" : why.TrimEnd();
-            if (Board.Mine is not Row mine) return why + "No ranked run yet";
-
-            bool best = Board.me.run == lastRun;
-            string place = best ? $"New best: #{mine.place} on the leaderboard" : $"#{mine.place} on the leaderboard with your best, {mine.score}";
-            if (Array.Find(Board.rows, r => r.place == mine.place - 1) is not Row next) return why + place;
-            return why + place + (next.score == mine.score ? $"\nLevel with #{next.place}, who was first" : $"\n{next.score - mine.score} behind #{next.place}");
+            string why = ranked ? "" : lastPractice ? "Practice: not ranked" : Outdated ? "Not ranked: update needed" : lastRanked ? "Not ranked: the server refused the run" : "Not ranked: no connection at the start";
+            if (!BoardIsFresh) return ranked ? "Your run is stored" : why;
+            return Board.Mine != null ? why : (why + "\nNo ranked run yet").TrimStart();
         }
     }
+
+    /// <summary>
+    /// The player's place with their best run, whether the last run is that one, and the next place with the points missing to it, 0 for both
+    /// at the top. Null while it is not known. Ask every frame, like <see cref="LastRunNotice"/>.
+    /// </summary>
+    public (int Place, bool IsNew, int Next, int Behind)? LastRunPlace
+    {
+        get
+        {
+            if (Unanswered || !BoardIsFresh || Board.Mine is not Row mine) return null;
+            Row next = Array.Find(Board.rows, r => r.place == mine.place - 1);
+            return (mine.place, Board.me.run == lastRun, next?.place ?? 0, next == null ? 0 : next.score - mine.score);
+        }
+    }
+
+    /// <summary>The last run can be ranked and the server has not said yet whether it is.</summary>
+    private bool Unanswered => lastRanked && lastState == RunState.Waiting;
+
+    private bool BoardIsFresh => Board != null && boardHad == boardWanted;
 
     /// <summary>Test runs have a board of their own.</summary>
     public static string BoardFor(bool editor, bool testBuild) => editor || testBuild ? "test" : "endless";

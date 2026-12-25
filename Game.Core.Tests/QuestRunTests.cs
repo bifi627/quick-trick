@@ -177,8 +177,8 @@ public class QuestRunTests
 
         sim.GoalCounts.Should().Equal(2, 100 + 200 + 300);
         sim.Score.Should().BeGreaterThan(900, "metres and the coin are in the score and not in the goal");
-        goals.Select((goal, i) => goal.Progress(sim.GoalCounts[i])).Should().Equal("2 / 2 clean landings at x2+", "600 / 1000 trick points");
-        new Goal(GoalKind.Combo, 3, atLeast: 2).Progress(1).Should().Be("1 / 3 combos of 2+ tricks");
+        goals.Select((goal, i) => goal.Sentence(sim.GoalCounts[i])).Should().Equal("2 / 2 clean landings at x2+", null);
+        new Goal(GoalKind.Combo, 3, atLeast: 2).Sentence(1).Should().Be("1 / 3 combos of 2+ tricks");
     }
 
     [Test]
@@ -189,7 +189,8 @@ public class QuestRunTests
         while (sim.Distance < 50) sim.Step(0);
 
         sim.GoalCounts.Should().Equal(2, 0, 0);
-        goals.Select((goal, i) => goal.Progress(sim.GoalCounts[i])).Should().Equal("2 / 3 coins", "0 / 1 ramps", "0 / 5 clean Grabs");
+        goals.Select((goal, i) => goal.Sentence(sim.GoalCounts[i])).Should().Equal([null, null, "0 / 5 clean Grabs"], "a plain count has no words: its kind and numbers are enough");
+        goals.Select(goal => (goal.Kind, goal.Count)).Should().Equal((GoalKind.Coins, 3), (GoalKind.Ramps, 1), (GoalKind.CleanLanding, 5));
     }
 
     [Test]
@@ -241,7 +242,7 @@ public class QuestRunTests
         List<GameEvent> events = Play(sim, NextThingBot(sim, id));
 
         IReadOnlyList<Goal> goals = Quests.Find(id).Rules.Goals;
-        TestContext.Out.WriteLine($"{string.Join(", ", goals.Select((goal, i) => goal.Progress(sim.GoalCounts[i])))}, {sim.Distance:0} m, {sim.Time:0.0} s");
+        TestContext.Out.WriteLine($"{string.Join(", ", goals.Select((goal, i) => $"{sim.GoalCounts[i]} / {goal.Count} {goal.Kind}"))}, {sim.Distance:0} m, {sim.Time:0.0} s");
         sim.Completed.Should().BeTrue();
         goals.Select((goal, i) => sim.GoalCounts[i] - goal.Count).Should().OnlyContain(more => more > 0, "a player may miss some");
         events.Should().NotContain(e => e.Type == EventType.Crash || e.Type == EventType.Bail);
@@ -250,7 +251,7 @@ public class QuestRunTests
 
         Simulation handsOff = Start(id);
         Play(handsOff);
-        TestContext.Out.WriteLine("hands off: " + goals[0].Progress(handsOff.GoalCounts[0]));
+        TestContext.Out.WriteLine($"hands off: {handsOff.GoalCounts[0]} / {goals[0].Count} {goals[0].Kind}");
         handsOff.Completed.Should().BeFalse();
         handsOff.Hearts.Should().Be(3);
     }
@@ -282,7 +283,7 @@ public class QuestRunTests
         {
             setup.Seed = thumb; // the track does not use it, the bot does
             ends.Add(ReplayTests.PlayBot(setup).sim);
-            TestContext.Out.WriteLine($"{(ends[^1].Completed ? "done" : "game over")}, {ends[^1].Hearts} hearts left, {goal.Progress(ends[^1].GoalCounts[0])}, {ends[^1].Distance:0} m, {ends[^1].Time:0.0} s");
+            TestContext.Out.WriteLine($"{(ends[^1].Completed ? "done" : "game over")}, {ends[^1].Hearts} hearts left, {ends[^1].GoalCounts[0]} / {goal.Count} {goal.Kind}, {ends[^1].Distance:0} m, {ends[^1].Time:0.0} s");
         }
         ends.Count(e => e.Completed).Should().BeGreaterThan(15);
         ends.Where(e => e.Completed).Should().OnlyContain(e => e.Hearts > 0 && e.GoalCounts[0] >= goal.Count);
@@ -389,7 +390,7 @@ public class QuestRunTests
         spin.IsMet(Trick.SpinLeft, [2, 1]).Should().BeTrue();
         spin.IsMet(Trick.SpinRight, [2, 1]).Should().BeFalse();
         spin.IsMet(Trick.Flip, [2, 2]).Should().BeFalse("it has no goal");
-        spin.Rules.Goals.Select(g => g.Progress(1)).Should().Equal("1 / 2 clean left Spins", "1 / 2 clean right Spins");
+        spin.Rules.Goals.Select(g => g.Sentence(1)).Should().Equal("1 / 2 clean left Spins", "1 / 2 clean right Spins");
     }
 
     [Test]

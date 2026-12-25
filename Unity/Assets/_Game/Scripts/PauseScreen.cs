@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// The pause button and what it opens: RESUME, which counts down before the run goes on, ABORT RUN and SETTINGS.
+/// The pause button and what it opens: resume, which counts down before the run goes on, ABORT RUN and the settings.
 /// Also opens by itself when the app goes to the background during a run.
 /// </summary>
 [RequireComponent(typeof(UIDocument), typeof(SettingsPanel))]
@@ -61,7 +61,7 @@ public sealed class PauseScreen : MonoBehaviour
         else count.text = Mathf.CeilToInt(left).ToString();
     }
 
-    /// <summary>The back gesture during a run: pauses, or goes on like RESUME.</summary>
+    /// <summary>The back gesture during a run: pauses, or goes on like the resume button.</summary>
     public void Back()
     {
         if (screen.ClassListContains("show") && runsAt == 0f) Resume();

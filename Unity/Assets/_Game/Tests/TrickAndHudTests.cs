@@ -117,7 +117,7 @@ public sealed class TrickAndHudTests
         Assert.That(ui.Q<Label>("final-score").text, Is.EqualTo(((long)runner.Sim.Score).ToString()));
         Assert.That(ui.Q<Label>("time").text, Is.EqualTo(System.TimeSpan.FromSeconds(runner.Record.Seconds).ToString(@"m\:ss")));
         Assert.That(ui.Q<Label>("distance").text, Is.EqualTo(runner.Record.Metres + " m"));
-        Assert.That(ui.Q<Label>("over-title").text, Is.EqualTo("RUN OVER"), "no new best");
+        Assert.That(ui.Q("outcome").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "no new best");
         Assert.That(ui.Q("stats").childCount, Is.GreaterThan(5));
         Assert.That(File.ReadAllLines(logFile), Has.Length.EqualTo(3), "the run was saved, once");
         RunLog.FilePath = logFile; // read it again from disk

@@ -78,8 +78,8 @@ public sealed class SettingsPanel : MonoBehaviour
     {
         AudioListener.volume = IsOn(SoundKey) ? 1f : 0f;
         Vibration.On = IsOn(VibrationKey);
-        sound.text = IsOn(SoundKey) ? "SOUND ON" : "SOUND OFF";
-        vibration.text = IsOn(VibrationKey) ? "VIBRATION ON" : "VIBRATION OFF";
+        sound.EnableInClassList("i-sound-off", !IsOn(SoundKey));
+        vibration.EnableInClassList("i-vibration-off", !IsOn(VibrationKey));
     }
 
     private static bool IsOn(string key) => PlayerPrefs.GetInt(key, 1) == 1;

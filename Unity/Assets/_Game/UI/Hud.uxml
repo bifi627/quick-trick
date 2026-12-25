@@ -3,7 +3,10 @@
     <ui:VisualElement name="hud" picking-mode="Ignore">
         <ui:VisualElement name="hearts" picking-mode="Ignore" />
         <ui:Label name="score" text="0" picking-mode="Ignore" />
-        <ui:Label name="goals" picking-mode="Ignore" />
+        <ui:VisualElement name="goals" picking-mode="Ignore">
+            <ui:VisualElement name="goal-rows" picking-mode="Ignore" />
+            <ui:Label name="finish" text="Get to the finish!" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:Button name="pause" class="icon" />
         <ui:VisualElement name="numbers" picking-mode="Ignore">
             <ui:Label name="multiplier" text="x1" picking-mode="Ignore" />
@@ -23,25 +26,43 @@
         <ui:Label name="popup" picking-mode="Ignore" />
     </ui:VisualElement>
     <ui:VisualElement name="over" picking-mode="Ignore">
+        <ui:VisualElement name="outcome" class="pic" picking-mode="Ignore" />
         <ui:Label name="over-title" picking-mode="Ignore" />
         <ui:Label name="final-score" picking-mode="Ignore" />
-        <ui:Label name="gap" picking-mode="Ignore" />
+        <ui:VisualElement name="gap" class="line" picking-mode="Ignore">
+            <ui:VisualElement class="pic i-trophy" picking-mode="Ignore" />
+            <ui:Label name="gap-text" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="place" class="line" picking-mode="Ignore">
+            <ui:VisualElement class="pic i-podium" picking-mode="Ignore" />
+            <ui:Label name="place-mine" picking-mode="Ignore" />
+            <ui:VisualElement name="place-up" class="pic i-up" picking-mode="Ignore" />
+            <ui:Label name="place-next" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:Label name="rank" picking-mode="Ignore" />
-        <ui:Label name="why" picking-mode="Ignore" />
-        <ui:Label name="quest-done" picking-mode="Ignore" />
+        <ui:VisualElement name="why" class="line" picking-mode="Ignore" />
+        <ui:VisualElement name="missing" picking-mode="Ignore" />
+        <ui:VisualElement name="quest-done" class="line" picking-mode="Ignore">
+            <ui:VisualElement name="quest-medal" class="pic i-medal" picking-mode="Ignore" />
+            <ui:VisualElement name="endless-open" class="pic i-lock-open" picking-mode="Ignore" />
+            <ui:Label name="endless-name" text="ENDLESS" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:VisualElement name="stats" picking-mode="Ignore" />
-        <ui:Button name="retry" text="RETRY" />
-        <ui:Label name="next-run" class="next-run" picking-mode="Ignore" />
+        <ui:Button name="retry" class="wide i-retry" />
+        <ui:VisualElement name="next" class="line" picking-mode="Ignore">
+            <ui:VisualElement class="pic i-retry" picking-mode="Ignore" />
+            <ui:Label name="next-run" class="next-run" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:VisualElement class="buttons" picking-mode="Ignore">
-            <ui:Button name="home" text="HOME" />
-            <ui:Button name="share" text="SHARE" />
+            <ui:Button name="home" class="wide i-home" />
+            <ui:Button name="share" class="wide i-share" />
         </ui:VisualElement>
     </ui:VisualElement>
     <ui:VisualElement name="pause-screen">
         <ui:Label name="countdown" picking-mode="Ignore" />
-        <ui:Button name="resume" text="RESUME" />
+        <ui:Button name="resume" class="wide i-play" />
         <ui:Button name="abort" text="ABORT RUN" />
-        <ui:Button name="pause-settings" text="SETTINGS" />
+        <ui:Button name="pause-settings" class="wide i-cog" />
     </ui:VisualElement>
     <ui:VisualElement name="landing" class="page">
         <ui:Label class="page-title" text="QUICK TRICK" picking-mode="Ignore" />
@@ -64,7 +85,7 @@
     <ui:VisualElement name="mode" class="page">
         <ui:Label class="page-title" text="ENDLESS" picking-mode="Ignore" />
         <ui:Button name="mode-back" class="icon back" />
-        <ui:Button name="play" text="PLAY" />
+        <ui:Button name="play" class="wide i-play" />
         <ui:VisualElement name="kind" class="buttons" picking-mode="Ignore">
             <ui:Button name="ranked" text="RANKED" />
             <ui:Button name="practice" text="PRACTICE" />
@@ -84,14 +105,14 @@
         <ui:Label name="board-title" text="LEADERBOARD" picking-mode="Ignore" />
         <ui:Label name="board-note" picking-mode="Ignore" />
         <ui:ScrollView name="board-rows" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden" />
-        <ui:Button name="board-close" text="BACK" />
+        <ui:Button name="board-close" class="wide i-back" />
     </ui:VisualElement>
     <ui:VisualElement name="settings">
         <ui:Label name="settings-title" text="SETTINGS" picking-mode="Ignore" />
-        <ui:Button name="sound" />
-        <ui:Button name="vibration" />
+        <ui:Button name="sound" class="wide i-sound" />
+        <ui:Button name="vibration" class="wide i-vibration" />
         <ui:Button name="change-name" text="CHANGE NAME" />
-        <ui:Button name="settings-close" text="BACK" />
+        <ui:Button name="settings-close" class="wide i-back" />
         <ui:Button name="version" />
     </ui:VisualElement>
     <ui:VisualElement name="name-prompt">
