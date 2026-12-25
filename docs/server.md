@@ -6,7 +6,7 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 | --- | --- | --- |
 | `GET /health` | no | `{"rulesVersion":2}`, the `GameConfig.RulesVersion` it was built with |
 | `PUT /v1/player` | yes | `{"name":"Rider-4821","tag":1000}`; creates the player on their first request |
-| `PUT /v1/player/name` with `{"name":"..."}` | yes | the same with the new name, or 400 with a sentence for the player in `detail` |
+| `PUT /v1/player/name` with `{"name":"..."}` | yes | the same with the new name, or 400 with what is wrong as a code and its numbers: `{"code":"name-length","numbers":[2,16]}`, `name-characters` or `name-no-letter` with no numbers. The app has the sentence for each code in its languages, and a general one for a code it does not know |
 | `POST /v1/tickets` with `{"board":"endless"}` or `"test"` | yes | `{"ticketId":"...","board":"endless","mode":"endless","challengeId":"","seed":123,"rulesVersion":2}` |
 | `PUT /v1/runs/<run id>` with `{"board":"...","version":"...","platform":"...","replay":"<base64>"}` | yes | `{"score":4711,"ranked":true}`: the server's score |
 | `GET /v1/boards/endless` or `/test` | yes | `{"me":{"place":62,"run":"<run id>"},"rows":[{"place":1,"name":"Dennis","tag":1000,"score":4711}, ...]}`; `me` is null without a ranked run |

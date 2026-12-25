@@ -22,7 +22,7 @@ public class PlayerNameTests
     [TestCase("a")]
     [TestCase("12345678901234567")]
     public void A_name_of_the_wrong_length_is_refused(string? input) =>
-        Problem(input).Should().Be("Use 2 to 16 characters.");
+        Problem(input).Should().BeEquivalentTo(new NameProblem("name-length", 2, 16));
 
     [TestCase("Dennis #1000")] // would look like a tag
     [TestCase("two\u0000zero")]
@@ -33,11 +33,11 @@ public class PlayerNameTests
     [TestCase("\u3164\u3164")] // letters that show nothing
     [TestCase("ab\uFFFE")]
     public void A_name_with_other_characters_is_refused(string input) =>
-        Problem(input).Should().Be("Only letters, digits, spaces and - _ . please.");
+        Problem(input).Should().BeEquivalentTo(new NameProblem("name-characters"));
 
     [Test]
     public void A_name_of_signs_only_is_refused() =>
-        Problem("----").Should().Be("Use at least one letter or digit.");
+        Problem("----").Should().BeEquivalentTo(new NameProblem("name-no-letter"));
 
     [Test]
     public void A_generated_name_follows_the_rules()
@@ -45,10 +45,10 @@ public class PlayerNameTests
         var generated = PlayerName.Generate();
 
         generated.Should().MatchRegex("^Rider-[1-9][0-9]{3}$");
-        Problem(generated).Should().BeEmpty();
+        Problem(generated).Should().BeNull();
     }
 
-    private static string Problem(string? input)
+    private static NameProblem? Problem(string? input)
     {
         PlayerName.TryClean(input, out _, out var problem);
         return problem;

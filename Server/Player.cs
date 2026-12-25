@@ -27,7 +27,7 @@ public static class PlayerEndpoints
         v1.MapPut("/player/name", async (NameRequest request, ClaimsPrincipal user, ServerDb db) =>
         {
             if (!PlayerName.TryClean(request.Name, out var name, out var problem))
-                return Results.Problem(problem, statusCode: StatusCodes.Status400BadRequest);
+                return Results.BadRequest(problem);
 
             var player = await db.PlayerFor(user);
             player.Name = name;
