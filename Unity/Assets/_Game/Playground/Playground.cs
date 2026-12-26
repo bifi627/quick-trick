@@ -124,7 +124,11 @@ public sealed class Playground : MonoBehaviour
         AddFeatures();
         foreach (Option option in options)
         {
-            option.Button = new Button(() => option.Show((option.Shown + 1) % option.Values.Length));
+            option.Button = new Button(() =>
+            {
+                option.Show((option.Shown + 1) % option.Values.Length);
+                if (chosen != null) chosen[options.IndexOf(option)] = option.Shown; // picked while the game of today is shown
+            });
             looks.Add(option.Button);
         }
         looks.Add(new Button(() => ShowAll(today: false)) { text = "RESET" });
@@ -190,20 +194,20 @@ public sealed class Playground : MonoBehaviour
 
         Light[] suns = FindObjectsByType<Light>(FindObjectsInactive.Include);
         Add("Fog", offOn, 1, 0, i => RenderSettings.fog = i == 1);
-        Add("Shadows", new[] { "off", "1024", "2048", "4096" }, 1, 1, i => // pixels across the picture the sun takes of the scene
+        Add("Shadows", new[] { "off", "1024", "2048", "4096" }, 3, 1, i => // pixels across the picture the sun takes of the scene
         {
             foreach (Light sun in suns) sun.shadows = i == 0 ? LightShadows.None : LightShadows.Soft;
             if (i > 0) quality.mainLightShadowmapResolution = 512 << i;
         });
-        Add("Shadows up to", new[] { "50 m", "100 m" }, 0, 0, i => quality.shadowDistance = 50 << i);
-        Add("Smooth edges", new[] { "off", "2x", "4x" }, 0, 0, i => quality.msaaSampleCount = 1 << i); // samples per pixel at an edge
-        Add("Resolution", new[] { "80 %", "100 %", "60 %" }, 0, 0, i => quality.renderScale = new[] { 0.8f, 1f, 0.6f }[i]);
+        Add("Shadows up to", new[] { "50 m", "100 m" }, 1, 0, i => quality.shadowDistance = 50 << i);
+        Add("Smooth edges", new[] { "off", "2x", "4x" }, 2, 0, i => quality.msaaSampleCount = 1 << i); // samples per pixel at an edge
+        Add("Resolution", new[] { "80 %", "100 %", "60 %" }, 1, 0, i => quality.renderScale = new[] { 0.8f, 1f, 0.6f }[i]);
         Add("Wider when fast", offOn, 1, 1, i => widens = i == 1);
 
         effects.Clear();
         effects.AddRange(volume.profile.components); // the profile is a copy, as with the quality above
-        foreach (VolumeComponent effect in effects)
-            Add(effect.name.Replace("(Clone)", ""), offOn, 0, 0, i =>
+        foreach (VolumeComponent effect in effects) // our pick is whether it is ticked in the asset
+            Add(effect.name.Replace("(Clone)", ""), offOn, effect.active ? 1 : 0, 0, i =>
             {
                 effect.active = i == 1;
                 // Without any effect the camera skips the extra step, which costs time even if it changes nothing.

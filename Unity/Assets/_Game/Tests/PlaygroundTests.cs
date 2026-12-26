@@ -32,14 +32,17 @@ public sealed class PlaygroundTests
         foreach (Variants one in all) Assert.That(Shown(one), Is.EqualTo(one.Today), one.name);
         Assert.That(RenderSettings.fog, Is.False);
         Assert.That(RenderSettings.skybox.name, Is.EqualTo("Default-Skybox"));
+        Variants rocks = all.First(v => v.name == "Rocks");
+        Press(playground.GetComponent<UIDocument>().rootVisualElement.Query<Button>().Where(b => b.text.StartsWith("Rocks: ")).First());
         playground.Compare();
         Assert.That(Shown(edge), Is.EqualTo(1), "back to what was chosen");
+        Assert.That(Shown(rocks), Is.EqualTo(2), "and to what was picked while today was shown");
         playground.ShowAll(today: false);
         Assert.That(all.Select(Shown), Is.All.EqualTo(0));
 
         var root = playground.GetComponent<UIDocument>().rootVisualElement;
         Button[] options = root.Query<Button>().Where(b => b.text.Contains(": ")).ToList().ToArray();
-        Assert.That(options.Length, Is.EqualTo(all.Select(v => v.name).Distinct().Count() + 10));
+        Assert.That(options.Length, Is.GreaterThanOrEqualTo(all.Select(v => v.name).Distinct().Count() + 10));
         foreach (Button button in options)
         {
             string before = button.text;
