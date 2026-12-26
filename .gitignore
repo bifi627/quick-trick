@@ -64,3 +64,6 @@ Thumbs.db
 google-services.json
 *service-account*.json
 .env
+
+# Downloaded asset packs. Only the files the game uses are committed, under Unity/Assets with their licence (docs/assets.md).
+/Externals/

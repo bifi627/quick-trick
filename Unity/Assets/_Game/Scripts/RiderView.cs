@@ -36,10 +36,11 @@ public sealed class RiderView : MonoBehaviour
     [SerializeField] private float faceDegrees = 90f;
 
     // Figure measures in metres; they match the parts in the scene.
-    private const float StandHeight = 0.76f, CrouchHeight = 0.36f; // hips above the feet
+    public const float StandHeight = 0.76f;                      // hips above the feet
+    private const float CrouchHeight = 0.36f;
     private const float Bone = 0.42f;                             // thigh and shin
     private const float FootSpread = 0.19f;                       // how much wider the feet stand than the hips
-    private const float FeetY = -0.83f;                           // feet below the figure's centre
+    public const float FeetY = -0.83f;                            // feet below the figure's centre
     private const float LieDown = 0.62f;                          // how far the centre drops when lying
 
     /// <summary>Crouch 0 to 1; the rest in degrees. An arm hangs at 0, points sideways at 90 and up at 180.</summary>

@@ -233,6 +233,45 @@ public sealed class PlaygroundTests
         Assert.That(barrier.Half * 2 * runner.SlopeHalfWidth, Is.EqualTo(3.6).Within(0.01), "metres: the four pieces are one barrier");
     }
 
+    [UnityTest]
+    public IEnumerator A_figure_with_a_skeleton_takes_the_poses_of_the_blocks_and_stays_on_the_board([Values(null, Trick.Grab, Trick.Flip, Trick.SpinLeft)] Trick? trick)
+    {
+        yield return Open();
+        while (runner.Sim.State != RiderState.Air) yield return null;
+        if (trick is Trick one)
+        {
+            Assert.That(runner.Sim.QueueTrick(one));
+            while (runner.Sim.TrickProgress < 0.4) yield return null;
+        }
+        else for (int i = 0; i < 20; i++) yield return null;
+        playground.Ride(false);
+        Transform figure = rider.Find("Body/Figure"), torso = figure.Find("Hips/Torso");
+        Renderer jacket = torso.Find("Jacket").GetComponent<Renderer>();
+        Variants look = figure.Find("Rider look").GetComponent<Variants>();
+        for (int i = 0; i < look.transform.childCount; i++)
+        {
+            look.Show(i);
+            yield return new WaitForEndOfFrame();
+            string name = look.transform.GetChild(i).name;
+            Transform[] bones = look.transform.GetChild(i).GetComponentsInChildren<Transform>();
+            Vector3 Bone(string bone) => figure.InverseTransformPoint(bones.First(b => b.name == bone).position); // the board lies along z, its underside at -0.9
+            Assert.That(jacket.forceRenderingOff, name + " instead of the blocks");
+            foreach (var (side, along) in new[] { ("Left", 0.24f), ("Right", -0.24f) })
+            {
+                Vector3 foot = Bone(side + "Foot");
+                Assert.That(foot.z, Is.EqualTo(along).Within(0.01f), $"{name}: {side} foot in its binding");
+                Assert.That(foot.y, Is.InRange(-0.82f, -0.68f), $"{name}: {side} ankle over the board");
+            }
+            foreach (var (side, arm) in new[] { ("Left", "ArmFront"), ("Right", "ArmBack") })
+                Assert.That(Vector3.Angle(figure.TransformDirection(Bone(side + "ForeArm") - Bone(side + "Arm")), -torso.Find(arm).up), Is.LessThan(1f), $"{name}: {side} arm");
+            if (trick == Trick.Grab)
+                Assert.That(Bone("LeftHandIndex3").y, Is.LessThan(-0.6f), name + " has a hand at the board");
+        }
+        look.Show(look.transform.childCount);
+        yield return null;
+        Assert.That(jacket.forceRenderingOff, Is.False, "the blocks are back");
+    }
+
     /// <summary>Both scenes have a runner of their own. A number changed in one Inspector only would make the test scene lie.</summary>
     [UnityTest]
     public IEnumerator The_runner_has_the_same_numbers_as_in_the_game()

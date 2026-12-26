@@ -18,6 +18,7 @@ OUT = sys.argv[sys.argv.index("--") + 1]
 SLOPE = 4.0
 RAMP_LENGTH = 3.0
 RAMP_RISE = 0.7
+BINDING = 0.24  # metres from the middle of the board to each foot; SkeletonRider has the same number
 SWEET = 0.25  # share of a ramp's width that gives full air; the arrows mark exactly that
 
 # One colour per name. All props share one material with one small texture: a cell per colour.
@@ -432,6 +433,31 @@ def pole(material):
     return m.finish(material, (None, None, 1.4), 64, below=0.3, smooth=50)
 
 
+def snowboard(material):
+    """As long and as thick as the board of the game (Rider.prefab), but narrower and with both ends bent up. Origin: under its middle, on the snow.
+    The two bindings are where the feet go."""
+    m, half, steps = Model("snowboard"), 0.75, 10
+    # From tail to nose: how far along, half the width, how high the end is bent up.
+    rows = []
+    for i in range(-steps, steps + 1):
+        y = half * math.sin(i / steps * math.pi / 2)  # closer together at the ends, where it is round
+        end = max(0, (abs(y) - 0.5) / 0.25)
+        rows.append((y, (0.15 + 0.03 * min(1, abs(y) / 0.5) ** 2) * math.sqrt(max(0.06, 1 - end ** 2.5)), 0.1 * end ** 2))
+    points = [(side * w, y, lift + z) for y, w, lift in rows for side, z in ((-1, 0), (1, 0), (1, 0.05), (-1, 0.05))]
+    faces = [((0, 1, 2, 3), "yellow"), (tuple(range(len(points) - 4, len(points))), "yellow")]
+    for k in range(len(rows) - 1):
+        a, b = 4 * k, 4 * k + 4
+        middle = abs(rows[k][0] + rows[k + 1][0]) / 2
+        top = "orange" if middle > 0.5 else "violet"
+        faces += [((a, a + 1, b + 1, b), "yellow"), ((a + 1, a + 2, b + 2, b + 1), "yellow"),
+                  ((a + 2, a + 3, b + 3, b + 2), top), ((a + 3, a, b, b + 3), "yellow")]
+    m.shape(points, faces)
+    for y in (-BINDING, BINDING):
+        m.beam((-0.13, y, 0.06), (0.13, y, 0.06), 0.15, 0.03, "black")
+        m.beam((-0.13, y, 0.12), (-0.09, y, 0.12), 0.15, 0.12, "black")  # behind the heel
+    return m.finish(material, (None, 1.5, None), 250, smooth=40)
+
+
 def build_all():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     material = palette_material()
@@ -447,7 +473,7 @@ def build_all():
         tree(material, "tree_c", 3, 4.7, 4, 0.75),
         rail_beam(material), rail_post(material), rail_nose(material),
         coin(material), barrier(material), finish_gate(material),
-        snow_bank(material), pole(material),
+        snow_bank(material), pole(material), snowboard(material),
     ]}
 
 
