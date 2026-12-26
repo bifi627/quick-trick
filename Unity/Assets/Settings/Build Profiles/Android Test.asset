@@ -19,8 +19,14 @@ MonoBehaviour:
   m_PlatformBuildProfile:
     rid: 8028862039988895816
   m_SelectedPlatformGuid: 
-  m_OverrideGlobalSceneList: 0
-  m_Scenes: []
+  m_OverrideGlobalSceneList: 1
+  m_Scenes:
+  - m_enabled: 1
+    m_path: Assets/_Game/Scenes/Game.unity
+    m_guid: 87e0c6e6c0668114995cde8cbda295c7
+  - m_enabled: 1
+    m_path: Assets/_Game/Playground/Playground.unity
+    m_guid: 124d149b729b6054eab9db553798b68b
   m_HasScriptingDefines: 1
   m_ScriptingDefines:
   - QT_TEST

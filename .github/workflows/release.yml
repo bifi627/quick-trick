@@ -122,6 +122,14 @@ jobs:
           sudo grep -rlaF -e "$PASS" -e "$UNITY_PASSWORD" Unity/Library || code=$?
           [ "$code" -eq 1 ] # 1 is "not found"; 0 is a match and 2 an unreadable file
 
+      # The art test scene and its scripts are for the Android Test profile (docs/architecture.md). Finding the game's own scene
+      # first shows that the names can still be read in the bundle; otherwise not finding the other one would prove nothing.
+      - name: Check that the art test scene is not in the bundle
+        run: |
+          unzip -p build/Android/quicktrick.aab 'base/assets/bin/Data/*' > "$RUNNER_TEMP/data"
+          grep -qaF 'Assets/_Game/Scenes/Game.unity' "$RUNNER_TEMP/data" || { echo "::error::Cannot read the scene list in the bundle"; exit 1; }
+          if grep -qaF Playground "$RUNNER_TEMP/data"; then echo "::error::The art test scene or its scripts are in the release"; exit 1; fi
+
       # Unity signed the bundle with its debug key, which Play declines. Replace that signature with the
       # upload key's, the same way Gradle did it: SHA-256 digests, SHA256withRSA.
       - name: Sign the bundle with the upload key

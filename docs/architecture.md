@@ -40,6 +40,7 @@ For Dennis to make, with advice, when they come up:
    Assets/<vendor>/      third-party assets, untouched, one folder each
    Packages/             manifest.json and packages-lock.json
    ProjectSettings/
+/art/                    Blender scripts, the source of the models in Unity/Assets/_Game/Models
 /docs/                   design, architecture, research, learning log
 /tools/                  small commands, one C# file each: dotnet run tools/<name>.cs
 /reference/              web prototype, playtest script, golden cases (read-only)
@@ -98,6 +99,17 @@ How the grey-box run does it (step 2):
 - `TrackView` shows the rules' objects with pooled copies of six inactive template objects in the scene. Copies of scene objects, not `GameObject.CreatePrimitive` at run time, because a build can strip components that no scene uses. A pooled copy is hidden through its renderer, not `SetActive`, and a passed object stays visible until it is behind the camera (the rules drop it 4 m behind the rider, which the camera still sees).
 - Frame rate: `Application.targetFrameRate` is set to the display's refresh rate at start. Without it Unity renders at 30 fps on Android (checked in the Unity 6000.6 scripting reference; no 6000.7 page was at hand).
 - The camera is a Cinemachine camera (`CinemachineFollow`, world-space offset). Only sideways damping is set: Cinemachine applies damping along the camera's own axes, so vertical damping on a tilted camera also makes it lag along the track, which showed as a lurch at every jump and crash. Framing and feel numbers are Inspector fields on the `Game`, `Follow Camera` and `Rider` objects; the stand-in rider's poses, wobble and fall are constants in `RiderView`.
+
+### Models and the art test scene
+
+- **Models are made by code.** `art/props.py` builds them in Blender, checks each one (closed surface, the size the rules give, a triangle budget) and writes FBX files; `art/build.sh` runs it and copies the result to `Unity/Assets/_Game/Models`. Needs Blender 5.3; set `BLENDER` if it is somewhere else. Change the script, never the FBX file. The FBX files are committed because CI has no Blender; an unchanged model gives the same file again, byte for byte. `art/out` holds preview pictures and `props.blend` and is not committed.
+- **Axes:** in Blender X is across the slope, Y down the track, Z up. In Unity a model comes in with scale 1, no rotation, and Z down the track. The origin is the point the rules use, for a ramp the middle of its lip on the snow.
+- **One material, `Palette`,** for all models: a small texture with one cell per colour. `ModelsImporter` sets the import settings when a file is new.
+- **The art test scene** is `Assets/_Game/Playground/Playground.unity`: 200 m of track without rules, so nothing crashes or ends. Every object has the size the rules give it, except the trees: their branches are wider than what the rules count as a hit (#76). In the editor, open it and press Play, or fly through it in the Scene view (hold the right mouse button, then W, A, S, D). On the phone: TEST, then "Art test scene". It rides at the speed you set; "Stop and look around" stops it, then a drag turns the camera. Coins and the barrier are still those of the game.
+- **Comparing looks:** "Looks" opens a menu with a button for each graphics feature and each kind of object; a tap shows its next version. "Show today" beside it switches everything to the look of the game now, and back to what you chose. To try another version of something, add a child to its group in the scene (`Stretch/Rocks`, `Light and sky`, ...), hidden, with all its objects in it: the menu finds it, no code needed (`Variants`). A new group needs that component too. The first child is our pick, one named `Today` is what the game has now. The colliders are a group of their own, so riding does not depend on the looks. Effects on the finished picture are in `Effects.asset`; each one there gets a button, and is on from the start if it is ticked.
+- **The numbers at the top:** frames per second and the longest frame, then the milliseconds of work per frame for the processor and the graphics chip, and how many a frame has. The frame rate cannot go above the display's, so only the milliseconds show how much room is left. A phone lowers its clock when it has little to do, so compare versions with each other, and do not read them as absolute costs.
+- **Not in the menu,** because they need a change to the game's own render settings: soft shadows (`Mobile_RPAsset`) and ambient occlusion (`Mobile_Renderer`).
+- **It is not in the release.** The scene: the global scene list, which the release uses, has only `Game.unity`; the build profile Android Test has a list of its own with both. Unity ships only what a listed scene needs, so models and materials that only the test scene uses stay out too. The scripts: they are an assembly with the define constraint `UNITY_EDITOR || QT_TEST`, so the release does not compile them. CI checks the list on every pull request, and the release workflow looks into the finished bundle.
 
 ### Texts
 
@@ -175,8 +187,8 @@ Google Play's internal testing track: testers join once through a link and then 
 
 **CI**
 
-1. `ci.yml` checks the test profile's player settings, runs `dotnet test` and builds the server's container on every push to `main` and every pull request. No licence, no secrets.
-2. `release.yml` runs on `main` when the game changed: quick checks (secrets, access to Play, the tests of `Game.Core`), an Android build with GameCI (`game-ci/unity-builder`), signed by the workflow afterwards, upload to Play. Unity's own Play Mode tests do not run in CI yet.
+1. `ci.yml` checks the test profile's player settings and that the release has only the game's scene, runs `dotnet test` and builds the server's container on every push to `main` and every pull request. No licence, no secrets.
+2. `release.yml` runs on `main` when the game changed: quick checks (secrets, access to Play, the tests of `Game.Core`), an Android build with GameCI (`game-ci/unity-builder`), a look into the bundle that the art test scene is not in it, signed by the workflow afterwards, upload to Play. Unity's own Play Mode tests do not run in CI yet.
 3. The server is not deployed by a workflow: Railway watches `main` itself (`docs/server.md`).
 
 **Android signing**

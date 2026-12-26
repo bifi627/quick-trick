@@ -21,6 +21,11 @@ jobs:
           diff <(settings Unity/ProjectSettings/ProjectSettings.asset | sed 's/^  productName: .*/  productName: QT Test/; s/^    Android: dev\.bifigames\.quicktrick$/&.test/') \
                <(settings 'Unity/Assets/Settings/Build Profiles/Android Test.asset') \
             || { echo "::error::Player settings (<) and the Android Test build profile (>) differ: make the same change in both, see docs/architecture.md"; exit 1; }
+      # The art test scene is for the Android Test profile, which has a scene list of its own.
+      - name: Check that the release has only the game's scene
+        run: |
+          scenes=$(sed -nE 's/^    path: //p' Unity/ProjectSettings/EditorBuildSettings.asset)
+          [ "$scenes" = "Assets/_Game/Scenes/Game.unity" ] || { echo "::error::The global scene list is what the release ships. It has: $scenes"; exit 1; }
       - run: dotnet test
       # What Railway builds after the merge.
       - run: docker build -f Server/Dockerfile .

@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "QuickTrick.Game",
+        "QuickTrick.Playground",
         "Game.Core",
         "Unity.InputSystem",
         "UnityEngine.TestRunner"
