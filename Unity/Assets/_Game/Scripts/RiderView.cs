@@ -123,7 +123,8 @@ public sealed class RiderView : MonoBehaviour
         Tilt(sim);
         // On real time, because the game's own time stands still on the menu pages.
         facing = Mathf.MoveTowards(facing, FacesCamera ? 1f : 0f, faceSeconds > 0f ? Time.unscaledDeltaTime / faceSeconds : 1f);
-        rider.rotation = Quaternion.Euler(tilt) * Quaternion.Euler(0f, faceDegrees * Mathf.SmoothStep(0f, 1f, facing), 0f);
+        // The slope goes last, so the board follows it whichever way it points.
+        rider.rotation = Quaternion.Euler(tilt.x, 0f, 0f) * Quaternion.Euler(0f, tilt.y, tilt.z) * Quaternion.Euler(0f, faceDegrees * Mathf.SmoothStep(0f, 1f, facing), 0f);
 
         if (sim.Invulnerable <= 0) wasHit = false;
         bool hidden = wasHit && reaction != Reaction.Fall && sim.State == RiderState.Ground
@@ -197,20 +198,18 @@ public sealed class RiderView : MonoBehaviour
         Vector3 speed = (rider.position - lastPosition) / dt;
         lastPosition = rider.position;
 
-        bool falling = reaction == Reaction.Fall, onSlope = sim.Ramp != null || sim.Rail != null;
+        bool falling = reaction == Reaction.Fall;
         float forward = Mathf.Max(speed.z, 5f); // a rider who hardly moves would spin on the spot
         Vector3 target = Vector3.zero;
-        if (sim.Ramp is TrackObject ramp)
-            target.x = -Mathf.Atan2((float)runner.Config.RampTop(ramp, ramp.Z), (float)runner.Config.RampLength) * Mathf.Rad2Deg;
-        else if (sim.Rail is TrackObject rail)
+        if (sim.Rail is TrackObject rail)
             target.x = -Mathf.Atan2(TrackView.RailTop(rail, rail.Z + rail.Length) - TrackView.RailTop(rail, rail.Z), (float)rail.Length) * Mathf.Rad2Deg;
         if (sim.State == RiderState.Ground && !falling)
         {
             target.y = Mathf.Clamp(Mathf.Atan2(speed.x, forward) * Mathf.Rad2Deg, -maxTurn, maxTurn);
             target.z = Mathf.Clamp(-speed.x * leanPerSpeed, -maxLean, maxLean);
         }
-        // The nose follows a ramp at once and comes down slowly after the lip.
-        tilt.x = Mathf.Lerp(tilt.x, target.x, 1f - Mathf.Exp(-(onSlope ? 40f : 5f) * dt));
+        // The nose follows a ramp exactly, or the board would cut into it, and comes down slowly after the lip.
+        tilt.x = Mathf.Min(-runner.BoardPitch, Mathf.Lerp(tilt.x, target.x, 1f - Mathf.Exp(-(sim.Rail != null ? 40f : 5f) * dt)));
         float turn = 1f - Mathf.Exp(-12f * dt); // slow enough to swallow the finger's jitter
         tilt.y = Mathf.Lerp(tilt.y, target.y, turn);
         tilt.z = Mathf.Lerp(tilt.z, target.z, turn);

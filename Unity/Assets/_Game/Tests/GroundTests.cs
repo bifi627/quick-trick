@@ -36,6 +36,7 @@ public sealed class GroundTests
             if (Mathf.Abs(z - 17f) < 1f || Mathf.Abs(z - landing) < 1f) continue; // the edges, give or take a frame
             Assert.That(track.Any(p => p.yMin <= z && z <= p.yMax), Is.EqualTo(!ramp && !air), $"track at {z} m, landed at {landing} m");
         }
+        Assert.That(track.Where(p => p.yMin < 18f).Max(p => p.yMax), Is.EqualTo(17f).Within(0.5f), "the track runs up to the ramp, give or take a frame and a step");
         Assert.That(marks.Length, Is.EqualTo(2));
         Assert.That(marks.Min(m => m.center.y), Is.EqualTo(landing).Within(0.7f), "a mark where the board came down");
         Assert.That(marks.Max(m => m.center.y), Is.EqualTo(rider.position.z).Within(0.7f), "a mark under the fallen rider");

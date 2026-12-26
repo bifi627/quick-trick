@@ -358,14 +358,15 @@ namespace Game.Core
 
         private bool OnRail(TrackObject rail) => Math.Abs(rail.X - X) < rail.Half + cfg.RailCatch;
 
-        private bool OnRamp(TrackObject ramp, double slack = 0) =>
-            Distance >= ramp.Z - cfg.RampLength && Math.Abs(ramp.X - X) < ramp.Half + cfg.RiderHalf + slack;
+        private bool OnRamp(TrackObject ramp, double slack = 0, double ahead = 0) =>
+            Distance + ahead >= ramp.Z - cfg.RampLength && Math.Abs(ramp.X - X) < ramp.Half + cfg.RiderHalf + slack;
 
         /// <summary>The ramp whose surface is below the rider, or null. A rider who comes down there is on it.</summary>
-        public TrackObject? RampUnder()
+        /// <param name="ahead">Also finds a ramp whose front end is up to this many metres ahead: the board's nose reaches it before the rider does.</param>
+        public TrackObject? RampUnder(double ahead = 0)
         {
             foreach (TrackObject o in objects)
-                if (o.Type == ObjectType.Ramp && o.Z > Distance && OnRamp(o)) return o;
+                if (o.Type == ObjectType.Ramp && o.Z > Distance && OnRamp(o, 0, ahead)) return o;
             return null;
         }
 

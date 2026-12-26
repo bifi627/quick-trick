@@ -20,7 +20,7 @@ public sealed class TrackView : MonoBehaviour
 
     // The rules know the rider and an obstacle as points along the track. Drawn this much further on, plus half its own
     // depth, an obstacle's front face meets the board's nose at the moment the rules call a crash.
-    private const float BoardNose = 0.75f;
+    public const float BoardNose = 0.75f;
     private const float RailStart = 0.2f, RailRisePerAirSecond = 0.7f, RailThickness = 0.12f;
     private const float RailPostFirst = 0.4f, RailPostGap = 2.4f; // metres
 
