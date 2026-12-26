@@ -117,7 +117,7 @@ public sealed class Playground : MonoBehaviour
     private double start; // metres on the track where the rules' ride began
     private double aside; // -1 to 1: where the rider was held. A rail on the way to another place would pull them to it
     private float yaw, pitch = 15f, distance = 9f; // of the camera while looking around
-    private bool shownRiding;
+    private VisualElement menu, pauseScreen; // the game's, which opens with the back gesture
     private int finger = -1;
     private int counted;
     private float countedFor, slowest;
@@ -163,6 +163,7 @@ public sealed class Playground : MonoBehaviour
         // The menu stands where the game has its numbers. The word for each landing stays.
         VisualElement game = FindAnyObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement;
         foreach (string name in new[] { "hearts", "score", "numbers", "pause", "speed-open", "speed-menu" }) game.Q(name).style.display = DisplayStyle.None;
+        pauseScreen = game.Q("pause-screen");
 
         VisualElement root = GetComponent<UIDocument>().rootVisualElement;
         root.style.fontSize = 34;
@@ -174,7 +175,7 @@ public sealed class Playground : MonoBehaviour
         root.RegisterCallback<PointerCancelEvent>(e => { if (e.pointerId == finger) finger = -1; });
 
         // All at the top: the lower part of the screen steers, as in the game. A finger that comes down on a panel is not the run's.
-        var menu = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, top = 110, left = 24, right = 24 } };
+        menu = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, top = 110, left = 24, right = 24 } };
         root.Add(menu);
         VisualElement top = Panel(menu), controls = Panel(menu), looks = Panel(menu);
         looks.style.display = DisplayStyle.None;
@@ -187,6 +188,7 @@ public sealed class Playground : MonoBehaviour
         top.Add(new Button(() => looks.style.display = looks.style.display == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None) { text = "Looks" });
         top.Add(new Button(Back) { text = "Back" });
         options.Clear();
+        ExtendBack();
         AddVariants();
         AddFeatures();
         foreach (Option option in options)
@@ -269,6 +271,18 @@ public sealed class Playground : MonoBehaviour
         else for (int i = 0; i < mine.Length; i++) options[i].Show(mine[i]);
     }
 
+    /// <summary>The game ends its slope a little behind the rider, where only the camera of this test looks.</summary>
+    private static void ExtendBack()
+    {
+        Transform beside = GameObject.Find("/Beside").transform, ground = FindAnyObjectByType<GroundView>().transform;
+        Instantiate(beside.GetChild(0), beside, false).localPosition = Vector3.back * (beside.GetChild(1).localPosition.z - beside.GetChild(0).localPosition.z);
+        var more = new GameObject("Ground behind", typeof(MeshFilter), typeof(MeshRenderer)).transform;
+        more.SetParent(ground, false);
+        more.localPosition = Vector3.back * 10f; // the length of Unity's plane
+        more.GetComponent<MeshFilter>().sharedMesh = ground.GetComponent<MeshFilter>().sharedMesh;
+        more.GetComponent<Renderer>().sharedMaterial = ground.GetComponent<Renderer>().sharedMaterial;
+    }
+
     private void AddVariants()
     {
         foreach (Variants one in FindObjectsByType<Variants>(FindObjectsInactive.Include).OrderBy(v => v.name))
@@ -298,7 +312,7 @@ public sealed class Playground : MonoBehaviour
         Add("Shadows up to", new[] { 50f, 100f }, () => quality.shadowDistance, v => quality.shadowDistance = v, v => $"{v} m");
         Add("Smooth edges", new[] { 1f, 2f, 4f }, () => quality.msaaSampleCount, v => quality.msaaSampleCount = (int)v, v => v == 1f ? "off" : $"{v}x"); // samples per pixel at an edge
         Add("Resolution", new[] { 0.6f, 0.8f, 1f }, () => quality.renderScale, v => quality.renderScale = v, v => $"{v * 100f:0} %");
-        Switch("Wider when fast", () => speedFeel.strength.view > 0f, on => speedFeel.strength.view = on ? 1f : 0f);
+        Add("Wider when fast", new[] { 0f, 1f }, () => speedFeel.strength.view, v => speedFeel.strength.view = v, v => v == 0f ? "off" : $"{v * 100f:0} %");
 
         effects.Clear();
         effects.AddRange(FindAnyObjectByType<Volume>().profile.components); // the profile is a copy, as with the quality above
@@ -315,7 +329,8 @@ public sealed class Playground : MonoBehaviour
     {
         aside = runner.Sim.X;
         runner.Paused = !riding;
-        shownRiding = brain.enabled = riding;
+        AudioListener.pause = !riding; // or a rail's scrape would go on
+        brain.enabled = riding;
         ridePanel.style.display = riding ? DisplayStyle.Flex : DisplayStyle.None;
         lookPanel.style.display = riding ? DisplayStyle.None : DisplayStyle.Flex;
         mode.text = riding ? "Stop and look around" : "Ride";
@@ -341,8 +356,12 @@ public sealed class Playground : MonoBehaviour
     private void LateUpdate()
     {
         if (runner.Waiting) { Back(); return; } // the back gesture opens the game's pause, and ABORT RUN there leads here
-        if (Riding != shownRiding) Ride(Riding); // or the pause has held the ride or let it go on
-        if (!Riding)
+        // While that is open, this one is gone: it lies over the game's and would take its taps.
+        bool pause = pauseScreen.ClassListContains("show");
+        VisualElement root = menu.parent;
+        if (pause) finger = -1; // a hidden element does not hear that it is lifted
+        root.style.display = pause ? DisplayStyle.None : DisplayStyle.Flex;
+        if (!Riding && !pause)
         {
             Quaternion turn = Quaternion.Euler(pitch, yaw, 0f);
             cam.transform.SetPositionAndRotation(rider.position + Vector3.up - turn * Vector3.forward * distance, turn);

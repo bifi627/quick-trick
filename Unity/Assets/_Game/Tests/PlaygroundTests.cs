@@ -31,23 +31,23 @@ public sealed class PlaygroundTests
         VisualElement root = playground.GetComponent<UIDocument>().rootVisualElement;
         Button Named(string label) => root.Query<Button>().Where(b => b.text.StartsWith(label + ": ")).First();
         Assert.That(Shown("Rider look"), Is.EqualTo(new[] { "man" }), "starts with what the game has");
-        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest" }), "on both stretches of scenery");
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest", "forest" }), "on both stretches of scenery and the one behind the rider");
         Assert.That(Shown("Light and sky"), Is.EqualTo(new[] { "Day" }));
         Assert.That(Named("Smooth edges").text, Is.EqualTo("Smooth edges: 4x"), "read from the game's own settings");
 
         Press(Named("Forest"));
         Press(Named("Fog"));
-        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "some trees", "some trees" }));
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "some trees", "some trees", "some trees" }));
         playground.Compare();
-        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest" }), "the game as it is");
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest", "forest" }), "the game as it is");
         Assert.That(RenderSettings.fog);
         Press(Named("Light and sky"));
         playground.Compare();
-        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "some trees", "some trees" }), "back to what was chosen");
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "some trees", "some trees", "some trees" }), "back to what was chosen");
         Assert.That(Shown("Light and sky"), Is.EqualTo(new[] { "evening" }), "and to what was picked while the game was shown");
         Assert.That(RenderSettings.fog, Is.False);
         playground.ShowGame();
-        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest" }));
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest", "forest" }));
 
         Button[] options = root.Query<Button>().Where(b => b.text.Contains(": ")).ToList().ToArray();
         Assert.That(options.Length, Is.GreaterThanOrEqualTo(Object.FindObjectsByType<Variants>().Length + 10));
@@ -63,6 +63,7 @@ public sealed class PlaygroundTests
     [UnityTest]
     public IEnumerator Back_leads_to_a_normal_game_without_a_trace_of_the_test()
     {
+        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single); // closes the test another test has left open
         var settings = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
         yield return Open();
         Assert.That(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline, Is.Not.SameAs(settings), "the switches change a copy");
@@ -87,13 +88,34 @@ public sealed class PlaygroundTests
     }
 
     [UnityTest]
-    public IEnumerator Aborting_the_ride_in_the_games_pause_leaves_the_test_too()
+    public IEnumerator The_games_pause_can_be_used_and_aborting_there_leaves_the_test_too()
     {
         yield return Open();
+        VisualElement game = Object.FindAnyObjectByType<PauseScreen>().GetComponent<UIDocument>().rootVisualElement;
+        Button Reachable(string name)
+        {
+            Button button = game.Q<Button>(name);
+            Assert.That(game.panel.Pick(button.worldBound.center), Is.SameAs(button), name + " gets the taps");
+            return button;
+        }
         Object.FindAnyObjectByType<PauseScreen>().Back(); // the back gesture
-        yield return null;
+        for (int i = 0; i < 3; i++) yield return null; // laid out
         Assert.That(playground.Riding, Is.False);
-        Object.FindAnyObjectByType<MenuPages>().Home(); // ABORT RUN
+        Press(Reachable("resume"));
+        yield return new WaitForSecondsRealtime(3.2f);
+        Assert.That(playground.Riding && !AudioListener.pause);
+        VisualElement test = playground.GetComponent<UIDocument>().rootVisualElement;
+        Button hold = test.Query<Button>().Where(b => b.text == "Stop and look around").First();
+        Assert.That(test.panel.Pick(hold.worldBound.center), Is.SameAs(hold), "the test's menu is back");
+        Press(hold);
+        Assert.That(AudioListener.pause, "silent while held");
+        Press(hold);
+        Assert.That(playground.Riding && !AudioListener.pause);
+
+        Object.FindAnyObjectByType<PauseScreen>().Back();
+        for (int i = 0; i < 3; i++) yield return null;
+        Press(Reachable("abort"));
+        Press(Reachable("abort")); // asks once
         yield return null;
         yield return null;
         yield return null;
