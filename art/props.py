@@ -434,7 +434,7 @@ def pole(material):
 
 
 def snowboard(material):
-    """As long as the board of the game (Rider.prefab), but narrower and with both ends bent up. Origin: under its middle, on the snow.
+    """Reaches as far as TrackView.BoardNose to both sides, where the game lays it on a ramp. Both ends are bent up. Origin: under its middle, on the snow.
     The two bindings are where the feet go."""
     m, half, steps = Model("snowboard"), 0.75, 10
     # From tail to nose: how far along, half the width, how high the end is bent up.
