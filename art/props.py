@@ -50,17 +50,6 @@ def save_image(name, size, colour):
     return image
 
 
-def ground_texture():
-    """The game's ground of today: one line across and eight grooves along (GroundView.GroundTexture, Snow.asset). Covers 2 x 2 m."""
-    size, ground, lines = 128, (0.93, 0.95, 0.98), (0.76, 0.83, 0.92)
-
-    def colour(x, y):
-        groove = 0.35 * (0.5 - 0.5 * math.cos(x * 8 / size * math.tau))
-        t = max(groove, min(1, max(0, 1.5 - abs(y - size / 2) / 6)))
-        return [a + (b - a) * t for a, b in zip(ground, lines)]
-    save_image("ground", size, colour)
-
-
 def palette_material():
     size = CELLS * 8
     cell = lambda x, y: y // 8 * CELLS + x // 8
@@ -503,7 +492,6 @@ if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     os.makedirs(OUT, exist_ok=True)
     props = build_all()
-    ground_texture()
     steady_files()
     for prop in props.values():
         export(prop)

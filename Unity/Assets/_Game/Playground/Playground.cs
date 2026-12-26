@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Game.Core;
+using Unity.Cinemachine;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -10,47 +11,60 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// Drives the test scene for the art: the game's own rider, movement and tricks on the stretch of track, which repeats for ever. Nothing ends the
-/// ride, and it can be held at any moment, also in the middle of a trick, to look around.
-/// The menu "Looks" has a button for each graphics feature and for each object with <see cref="Variants"/>.
+/// The art test: a menu on top of the running game. It starts a ride on a fixed track that repeats for ever, drawn by the game itself. Nothing ends
+/// the ride, and it can be held at any moment, also in the middle of a trick, to look around.
+/// The menu "Looks" has a button for each graphics feature and for each part of the game with <see cref="Variants"/>. What the game has now is read
+/// from it, so nothing here has to follow a change of the game.
+/// The scene with this is loaded beside the game's by TEST, "Art test" (<see cref="SpeedMenu"/>). "Back" loads the game anew.
 /// Not in the release: the assembly is compiled only for the editor and with QT_TEST, and the scene is only in the build profile Android Test.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
 public sealed class Playground : MonoBehaviour
 {
-    [SerializeField] private GameRunner runner;
-    [SerializeField] private RiderView riderView;
-    [SerializeField] private SpeedFeel speedFeel;
-    [SerializeField] private Transform stretch;
-    [SerializeField] private Camera cam;
-    [Tooltip("Post-processing: effects on the finished picture. Each one gets a button.")]
-    [SerializeField] private Volume volume;
-    [Tooltip("Metres after which the stretch starts again. Copies stand before and behind it, so the seam is not seen.")]
-    [SerializeField] private float length = 200f;
-
-    // ponytail: the numbers of FeelView and Follow Camera in Game.unity, copied. Move them to a shared asset if they drift apart.
-    private static readonly Vector3 RideOffset = new Vector3(0f, 6f, -8f);
-    private const float RidePitch = 17f, RideView = 70f, RushZoom = 14f, RushCloser = 0.18f;
+    /// <summary>Metres after which the track starts again.</summary>
+    private const float Lap = 200f;
     // The way to a place that nobody sees: longer than any jump, and than a rail when slow.
     private const float RideInSeconds = 2.7f, RideInMetres = 25f;
 
     /// <summary>Metres per second.</summary>
     public float Speed { get; private set; } = 25f;
     public bool Riding => !runner.Paused;
-    /// <summary>Metres from the start of the stretch.</summary>
-    public float Place => Mathf.Repeat((float)start + rider.position.z, length);
+    /// <summary>Metres from the start of the track.</summary>
+    public float Place => Mathf.Repeat((float)start + rider.position.z, Lap);
 
-    /// <summary>The stretch over and over. The rules count their metres from where the ride starts, which is <c>start</c> on the stretch.</summary>
+    /// <summary>One of everything, and the things that are hard to tell apart next to each other. Places in metres from the middle and from the start.</summary>
+    private static IEnumerable<TrackObject> Track(GameConfig config, double across)
+    {
+        TrackObject At(ObjectType type, double x, double z, double half, double air = 0, double length = 0) => new TrackObject(type, x / across, z, half, air, length: length);
+        TrackObject Ramp(RampDef size, double x, double z) => At(ObjectType.Ramp, x, z, size.Half, size.Air);
+        TrackObject Rail(double x, double z, double length) => At(ObjectType.Rail, x, z, config.RailHalf, config.RailAir(length), length);
+        yield return Ramp(config.MediumRamp, 0, 18);
+        yield return Ramp(config.SmallRamp, -2, 62);
+        yield return Ramp(config.LargeRamp, 1.8, 62);
+        yield return Ramp(config.SmallRamp, 0, 130);
+        yield return Ramp(config.LargeRamp, 1.2, 174);
+        yield return Rail(0.4, 90, 20);
+        yield return Rail(-1.8, 150, 14);
+        yield return At(ObjectType.Barrier, -2, 138, 1.8 / across);
+        foreach (var (x, z) in new[] { (2.2, 24), (0.6, 38), (0, 72), (-2.4, 96), (1.2, 142), (-2.8, 187), (3.2, 192) }) yield return At(ObjectType.Rock, x, z, config.RockHalf);
+        foreach (var (x, z) in new[] { (-3, 8), (-1.68, 30), (2.48, 78), (-2.8, 82), (3, 102), (2, 156), (-1, 180) }) yield return At(ObjectType.Tree, x, z, config.TreeHalf);
+        for (int i = 0; i < 5; i++)
+        {
+            yield return At(ObjectType.Coin, -1.2 + 0.6 * i, 44 + 2.4 * i, config.CoinHalf);
+            yield return At(ObjectType.Coin, 0.4 - 0.4 * i, 114 + 2.4 * i, config.CoinHalf);
+        }
+    }
+
+    /// <summary>The track over and over. The rules count their metres from where the ride starts, which is <c>start</c> on the track.</summary>
     private sealed class Loop : ITrackSource
     {
         private readonly TrackObject[] pieces;
-        private readonly double length, start;
+        private readonly double start;
         private int next;
 
-        public Loop(IEnumerable<TrackObject> pieces, double length, double start)
+        public Loop(IEnumerable<TrackObject> pieces, double start)
         {
             this.pieces = pieces.OrderBy(piece => piece.Z).ToArray();
-            this.length = length;
             this.start = start;
         }
 
@@ -59,7 +73,7 @@ public sealed class Playground : MonoBehaviour
             for (; ; next++)
             {
                 TrackObject o = pieces[next % pieces.Length];
-                double z = o.Z + next / pieces.Length * length - start;
+                double z = o.Z + next / pieces.Length * Lap - start;
                 if (z > upTo) return;
                 if (z > 0) into.Add(new TrackObject(o.Type, o.X, z, o.Half, o.Air, length: o.Length));
             }
@@ -71,7 +85,7 @@ public sealed class Playground : MonoBehaviour
     {
         public string Label;
         public string[] Values;
-        public int Ours, Today; // values
+        public int Today; // the value the game has
         public Action<int> Set;
         public Button Button;
         public int Shown { get; private set; }
@@ -89,30 +103,39 @@ public sealed class Playground : MonoBehaviour
     private ProfilerRecorder mainThread, renderThread, graphicsChip;
     private VisualElement lookPanel, ridePanel;
     private Button mode, compare;
-    private int[] chosen; // the value of each option, while the game of today is shown
+    private int[] chosen; // the value of each option, while the game as it is is shown
     private Slider place;
     private Label frames;
     private UniversalRenderPipelineAsset quality;
     private RenderPipelineAsset qualityBefore;
+    private GameRunner runner;
+    private SpeedFeel speedFeel;
+    private Camera cam;
+    private CinemachineBrain brain; // moves the camera while riding
     private readonly RunRules rules = new RunRules(heartLoss: false) { Crashes = false };
     private Transform rider;
-    private Transform[] copies;
-    private TrackObject[] track;
-    private double start; // metres on the stretch where the rules' ride began
+    private double start; // metres on the track where the rules' ride began
     private double aside; // -1 to 1: where the rider was held. A rail on the way to another place would pull them to it
     private float yaw, pitch = 15f, distance = 9f; // of the camera while looking around
-    private bool widens = true;
+    private VisualElement menu, popup; // popup: the game's word for a landing
+    private VisualElement pauseScreen; // the game's, which opens with the back gesture
     private int finger = -1;
     private int counted;
     private float countedFor, slowest;
 
     private void Awake()
     {
-        rider = riderView.transform;
-        riderView.FacesCamera = false;
-        riderView.faceSeconds = 0f;
-        track = ReadTrack().ToArray();
-        copies = new[] { stretch, Instantiate(stretch), Instantiate(stretch), Instantiate(stretch) };
+        runner = FindAnyObjectByType<GameRunner>();
+        if (!runner) // Play was pressed in this scene
+        {
+            Debug.LogError("The art test runs on top of the game: open Game.unity, press Play, then TEST and \"Art test\".");
+            enabled = false;
+            return;
+        }
+        rider = FindAnyObjectByType<RiderView>().transform;
+        speedFeel = FindAnyObjectByType<SpeedFeel>();
+        cam = Camera.main;
+        brain = cam.GetComponent<CinemachineBrain>();
 
         // The switches change a copy, or the editor would write them into the project's asset.
         qualityBefore = QualitySettings.renderPipeline;
@@ -120,23 +143,29 @@ public sealed class Playground : MonoBehaviour
         QualitySettings.renderPipeline = quality;
     }
 
-    private void OnDestroy() => QualitySettings.renderPipeline = qualityBefore;
+    private void OnDestroy()
+    {
+        if (quality) QualitySettings.renderPipeline = qualityBefore;
+    }
 
     private void OnDisable()
     {
         mainThread.Dispose();
         renderThread.Dispose();
         graphicsChip.Dispose();
-        runner.OnPauseButton = null;
-        Time.timeScale = 1f; // global: must not outlive this scene
     }
 
-    // Start and not Awake: by now the runner has set up its own run, which this one replaces.
     private void Start()
     {
         mainThread = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Main Thread Frame Time", 30);
         renderThread = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Render Thread Frame Time", 30);
         graphicsChip = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GPU Frame Time", 30);
+
+        // The menu stands where the game has its numbers. The word for each landing stays.
+        VisualElement game = FindAnyObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement;
+        foreach (string name in new[] { "hearts", "score", "numbers", "pause", "speed-open", "speed-menu" }) game.Q(name).style.display = DisplayStyle.None;
+        pauseScreen = game.Q("pause-screen");
+        popup = game.Q("popup");
 
         VisualElement root = GetComponent<UIDocument>().rootVisualElement;
         root.style.fontSize = 34;
@@ -148,7 +177,7 @@ public sealed class Playground : MonoBehaviour
         root.RegisterCallback<PointerCancelEvent>(e => { if (e.pointerId == finger) finger = -1; });
 
         // All at the top: the lower part of the screen steers, as in the game. A finger that comes down on a panel is not the run's.
-        var menu = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, top = 110, left = 24, right = 24 } };
+        menu = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, top = 110, left = 24, right = 24 } };
         root.Add(menu);
         VisualElement top = Panel(menu), controls = Panel(menu), looks = Panel(menu);
         looks.style.display = DisplayStyle.None;
@@ -159,10 +188,9 @@ public sealed class Playground : MonoBehaviour
         compare = new Button(Compare);
         top.Add(compare);
         top.Add(new Button(() => looks.style.display = looks.style.display == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None) { text = "Looks" });
-#if !UNITY_EDITOR // the editor opens this scene directly
-        top.Add(new Button(() => SceneManager.LoadScene(0)) { text = "Back" });
-#endif
+        top.Add(new Button(Back) { text = "Back" });
         options.Clear();
+        ExtendBack();
         AddVariants();
         AddFeatures();
         foreach (Option option in options)
@@ -170,18 +198,18 @@ public sealed class Playground : MonoBehaviour
             option.Button = new Button(() =>
             {
                 option.Show((option.Shown + 1) % option.Values.Length);
-                if (chosen != null) chosen[options.IndexOf(option)] = option.Shown; // picked while the game of today is shown
+                if (chosen != null) chosen[options.IndexOf(option)] = option.Shown; // picked while the game as it is is shown
             });
             looks.Add(option.Button);
         }
-        looks.Add(new Button(() => ShowAll(today: false)) { text = "RESET" });
+        looks.Add(new Button(ShowGame) { text = "RESET" });
         looks.Query<Button>().ForEach(button => button.style.width = Length.Percent(48));
-        ShowAll(today: false);
+        ShowGame();
 
         ridePanel = new VisualElement();
         Slide(ridePanel, "Speed", 5f, 60f, Speed, v => Go(Place, v), "0 'm/s'");
         lookPanel = new VisualElement();
-        place = Slide(lookPanel, "Place", 0f, length, 0f, MoveTo, "0 'm'");
+        place = Slide(lookPanel, "Place", 0f, Lap, 0f, MoveTo, "0 'm'");
         Slide(lookPanel, "Distance", 1.5f, 60f, distance, v => distance = v, "0.0 'm'");
         mode = new Button(() => Ride(!Riding));
         Button crashes = null;
@@ -205,38 +233,6 @@ public sealed class Playground : MonoBehaviour
     }
 
     /// <summary>
-    /// What the rules need to know, read from the models of the game's look, so there is one place to arrange the stretch. Coins are left out:
-    /// they do not change the ride. Places are undone the way <see cref="TrackView"/> draws them.
-    /// </summary>
-    private IEnumerable<TrackObject> ReadTrack()
-    {
-        var config = new GameConfig();
-        double across = runner.SlopeHalfWidth;
-        IEnumerable<Transform> Models(string kind) => stretch.Find($"{kind}/{Variants.TodayName}").Cast<Transform>();
-        foreach (Transform one in Models("Ramps"))
-        {
-            RampDef size = one.name.StartsWith("ramp_small") ? config.SmallRamp : one.name.StartsWith("ramp_medium") ? config.MediumRamp : config.LargeRamp;
-            yield return new TrackObject(ObjectType.Ramp, one.position.x / across, one.position.z, size.Half, size.Air);
-        }
-        foreach (Transform one in Models("Rails"))
-        {
-            Transform beam = one.Find("rail_beam"); // one metre of model, stretched
-            double metres = Math.Round(beam.forward.z * beam.localScale.z, 1);
-            yield return new TrackObject(ObjectType.Rail, one.position.x / across, one.position.z, config.RailHalf, config.RailAir(metres), length: metres);
-        }
-        foreach (Transform one in Models("Rocks"))
-            yield return new TrackObject(ObjectType.Rock, one.position.x / across, one.position.z - TrackView.BoardNose - config.RockHalf * across, config.RockHalf);
-        foreach (Transform one in Models("Trees"))
-            yield return new TrackObject(ObjectType.Tree, one.position.x / across, one.position.z - TrackView.BoardNose - config.TreeHalf * across, config.TreeHalf);
-        // The pieces side by side are one barrier: the rules make its ends round.
-        foreach (var pieces in Models("Barrier").GroupBy(one => one.position.z))
-        {
-            float left = pieces.Min(one => one.position.x - one.localScale.x / 2f), right = pieces.Max(one => one.position.x + one.localScale.x / 2f);
-            yield return new TrackObject(ObjectType.Barrier, (left + right) / 2f / across, pieces.Key - TrackView.BoardNose - 0.2, (right - left) / 2f / across);
-        }
-    }
-
-    /// <summary>
     /// Starts the ride again so that the rider is at this place now, at this speed and as far to the side as before. The rules cannot jump
     /// there, so the rider has ridden the last stretch up to it, which nobody sees. A rail on that stretch still pulls them to it.
     /// </summary>
@@ -245,36 +241,30 @@ public sealed class Playground : MonoBehaviour
         Speed = speed;
         double x = Riding ? runner.Sim.X : aside;
         int steps = Mathf.CeilToInt(Mathf.Max(RideInSeconds, RideInMetres / speed) / (float)Simulation.FixedStepSeconds);
-        start = Mathf.Repeat(place - speed * steps * (float)Simulation.FixedStepSeconds, length);
+        start = Mathf.Repeat(place - speed * steps * (float)Simulation.FixedStepSeconds, Lap);
         bool crashes = rules.Crashes;
         rules.Crashes = false; // or the way there could end at a rock
-        runner.StartTrial(new Loop(track, length, start), new GameConfig { BaseSpeed = speed, MaxSpeed = speed, SpeedGain = 0, LateGain = 0, LevelInterval = double.MaxValue }, rules, x, steps);
+        var config = new GameConfig { BaseSpeed = speed, MaxSpeed = speed, SpeedGain = 0, LateGain = 0, LevelInterval = double.MaxValue, DespawnBehind = 60 }; // what was passed is still there for the look back
+        runner.StartTrial(new Loop(Track(config, runner.SlopeHalfWidth), start), config, rules, x, steps);
         rules.Crashes = crashes;
-        MoveStretch();
     }
 
-    /// <summary>One copy behind the rider and two ahead. A lap moves only the copy that was passed.</summary>
-    private void MoveStretch()
-    {
-        int lap = Mathf.FloorToInt(((float)start + rider.position.z) / length);
-        for (int i = 0; i < copies.Length; i++)
-            copies[i].position = Vector3.forward * (length * (i + copies.Length * Mathf.CeilToInt((lap - 1f - i) / copies.Length)) - (float)start);
-    }
+    private void Back() => SceneManager.LoadScene("Game");
 
-    /// <summary>The whole scene as the game looks now, or as we plan it.</summary>
-    public void ShowAll(bool today)
+    /// <summary>Everything as the game has it.</summary>
+    public void ShowGame()
     {
-        foreach (Option option in options) option.Show(today ? option.Today : option.Ours);
+        foreach (Option option in options) option.Show(option.Today);
         chosen = null;
-        compare.text = "Show today";
+        compare.text = "Show game";
     }
 
-    /// <summary>Back and forth between the game of today and what is chosen in the menu.</summary>
+    /// <summary>Back and forth between the game as it is and what is chosen in the menu.</summary>
     public void Compare()
     {
         int[] mine = chosen;
         int[] now = options.Select(option => option.Shown).ToArray();
-        ShowAll(today: true);
+        ShowGame();
         if (mine == null)
         {
             chosen = now;
@@ -283,40 +273,55 @@ public sealed class Playground : MonoBehaviour
         else for (int i = 0; i < mine.Length; i++) options[i].Show(mine[i]);
     }
 
-    /// <summary>One button per name. The copies of the stretch have the same names, so they change together.</summary>
+    /// <summary>The game ends its slope a little behind the rider, where only the camera of this test looks.</summary>
+    private static void ExtendBack()
+    {
+        Transform beside = GameObject.Find("/Beside").transform, ground = FindAnyObjectByType<GroundView>().transform;
+        Instantiate(beside.GetChild(0), beside, false).localPosition = Vector3.back * (beside.GetChild(1).localPosition.z - beside.GetChild(0).localPosition.z);
+        var more = new GameObject("Ground behind", typeof(MeshFilter), typeof(MeshRenderer)).transform;
+        more.SetParent(ground, false);
+        more.localPosition = Vector3.back * 10f; // the length of Unity's plane
+        more.GetComponent<MeshFilter>().sharedMesh = ground.GetComponent<MeshFilter>().sharedMesh;
+        more.GetComponent<Renderer>().sharedMaterial = ground.GetComponent<Renderer>().sharedMaterial;
+    }
+
     private void AddVariants()
     {
-        foreach (var same in FindObjectsByType<Variants>(FindObjectsInactive.Include).GroupBy(v => v.name).OrderBy(g => g.Key))
+        foreach (Variants one in FindObjectsByType<Variants>(FindObjectsInactive.Include).OrderBy(v => v.name))
         {
-            Variants[] all = same.ToArray();
-            options.Add(new Option { Label = same.Key, Values = all[0].Names, Today = all[0].Today, Set = i => { foreach (Variants one in all) one.Show(i); } });
+            one.Join();
+            options.Add(new Option { Label = one.name, Values = one.Names, Set = one.Show });
         }
     }
 
     private void AddFeatures()
     {
-        void Add(string label, string[] values, int today, Action<int> set) =>
-            options.Add(new Option { Label = label, Values = values, Ours = today, Today = today, Set = set });
-        string[] offOn = { "off", "on" };
+        // What the game has now is the value to start from. One that is not in the list is put before it.
+        void Add(string label, float[] values, Func<float> get, Action<float> set, Func<float, string> text)
+        {
+            if (!values.Contains(get())) values = values.Prepend(get()).ToArray();
+            options.Add(new Option { Label = label, Values = values.Select(text).ToArray(), Today = Array.IndexOf(values, get()), Set = i => set(values[i]) });
+        }
+        void Switch(string label, Func<bool> get, Action<bool> set) => Add(label, new[] { 0f, 1f }, () => get() ? 1f : 0f, v => set(v > 0f), v => v > 0f ? "on" : "off");
 
         Light[] suns = FindObjectsByType<Light>(FindObjectsInactive.Include);
-        Add("Fog", offOn, 1, i => RenderSettings.fog = i == 1);
-        Add("Shadows", new[] { "off", "1024", "2048", "4096" }, 3, i => // pixels across the picture the sun takes of the scene
+        Switch("Fog", () => RenderSettings.fog, on => RenderSettings.fog = on);
+        Add("Shadows", new[] { 0f, 1024f, 2048f, 4096f }, () => quality.mainLightShadowmapResolution, v => // pixels across the picture the sun takes of the scene
         {
-            foreach (Light sun in suns) sun.shadows = i == 0 ? LightShadows.None : LightShadows.Soft;
-            if (i > 0) quality.mainLightShadowmapResolution = 512 << i;
-        });
-        Add("Shadows up to", new[] { "50 m", "100 m" }, 1, i => quality.shadowDistance = 50 << i);
-        Add("Smooth edges", new[] { "off", "2x", "4x" }, 2, i => quality.msaaSampleCount = 1 << i); // samples per pixel at an edge
-        Add("Resolution", new[] { "80 %", "100 %", "60 %" }, 1, i => quality.renderScale = new[] { 0.8f, 1f, 0.6f }[i]);
-        Add("Wider when fast", offOn, 1, i => widens = i == 1);
+            foreach (Light sun in suns) sun.shadows = v == 0f ? LightShadows.None : LightShadows.Soft;
+            if (v > 0f) quality.mainLightShadowmapResolution = (int)v;
+        }, v => v == 0f ? "off" : $"{v}");
+        Add("Shadows up to", new[] { 50f, 100f }, () => quality.shadowDistance, v => quality.shadowDistance = v, v => $"{v} m");
+        Add("Smooth edges", new[] { 1f, 2f, 4f }, () => quality.msaaSampleCount, v => quality.msaaSampleCount = (int)v, v => v == 1f ? "off" : $"{v}x"); // samples per pixel at an edge
+        Add("Resolution", new[] { 0.6f, 0.8f, 1f }, () => quality.renderScale, v => quality.renderScale = v, v => $"{v * 100f:0} %");
+        Add("Wider when fast", new[] { 0f, 1f }, () => speedFeel.strength.view, v => speedFeel.strength.view = v, v => v == 0f ? "off" : $"{v * 100f:0} %");
 
         effects.Clear();
-        effects.AddRange(volume.profile.components); // the profile is a copy, as with the quality above
-        foreach (VolumeComponent effect in effects) // the game has those that are ticked in the asset
-            Add(effect.name.Replace("(Clone)", ""), offOn, effect.active ? 1 : 0, i =>
+        effects.AddRange(FindAnyObjectByType<Volume>().profile.components); // the profile is a copy, as with the quality above
+        foreach (VolumeComponent effect in effects)
+            Switch(effect.name.Replace("(Clone)", ""), () => effect.active, on =>
             {
-                effect.active = i == 1;
+                effect.active = on;
                 // Without any effect the camera skips the extra step, which costs time even if it changes nothing.
                 cam.GetUniversalAdditionalCameraData().renderPostProcessing = effects.Any(e => e.active);
             });
@@ -326,7 +331,9 @@ public sealed class Playground : MonoBehaviour
     {
         aside = runner.Sim.X;
         runner.Paused = !riding;
-        Time.timeScale = riding ? 1f : 0f; // in the game FeelView does this
+        AudioListener.pause = !riding; // or a rail's scrape would go on
+        brain.enabled = riding;
+        popup.style.visibility = riding ? Visibility.Visible : Visibility.Hidden; // it would stay over the rider
         ridePanel.style.display = riding ? DisplayStyle.Flex : DisplayStyle.None;
         lookPanel.style.display = riding ? DisplayStyle.None : DisplayStyle.Flex;
         mode.text = riding ? "Stop and look around" : "Ride";
@@ -351,15 +358,17 @@ public sealed class Playground : MonoBehaviour
     // LateUpdate: after GameRunner.Update has placed the rider.
     private void LateUpdate()
     {
-        MoveStretch();
-
-        // The faster, the wider and closer, as FeelView does it.
-        float rush = Riding && widens ? speedFeel.Rush : 0f;
-        cam.fieldOfView = RideView + rush * RushZoom;
-        Quaternion turn = Quaternion.Euler(Riding ? RidePitch : pitch, Riding ? 0f : yaw, 0f);
-        cam.transform.SetPositionAndRotation(
-            Riding ? rider.position + RideOffset * (1f - rush * RushCloser) : rider.position + Vector3.up - turn * Vector3.forward * distance, turn);
-
+        if (runner.Waiting) { Back(); return; } // the back gesture opens the game's pause, and ABORT RUN there leads here
+        // While that is open, this one is gone: it lies over the game's and would take its taps.
+        bool pause = pauseScreen.ClassListContains("show");
+        VisualElement root = menu.parent;
+        if (pause) finger = -1; // a hidden element does not hear that it is lifted
+        root.style.display = pause ? DisplayStyle.None : DisplayStyle.Flex;
+        if (!Riding && !pause)
+        {
+            Quaternion turn = Quaternion.Euler(pitch, yaw, 0f);
+            cam.transform.SetPositionAndRotation(rider.position + Vector3.up - turn * Vector3.forward * distance, turn);
+        }
         CountFrames(Time.unscaledDeltaTime);
     }
 

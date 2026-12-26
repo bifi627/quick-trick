@@ -75,6 +75,9 @@ public sealed class RiderView : MonoBehaviour
     /// <summary>True on the landing page: the rider stands with their face to the camera instead of the track.</summary>
     public bool FacesCamera { get; set; } = true;
 
+    /// <summary>The hips, with the torso and the arms below them: empty objects that this turns, for the skeleton to follow.</summary>
+    public Transform Joints => hips;
+
     /// <summary>How far the rider has turned: 0 is the track, 1 the camera.</summary>
     public float Facing => Mathf.SmoothStep(0f, 1f, facing);
 
@@ -106,7 +109,7 @@ public sealed class RiderView : MonoBehaviour
         {
             shownRun = sim;
             reaction = Reaction.None;
-            // Only the art test scene starts anywhere but on the ground, and there time may stand still, so nothing would ease into the pose.
+            // Only the art test starts anywhere but on the ground, and there time may stand still, so nothing would ease into the pose.
             pose = sim.State == RiderState.Ground ? Ride : Target(sim);
             lift = sim.State == RiderState.Air ? 1f : 0f;
             wasHit = false;
@@ -190,7 +193,7 @@ public sealed class RiderView : MonoBehaviour
     private void Tilt(Simulation sim)
     {
         float dt = Time.deltaTime;
-        // While time stands still only the slope counts: the art test scene puts a held rider on a ramp.
+        // While time stands still only the slope counts: the art test puts a held rider on a ramp.
         Vector3 speed = dt > 0f ? (rider.position - lastPosition) / dt : Vector3.zero;
         lastPosition = rider.position;
 
