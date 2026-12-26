@@ -1,0 +1,39 @@
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>
+/// Import settings for what art/build.sh puts into the Models folder. Set once, when a file is new; from then on its .meta file counts.
+/// </summary>
+public sealed class ModelsImporter : AssetPostprocessor
+{
+    private const string Folder = "Assets/_Game/Models/";
+
+    private bool IsNew => assetPath.StartsWith(Folder) && assetImporter.importSettingsMissing;
+
+    private void OnPreprocessModel()
+    {
+        if (!IsNew) return;
+        var importer = (ModelImporter)assetImporter;
+        importer.animationType = ModelImporterAnimationType.None;
+        importer.importAnimation = importer.importCameras = importer.importLights = importer.importBlendShapes = false;
+        // All models share one material, so the phone draws them without switching.
+        importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Palette"), AssetDatabase.LoadAssetAtPath<Material>(Folder + "Palette.mat"));
+    }
+
+    private void OnPreprocessTexture()
+    {
+        if (!IsNew) return;
+        var importer = (TextureImporter)assetImporter;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        if (assetPath.EndsWith("palette.png")) // one cell per colour: nothing may mix two cells
+        {
+            importer.mipmapEnabled = false;
+            importer.filterMode = FilterMode.Point;
+        }
+        else
+        {
+            importer.filterMode = FilterMode.Trilinear;
+            importer.anisoLevel = 8;
+        }
+    }
+}

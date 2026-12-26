@@ -6,6 +6,7 @@
 *.md      text
 *.yml     text
 *.yaml    text
+*.sh      text eol=lf
 
 # Unity text assets: keep line endings stable. They are YAML, but merge badly by hand.
 *.meta          text eol=lf
