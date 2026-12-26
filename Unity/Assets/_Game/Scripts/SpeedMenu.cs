@@ -42,6 +42,9 @@ public sealed class SpeedMenu : MonoBehaviour
         Effect("Kick every 500 m", () => s.kick, v => s.kick = v);
         Row("Start speed as at", new[] { 0f, 1000f, 2000f, 3000f }, m => $"{m:0} m", () => runner.StartMetres,
             v => runner.StartMetres = v);
+#if QT_TEST // the scene is only in the build profile "Android Test"; in the editor open it from the Project window
+        panel.Add(new Button(() => UnityEngine.SceneManagement.SceneManager.LoadScene("Playground")) { text = "Art test scene" });
+#endif
         panel.Add(new Button(() => Show(false)) { name = "speed-close", text = "PLAY" });
         startBefore = runner.StartMetres;
         Show(false);
