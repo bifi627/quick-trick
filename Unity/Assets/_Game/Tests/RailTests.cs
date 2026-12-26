@@ -36,7 +36,7 @@ public sealed class RailTests
         yield return new WaitForEndOfFrame();
         Assert.That(rider.position.y, Is.EqualTo(TrackView.RailTop(rail, rider.position.z)).Within(0.03f), "the board is on the rail");
         // Asked of the drawn beam itself, so the rider and the picture cannot drift apart.
-        Bounds beam = GameObject.Find("Rail(Clone)").GetComponent<Renderer>().bounds;
+        Bounds beam = TrackViewTests.Drawn("rail_beam");
         Assert.That(beam.min.z, Is.EqualTo(30f).Within(0.1f));
         Assert.That(beam.max.z, Is.EqualTo(70f).Within(0.1f));
         Assert.That(beam.max.y, Is.EqualTo(TrackView.RailTop(rail, 70)).Within(0.02f));

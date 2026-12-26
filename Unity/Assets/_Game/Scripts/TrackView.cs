@@ -3,69 +3,45 @@ using Game.Core;
 using UnityEngine;
 
 /// <summary>
-/// Shows the objects the rules currently hold: one copy of a template per object, reused when the object is gone. Also the finish line of a map.
-/// Sizes come from the rules (half-widths, airtime); the templates only give mesh and colour.
+/// Shows the objects the rules currently hold as copies of the models from art/props.py, reused when the object is gone. Also the finish gate of a map.
+/// The models have the sizes of GameConfig; what the rules vary (a ramp's air, a barrier's width, a rail's length) is stretched or put together here.
 /// </summary>
 public sealed class TrackView : MonoBehaviour
 {
     [SerializeField] private GameRunner runner;
-    [Tooltip("One inactive object per type, in the order Ramp, Coin, Rock, Tree, Barrier, Rail.")]
-    [SerializeField] private GameObject[] templates;
+    [Tooltip("Small, medium, large: as GameConfig has them.")]
+    [SerializeField] private Renderer[] ramps;
+    [Tooltip("Variants, shown in turn.")]
+    [SerializeField] private Renderer[] rocks, trees;
+    [SerializeField] private Renderer coin, barrier, railBeam, railNose, railPost, finishGate;
 
     [Tooltip("Metres behind the rider up to which a passed object stays visible. More than the camera's distance.")]
     [SerializeField] private float keepBehind = 12f;
 
-    private const float RampThickness = 0.1f;
     // The rules know the rider and an obstacle as points along the track. Drawn this much further on, plus half its own
     // depth, an obstacle's front face meets the board's nose at the moment the rules call a crash.
     private const float BoardNose = 0.75f;
     private const float RailStart = 0.2f, RailRisePerAirSecond = 0.7f, RailThickness = 0.12f;
+    private const float RailPostFirst = 0.4f, RailPostGap = 2.4f; // metres
 
     /// <summary>Metres above the snow at which the board rides this rail. It climbs to its end: the higher the end, the more air, as with ramps.</summary>
     public static float RailTop(TrackObject rail, double z) =>
         Mathf.Lerp(RailStart, RailStart + RailRisePerAirSecond * (float)rail.Air, (float)((z - rail.Z) / rail.Length));
 
-    private readonly Dictionary<TrackObject, Renderer> shown = new Dictionary<TrackObject, Renderer>();
+    // A rail or a barrier is several pieces. Each comes with the pool it goes back to.
+    private readonly Dictionary<TrackObject, List<(Stack<Renderer> Pool, Renderer Piece)>> shown = new Dictionary<TrackObject, List<(Stack<Renderer>, Renderer)>>();
+    private readonly Dictionary<Renderer, Stack<Renderer>> pools = new Dictionary<Renderer, Stack<Renderer>>(); // per model
     private readonly HashSet<TrackObject> alive = new HashSet<TrackObject>();
     private readonly List<TrackObject> gone = new List<TrackObject>();
-    private Stack<Renderer>[] free;
-    private Transform finish;
-    private readonly List<Renderer> finishParts = new List<Renderer>();
+    private Renderer finish;
+    private int placed; // rocks and trees so far, so neighbours look different
 
     private const float FinishAhead = 170f; // metres before the finish line at which it appears, about where the drawn slope ends
 
     private void Awake()
     {
-        free = new Stack<Renderer>[templates.Length];
-        for (int i = 0; i < free.Length; i++) free[i] = new Stack<Renderer>();
-        BuildFinish();
-    }
-
-    /// <summary>A chequered strip across the slope at z 0, and a gate of the same pattern over it.</summary>
-    private void BuildFinish()
-    {
-        finish = new GameObject("Finish").transform;
-        finish.SetParent(transform, false);
-        var chequer = new Texture2D(2, 2) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
-        chequer.SetPixels(new[] { Color.white, Color.black, Color.black, Color.white });
-        chequer.Apply();
-        float width = 2f * runner.SlopeHalfWidth;
-        const float square = 0.5f, height = 4.5f, post = 0.25f, banner = 1f;
-        void Part(Vector3 position, Vector3 size, Vector2 face)
-        {
-            Renderer part = Create(ObjectType.Barrier); // a box
-            part.transform.SetParent(finish, false);
-            finishParts.Add(part);
-            part.transform.localPosition = position;
-            part.transform.localScale = size;
-            part.material.color = Color.white;
-            part.material.mainTexture = chequer;
-            part.material.mainTextureScale = face / (2f * square); // the texture is two squares wide
-        }
-        Part(new Vector3(0f, 0.02f, 0f), new Vector3(width, 0.02f, 2f), new Vector2(width, 2f));
-        Part(new Vector3(0f, height, 0f), new Vector3(width + 2f * post, banner, 0.1f), new Vector2(width, banner));
-        foreach (float side in new[] { -1f, 1f })
-            Part(new Vector3(side * (width + post) / 2f, height / 2f, 0f), new Vector3(post, height, post), new Vector2(square, height));
+        finish = Instantiate(finishGate, transform);
+        finish.name = "Finish";
     }
 
     // LateUpdate: after GameRunner.Update has stepped the rules this frame.
@@ -73,8 +49,8 @@ public sealed class TrackView : MonoBehaviour
     {
         double finishAt = runner.Challenge?.Rules.FinishAt ?? double.PositiveInfinity; // infinite on a generated track too
         bool near = finishAt - runner.Sim.Distance < FinishAhead;
-        foreach (Renderer part in finishParts) part.enabled = near; // not SetActive, as below
-        if (near) finish.position = new Vector3(0f, 0f, (float)finishAt);
+        finish.enabled = near; // not SetActive, as below
+        if (near) finish.transform.position = new Vector3(0f, 0f, (float)finishAt);
 
         alive.Clear();
         foreach (TrackObject o in runner.Sim.Objects)
@@ -96,61 +72,66 @@ public sealed class TrackView : MonoBehaviour
         foreach (TrackObject o in gone)
         {
             // Hidden through the renderer, not SetActive: switching objects on and off stalls the editor for whole frames.
-            shown[o].enabled = false;
-            free[(int)o.Type].Push(shown[o]);
+            foreach (var (pool, piece) in shown[o])
+            {
+                piece.enabled = false;
+                pool.Push(piece);
+            }
             shown.Remove(o);
         }
     }
 
-    private Renderer Show(TrackObject o)
+    private List<(Stack<Renderer>, Renderer)> Show(TrackObject o)
     {
-        Stack<Renderer> pool = free[(int)o.Type];
-        Renderer shape = pool.Count > 0 ? pool.Pop() : Create(o.Type);
-        Transform t = shape.transform;
-        float x = (float)o.X * runner.SlopeHalfWidth;
-        float z = (float)o.Z;
-        float width = 2f * (float)o.Half * runner.SlopeHalfWidth;
-        t.rotation = Quaternion.identity;
+        var pieces = new List<(Stack<Renderer>, Renderer)>();
+        Transform Put(Renderer model, Vector3 position)
+        {
+            if (!pools.TryGetValue(model, out Stack<Renderer> pool)) pools[model] = pool = new Stack<Renderer>();
+            Renderer piece = pool.Count > 0 ? pool.Pop() : Instantiate(model, transform);
+            piece.enabled = true;
+            piece.transform.SetPositionAndRotation(position, Quaternion.identity);
+            piece.transform.localScale = Vector3.one;
+            pieces.Add((pool, piece));
+            return piece.transform;
+        }
 
+        GameConfig config = runner.Config;
+        float x = (float)o.X * runner.SlopeHalfWidth, z = (float)o.Z, width = 2f * (float)o.Half * runner.SlopeHalfWidth;
         switch (o.Type)
         {
-            case ObjectType.Ramp: // a plank from the ground up to the lip; the lip is where the rules launch the rider
-                float height = (float)runner.Config.RampTop(o, o.Z), rampLength = (float)runner.Config.RampLength;
-                t.localScale = new Vector3(width, RampThickness, Mathf.Sqrt(rampLength * rampLength + height * height));
-                t.position = new Vector3(x, (height - RampThickness) / 2f, z - rampLength / 2f); // the rider rides on its top
-                t.rotation = Quaternion.Euler(-Mathf.Atan2(height, rampLength) * Mathf.Rad2Deg, 0f, 0f);
+            case ObjectType.Ramp: // the origin is under the lip, where the rules launch the rider
+                // The size tells the player how much air to expect: the largest whose airtime can come out this low.
+                double lowest = 1 - config.RampAirSpread;
+                int size = o.Air >= config.LargeRamp.Air * lowest ? 2 : o.Air >= config.MediumRamp.Air * lowest ? 1 : 0;
+                RampDef ramp = size == 2 ? config.LargeRamp : size == 1 ? config.MediumRamp : config.SmallRamp;
+                Put(ramps[size], new Vector3(x, 0f, z)).localScale = new Vector3((float)(o.Half / ramp.Half), (float)(o.Air / ramp.Air), 1f);
                 break;
             case ObjectType.Coin:
-                t.localScale = Vector3.one * width;
-                t.position = new Vector3(x, 0.8f, z);
+                Put(coin, new Vector3(x, 0.8f, z));
                 break;
             case ObjectType.Rock:
-                t.localScale = new Vector3(width, width * 0.7f, width);
-                t.position = new Vector3(x, width * 0.35f, z + BoardNose + width / 2f);
+                Transform rock = Put(rocks[placed++ % rocks.Length], new Vector3(x, 0f, z + BoardNose));
+                rock.position += Vector3.back * rock.GetComponent<Renderer>().localBounds.min.z;
                 break;
-            case ObjectType.Tree: // Unity's cylinder is 2 m tall at scale 1
-                t.localScale = new Vector3(width, 2f, width);
-                t.position = new Vector3(x, 2f, z + BoardNose + width / 2f);
+            case ObjectType.Tree: // the rules count only the trunk as a hit; the branches start above it
+                Put(trees[placed++ % trees.Length], new Vector3(x, 0f, z + BoardNose + width / 2f)).Rotate(0f, placed * 137f, 0f);
                 break;
-            case ObjectType.Barrier:
-                t.localScale = new Vector3(width, 1f, 0.4f);
-                t.position = new Vector3(x, 0.5f, z + BoardNose + 0.2f);
+            case ObjectType.Barrier: // the model is one metre of it
+                int count = Mathf.Max(1, Mathf.RoundToInt(width));
+                float each = width / count;
+                for (int i = 0; i < count; i++)
+                    Put(barrier, new Vector3(x - width / 2f + (i + 0.5f) * each, 0f, z + BoardNose + 0.2f)).localScale = new Vector3(each, 1f, 1f);
                 break;
-            case ObjectType.Rail: // a beam from just above the snow up to its end
-                float length = (float)o.Length, from = RailTop(o, o.Z), to = RailTop(o, o.Z + o.Length);
-                t.localScale = new Vector3(width, RailThickness, Mathf.Sqrt(length * length + (to - from) * (to - from)));
-                t.position = new Vector3(x, (from + to - RailThickness) / 2f, z + length / 2f);
-                t.rotation = Quaternion.Euler(-Mathf.Atan2(to - from, length) * Mathf.Rad2Deg, 0f, 0f);
+            case ObjectType.Rail: // from just above the snow up to its end; the beam is one metre long and the posts one metre high
+                float length = (float)o.Length, from = RailTop(o, o.Z), rise = RailTop(o, o.Z + o.Length) - from;
+                Put(railNose, new Vector3(x, 0f, z));
+                Transform beam = Put(railBeam, new Vector3(x, from - RailThickness, z));
+                beam.localScale = new Vector3(1f, 1f, Mathf.Sqrt(length * length + rise * rise));
+                beam.rotation = Quaternion.Euler(-Mathf.Atan2(rise, length) * Mathf.Rad2Deg, 0f, 0f);
+                for (float at = RailPostFirst; at < length; at += RailPostGap) // a little into the snow and into the beam
+                    Put(railPost, new Vector3(x, -0.03f, z + at)).localScale = new Vector3(1f, RailTop(o, z + at) - RailThickness + 0.05f, 1f);
                 break;
         }
-        shape.enabled = true;
-        return shape;
-    }
-
-    private Renderer Create(ObjectType type)
-    {
-        GameObject go = Instantiate(templates[(int)type], transform);
-        go.SetActive(true); // the templates are inactive
-        return go.GetComponent<Renderer>();
+        return pieces;
     }
 }

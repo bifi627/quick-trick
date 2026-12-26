@@ -74,11 +74,18 @@ def render(props, out):
     for i, name in enumerate(("tree_b", "tree_a", "tree_c")):
         put(name, (80 + i * 2.2 - 2.2, 0, 0))
     rail(120, 0, 9, 0.9)
+    put("coin", (160, 0, 0.8))
+    put("coin", (161, 0, 0.8), turn=(0, 0, 0.7))
+    for i in range(3):
+        put("barrier", (162.5 + i, 0, 0))
+    put("finish_gate", (200, 0, 0))
     shoot("ramps", (-4.6, -6.6, 4.2), (0.1, 0.1, 0.35), 34, (1200, 700))
     shoot("ramps_back", (5.5, 6.5, 2.6), (0, 0.4, 0.5), 34, (1200, 700))
     shoot("rocks", (39.6, -4.6, 2.1), (40, 0, 0.2), 24, (1200, 700))
     shoot("trees", (77.5, -11, 4.2), (80, 0, 2.15), 30, (1200, 900))
     shoot("rail", (117.2, -3.6, 2.5), (120.1, 3.0, 0.15), 38, (1200, 700))
+    shoot("coin_barrier", (160.5, -6, 3), (162.4, 0, 0.6), 34, (1200, 700))
+    shoot("finish_gate", (197, -15, 6), (200, 0, 2.4), 34, (1200, 800))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "props.blend"))
 
     # The game's camera: 6 m up, 8 m behind, 17 degrees down, field of view 70 (Game.unity), 1080 x 2340 phone. Objects as the rules place them.

@@ -28,6 +28,7 @@ PALETTE = {
     "wood": "#a8754a", "wood_dark": "#7d5436", "white": "#ffffff",
     "teal": "#19b5b0", "orange": "#ff8126", "red": "#ea3b52",
     "violet": "#6a4be0", "yellow": "#ffc62e", "metal": "#4b5670",
+    "gold_dark": "#e08e12", "black": "#232a3a",
 }
 NAMES = list(PALETTE)
 CELLS = 8
@@ -44,6 +45,7 @@ def save_image(name, size, colour):
     image.file_format = "PNG"
     image.save()
     image.pack()
+    image.filepath_raw = "/" + name + ".png"  # the exporter writes this path into each FBX file; the real one differs per checkout
     return image
 
 
@@ -244,18 +246,18 @@ def rock(material, name, seed, stones):
 
 
 def tree(material, name, seed, height, layers, radius):
-    """Origin: middle of the trunk, on the snow."""
+    """Origin: middle of the trunk, on the snow. The trunk is as wide as what the rules count as a hit, and stays in sight: the branches start above it."""
     rng = random.Random(seed)
     m = Model(name)
     # n points around, in so many teeth; rings between the snow's edge and the tips; belly below 1 rounds the layers out
     n, teeth, rings, belly = 32, 8, 2, 0.75
-    trunk, sides = 0.13, 12
+    trunk, sides = 0.06 * SLOPE, 12
+    base = 1.3
     ring = lambda r, z: [(r * math.cos(i * math.tau / sides), r * math.sin(i * math.tau / sides), z) for i in range(sides)]
-    foot = height * 0.3
-    m.shape(ring(trunk, -0.05) + ring(trunk * .75, foot), [
+    foot = base + 0.4
+    m.shape(ring(trunk, -0.05) + ring(trunk * .7, foot), [
         (range(sides), "bark"), (range(2 * sides - 1, sides - 1, -1), "bark"),
         *(((i, (i + 1) % sides, (i + 1) % sides + sides, i + sides), "bark") for i in range(sides))])
-    base = height * 0.17
     step = (height - base) / (layers + 0.55)
     tooth = [0.5 + 0.5 * math.cos(math.tau * i * teeth / n) for i in range(n)]  # 1 at a tip, 0 between two
     for layer in range(layers):
@@ -326,6 +328,74 @@ def rail_nose(material):
     return m.finish(material, (RAIL_WIDTH, 0.5, 0.2), 20, below=0.03)
 
 
+def coin(material):
+    """Origin: its middle. The face looks up the track, toward the rider."""
+    m, sides, r = Model("coin"), 16, 0.085 * SLOPE
+    # From the middle of one face over the rim to the middle of the other: (radius, y, colour of the ring that ends here)
+    front = [(0.62, -0.03, "gold_dark"), (0.78, -0.075, "gold_dark"), (0.94, -0.075, "yellow")]
+    rings = front + [(1.0, -0.045, "yellow"), (1.0, 0.045, "gold_dark")] + [(k, -y, None) for k, y, _ in reversed(front)]
+    colours = [c for _, _, c in rings[1:5]] + ["yellow", "yellow", "gold_dark"]
+    ring = lambda k, y: [(r * k * math.sin(i * math.tau / sides), y, r * k * math.cos(i * math.tau / sides)) for i in range(sides)]
+    at = lambda k, i: k * sides + i % sides
+    m.shape([p for k, y, _ in rings for p in ring(k, y)],
+            [((at(k, i), at(k, i + 1), at(k + 1, i + 1), at(k + 1, i)), colours[k]) for k in range(len(rings) - 1) for i in range(sides)]
+            + [(range(sides), "gold_dark"), (range(at(len(rings) - 1, 0), at(len(rings) - 1, 0) + sides), "gold_dark")])
+    s = r * 0.36  # a diamond on both faces
+    m.shape([(0, 0, s * 1.25), (s, 0, 0), (0, 0, -s * 1.25), (-s, 0, 0), (0, -0.085, 0), (0, 0.085, 0)],
+            [((i, (i + 1) % 4, tip), "yellow") for i in range(4) for tip in (4, 5)])
+    return m.finish(material, (2 * r, None, r), 300, below=r)
+
+
+def barrier(material):
+    """One metre of it; the game puts as many side by side as the rules' width needs, each stretched a little. Origin: middle, on the snow."""
+    m, low, high, y = Model("barrier"), 0.28, 1.0, 0.07
+    lean = 0.25  # the stripes: red, white, red and so on in the next piece
+    cut = lambda x, z: (x - lean / 2 + lean * (z - low) / (high - low))
+    xs = lambda z: [-0.5, cut(-0.25, z), cut(0.25, z), 0.5]
+    points = [(x, side, z) for side in (-y, y) for z in (low, high) for x in xs(z)]
+    p = lambda side, z, x: side * 8 + z * 4 + x
+    stripe = ("white", "red", "white")
+    faces = [((p(s, 0, i), p(s, 0, i + 1), p(s, 1, i + 1), p(s, 1, i)), stripe[i]) for s in (0, 1) for i in range(3)]
+    faces += [((p(0, z, i), p(0, z, i + 1), p(1, z, i + 1), p(1, z, i)), stripe[i]) for z in (0, 1) for i in range(3)]
+    faces += [((p(0, 0, x), p(1, 0, x), p(1, 1, x), p(0, 1, x)), "white") for x in (0, 3)]
+    m.shape(points, faces)
+    m.beam((0, y + 0.05, -0.05), (0, y + 0.05, 0.85), 0.12, 0.1, "wood_dark", up=(0, 1, 0))
+    m.beam((0, -0.2, 0.04), (0, 0.2, 0.04), 0.14, 0.12, "wood_dark")
+    return m.finish(material, (1, 0.4, 1), 80, below=0.05)
+
+
+def finish_gate(material):
+    """Origin: middle of the finish line, on the snow. The posts stand just outside the slope."""
+    m, square, top, post = Model("finish_gate"), 0.5, 5.0, 0.3
+
+    def chequer(corner, u, v, back, columns, rows):
+        """A thin board: squares on the front from the corner along u and v, plain on the other sides."""
+        corner, u, v, back = Vector(corner), Vector(u), Vector(v), Vector(back)
+        points = [corner + u * i + v * j for j in range(rows + 1) for i in range(columns + 1)]
+        at = lambda i, j: j * (columns + 1) + i
+        faces = [((at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)), "black" if (i + j) % 2 else "white") for j in range(rows) for i in range(columns)]
+        n = len(points)
+        points += [corner + u * i + v * j + back for i, j in ((0, 0), (columns, 0), (columns, rows), (0, rows))]
+        rims = [[at(i, 0) for i in range(columns + 1)], [at(columns, j) for j in range(rows + 1)],
+                [at(i, rows) for i in range(columns, -1, -1)], [at(0, j) for j in range(rows, -1, -1)]]
+        faces += [([*rim, n + (k + 1) % 4, n + k], "white") for k, rim in enumerate(rims)]
+        m.shape(points, faces + [((n, n + 1, n + 2, n + 3), "white")])
+
+    wide = int(2 * SLOPE / square)
+    chequer((-SLOPE, -1, 0.03), (square, 0, 0), (0, square, 0), (0, 0, -0.06), wide, 4)
+    chequer((-SLOPE, -0.06, top - 1), (square, 0, 0), (0, 0, square), (0, 0.12, 0), wide, 2)
+    for z in (top - 1.07, top + 0.07):
+        m.beam((-SLOPE, 0, z), (SLOPE, 0, z), 0.2, 0.14, "orange")
+    for sign in (-1, 1):
+        x = sign * (SLOPE + post / 2)
+        for low, high, colour in ((-0.1, 1.3, "orange"), (1.3, 2.6, "white"), (2.6, top + 0.3, "orange")):
+            m.beam((x, 0, low), (x, 0, high), post, post, colour, up=(0, 1, 0))
+        m.hull([(x + 0.55 * math.cos(a), 0.5 * math.sin(a), -0.05) for a in [i * math.tau / 8 for i in range(8)]]
+               + [(x + 0.28 * math.cos(a), 0.26 * math.sin(a), 0.3) for a in [i * math.tau / 5 for i in range(5)]],
+               lambda n: "snow" if n.z > 0.5 else "snow_shade")
+    return m.finish(material, (None, 2, top + 0.3), 500, below=0.1)
+
+
 BANK_LENGTH, BANK_WIDTH = 8.0, 3.0
 
 
@@ -371,10 +441,11 @@ def build_all():
         rock(material, "rock_a", 3, [(0, 0, .5, .8)]),
         rock(material, "rock_b", 11, [(-.14, 0, .42, .85), (.36, -.1, .26, .42)]),
         rock(material, "rock_c", 5, [(.12, 0, .42, .62), (-.3, .1, .3, .9)]),
-        tree(material, "tree_a", 1, 4.0, 4, 0.85),
-        tree(material, "tree_b", 2, 3.2, 3, 0.9),
-        tree(material, "tree_c", 3, 4.7, 4, 0.75),
+        tree(material, "tree_a", 1, 4.5, 4, 0.85),
+        tree(material, "tree_b", 2, 3.8, 3, 0.9),
+        tree(material, "tree_c", 3, 5.1, 4, 0.75),
         rail_beam(material), rail_post(material), rail_nose(material),
+        coin(material), barrier(material), finish_gate(material),
         snow_bank(material), pole(material),
     ]}
 

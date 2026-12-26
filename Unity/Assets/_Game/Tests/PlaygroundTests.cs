@@ -36,7 +36,7 @@ public sealed class PlaygroundTests
         Press(playground.GetComponent<UIDocument>().rootVisualElement.Query<Button>().Where(b => b.text.StartsWith("Rocks: ")).First());
         playground.Compare();
         Assert.That(Shown(edge), Is.EqualTo(1), "back to what was chosen");
-        Assert.That(Shown(rocks), Is.EqualTo(2), "and to what was picked while today was shown");
+        Assert.That(Shown(rocks), Is.EqualTo(1), "and to what was picked while today was shown");
         playground.ShowAll(today: false);
         Assert.That(all.Select(Shown), Is.All.EqualTo(0));
 
