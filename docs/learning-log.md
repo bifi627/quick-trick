@@ -117,3 +117,6 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Skybox | What the camera shows where nothing is drawn. | The `background` of `body` |
 | Fog | Colours fade into one colour with distance. It gives depth and hides where the track ends. | A gradient overlay that hides the cut at the end of a scroll area |
 | MSAA | Anti-aliasing: at the edge of a shape the chip takes several samples per pixel, so slanted edges have no stairs. | Font smoothing, for shapes |
+| Post-processing | Effects on the finished picture: glow, stronger colours, dark corners. Each costs a pass over all pixels, which on a phone is a good part of a frame. In URP they are a list in a Volume Profile, ours is `Effects.asset`. | `filter` and `backdrop-filter` on the whole page |
+| Frame time and headroom | How many milliseconds the processor and the graphics chip work on one picture. At 60 pictures a second there are 16.7. The frame rate says only whether that is enough, not by how much. | Response time against request rate: a server that meets the load can be idle or at its limit |
+| Render scale | The share of the display's pixels that is really drawn; the result is stretched. Ours is 80 %. | Serving an image at 80 % of its size and letting the browser scale it up |

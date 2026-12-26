@@ -1,17 +1,68 @@
 #if UNITY_EDITOR // only the editor can load a scene that is not in the build's list
 using System.Collections;
+using System.Linq;
 using Game.Core;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
-/// <summary>Rides through the art test scene and checks that its jumps are those of the rules.</summary>
+/// <summary>Rides through the art test scene, checks that its jumps are those of the rules, and presses the buttons of its menu.</summary>
 public sealed class PlaygroundTests
 {
     [TearDown]
     public void RestoreTime() => Time.captureDeltaTime = 0f;
+
+    [UnityTest]
+    public IEnumerator Every_button_of_the_looks_changes_something_and_the_whole_scene_can_look_as_today()
+    {
+        yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/_Game/Playground/Playground.unity", new LoadSceneParameters(LoadSceneMode.Single));
+        yield return null;
+        var playground = Object.FindAnyObjectByType<Playground>();
+        Variants[] all = Object.FindObjectsByType<Variants>(FindObjectsInactive.Include);
+        Assert.That(all.Count(v => v.name == "Rocks"), Is.EqualTo(4), "the stretch and its three copies");
+        Assert.That(all.Select(Shown), Is.All.EqualTo(0), "starts with our picks");
+
+        Variants edge = all.First(v => v.name == "Edge");
+        Press(playground.GetComponent<UIDocument>().rootVisualElement.Query<Button>().Where(b => b.text.StartsWith("Edge: ")).First());
+        Assert.That(Shown(edge), Is.EqualTo(1), "the button shows the next version");
+        playground.Compare();
+        foreach (Variants one in all) Assert.That(Shown(one), Is.EqualTo(one.Today), one.name);
+        Assert.That(RenderSettings.fog, Is.False);
+        Assert.That(RenderSettings.skybox.name, Is.EqualTo("Default-Skybox"));
+        playground.Compare();
+        Assert.That(Shown(edge), Is.EqualTo(1), "back to what was chosen");
+        playground.ShowAll(today: false);
+        Assert.That(all.Select(Shown), Is.All.EqualTo(0));
+
+        var root = playground.GetComponent<UIDocument>().rootVisualElement;
+        Button[] options = root.Query<Button>().Where(b => b.text.Contains(": ")).ToList().ToArray();
+        Assert.That(options.Length, Is.EqualTo(all.Select(v => v.name).Distinct().Count() + 10));
+        foreach (Button button in options)
+        {
+            string before = button.text;
+            Press(button);
+            yield return null; // draws a frame with it
+            Assert.That(button.text, Is.Not.EqualTo(before));
+        }
+    }
+
+    /// <summary>The place of the version that is shown; the number of versions if none is.</summary>
+    private static int Shown(Variants one)
+    {
+        bool[] on = one.transform.Cast<Transform>().Select(t => t.gameObject.activeSelf).ToArray();
+        Assert.That(on.Count(o => o), Is.LessThanOrEqualTo(1), one.name);
+        return System.Array.IndexOf(on, true) is var i && i < 0 ? on.Length : i;
+    }
+
+    private static void Press(Button button)
+    {
+        using NavigationSubmitEvent press = NavigationSubmitEvent.GetPooled();
+        press.target = button;
+        button.SendEvent(press);
+    }
 
     [UnityTest]
     public IEnumerator The_ride_jumps_off_the_ramp_starts_again_at_the_end_and_can_be_stopped()
@@ -44,8 +95,9 @@ public sealed class PlaygroundTests
 
         rider.position = new Vector3(0.4f, 0f, 85f); // the 20 m rail from 90 m on
         airFrames = 0f;
-        while (rider.position.z < 160f)
+        for (int frame = 0; rider.position.z < 160f; frame++)
         {
+            Assert.That(frame, Is.LessThan(200), "75 m at 40 m/s take 2 s");
             yield return null;
             if (rider.position.y > 0.01f && rider.position.z > 110f) airFrames++;
         }
