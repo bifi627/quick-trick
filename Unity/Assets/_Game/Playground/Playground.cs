@@ -239,7 +239,7 @@ public sealed class Playground : MonoBehaviour
 
     /// <summary>
     /// Starts the ride again so that the rider is at this place now, at this speed and as far to the side as before. The rules cannot jump
-    /// there, so the rider has ridden the last stretch up to it, which nobody sees.
+    /// there, so the rider has ridden the last stretch up to it, which nobody sees. A rail on that stretch still pulls them to it.
     /// </summary>
     public void Go(float place, float speed)
     {

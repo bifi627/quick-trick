@@ -222,11 +222,12 @@ public sealed class PlaygroundTests
         Bounds rock = Object.FindObjectsByType<Renderer>().Where(r => r.name == "rock_c").Select(r => r.bounds).OrderBy(b => Mathf.Abs(b.center.z - rider.position.z)).First();
         Assert.That(rider.position.z + TrackView.BoardNose, Is.EqualTo(rock.min.z).Within(0.6f), "the nose is at the rock, give or take a frame");
         for (int i = 0; i < 180; i++) yield return null;
-        playground.Go(130f, 25f);
-        TrackObject barrier = runner.Sim.Objects.Single(o => o.Type == ObjectType.Barrier);
-        Assert.That(barrier.Half * 2 * runner.SlopeHalfWidth, Is.EqualTo(3.6).Within(0.01), "metres: the four pieces are one barrier");
         Assert.That(runner.Sim.State, Is.Not.EqualTo(RiderState.Over), "and the ride goes on");
         Assert.That(runner.Sim.Hearts, Is.EqualTo(3));
+
+        playground.Go(130f, 25f); // a new ride: nothing about the crash can be asked after this
+        TrackObject barrier = runner.Sim.Objects.Single(o => o.Type == ObjectType.Barrier);
+        Assert.That(barrier.Half * 2 * runner.SlopeHalfWidth, Is.EqualTo(3.6).Within(0.01), "metres: the four pieces are one barrier");
     }
 
     /// <summary>Both scenes have a runner of their own. A number changed in one Inspector only would make the test scene lie.</summary>
