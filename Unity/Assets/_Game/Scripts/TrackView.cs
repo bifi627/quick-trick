@@ -34,6 +34,7 @@ public sealed class TrackView : MonoBehaviour
     private readonly HashSet<TrackObject> alive = new HashSet<TrackObject>();
     private readonly List<TrackObject> gone = new List<TrackObject>();
     private Renderer finish;
+    private Simulation shownRun;
     private int placed; // rocks and trees so far, so neighbours look different
 
     private const float FinishAhead = 170f; // metres before the finish line at which it appears, about where the drawn slope ends
@@ -59,6 +60,8 @@ public sealed class TrackView : MonoBehaviour
             if (!shown.ContainsKey(o)) shown[o] = Show(o);
         }
 
+        bool sameRun = runner.Sim == shownRun;
+        shownRun = runner.Sim;
         gone.Clear();
         double riderZ = runner.Sim.Distance;
         foreach (TrackObject o in shown.Keys)
@@ -66,7 +69,7 @@ public sealed class TrackView : MonoBehaviour
             if (alive.Contains(o)) continue;
             // The rules drop an object a few metres behind the rider, where the camera still sees it.
             // Keep it until it is behind the camera. A collected coin goes at once.
-            bool passed = o.Type != ObjectType.Coin && o.Z < riderZ && o.Z + o.Length > riderZ - keepBehind;
+            bool passed = sameRun && o.Type != ObjectType.Coin && o.Z < riderZ && o.Z + o.Length > riderZ - keepBehind;
             if (!passed) gone.Add(o);
         }
         foreach (TrackObject o in gone)

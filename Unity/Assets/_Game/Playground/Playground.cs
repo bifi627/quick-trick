@@ -117,7 +117,8 @@ public sealed class Playground : MonoBehaviour
     private double start; // metres on the track where the rules' ride began
     private double aside; // -1 to 1: where the rider was held. A rail on the way to another place would pull them to it
     private float yaw, pitch = 15f, distance = 9f; // of the camera while looking around
-    private VisualElement menu, pauseScreen; // the game's, which opens with the back gesture
+    private VisualElement menu, popup; // popup: the game's word for a landing
+    private VisualElement pauseScreen; // the game's, which opens with the back gesture
     private int finger = -1;
     private int counted;
     private float countedFor, slowest;
@@ -164,6 +165,7 @@ public sealed class Playground : MonoBehaviour
         VisualElement game = FindAnyObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement;
         foreach (string name in new[] { "hearts", "score", "numbers", "pause", "speed-open", "speed-menu" }) game.Q(name).style.display = DisplayStyle.None;
         pauseScreen = game.Q("pause-screen");
+        popup = game.Q("popup");
 
         VisualElement root = GetComponent<UIDocument>().rootVisualElement;
         root.style.fontSize = 34;
@@ -242,7 +244,7 @@ public sealed class Playground : MonoBehaviour
         start = Mathf.Repeat(place - speed * steps * (float)Simulation.FixedStepSeconds, Lap);
         bool crashes = rules.Crashes;
         rules.Crashes = false; // or the way there could end at a rock
-        var config = new GameConfig { BaseSpeed = speed, MaxSpeed = speed, SpeedGain = 0, LateGain = 0, LevelInterval = double.MaxValue };
+        var config = new GameConfig { BaseSpeed = speed, MaxSpeed = speed, SpeedGain = 0, LateGain = 0, LevelInterval = double.MaxValue, DespawnBehind = 60 }; // what was passed is still there for the look back
         runner.StartTrial(new Loop(Track(config, runner.SlopeHalfWidth), start), config, rules, x, steps);
         rules.Crashes = crashes;
     }
@@ -331,6 +333,7 @@ public sealed class Playground : MonoBehaviour
         runner.Paused = !riding;
         AudioListener.pause = !riding; // or a rail's scrape would go on
         brain.enabled = riding;
+        popup.style.visibility = riding ? Visibility.Visible : Visibility.Hidden; // it would stay over the rider
         ridePanel.style.display = riding ? DisplayStyle.Flex : DisplayStyle.None;
         lookPanel.style.display = riding ? DisplayStyle.None : DisplayStyle.Flex;
         mode.text = riding ? "Stop and look around" : "Ride";

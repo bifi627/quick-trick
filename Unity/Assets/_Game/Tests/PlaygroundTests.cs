@@ -276,6 +276,25 @@ public sealed class PlaygroundTests
     }
 
     [UnityTest]
+    public IEnumerator Each_object_is_drawn_once_wherever_the_held_rider_is_put()
+    {
+        yield return Open();
+        playground.Ride(false);
+        int Drawn(string model) => Object.FindObjectsByType<Renderer>().Count(r => r.enabled && r.name.StartsWith(model));
+        for (float place = 95f; place <= 105f; place += 2f)
+        {
+            playground.Go(place, 25f);
+            yield return new WaitForEndOfFrame();
+            Assert.That(Drawn("rail_beam"), Is.EqualTo(runner.Sim.Objects.Count(o => o.Type == ObjectType.Rail)), $"rails at {place} m");
+            Assert.That(Drawn("ramp_"), Is.EqualTo(runner.Sim.Objects.Count(o => o.Type == ObjectType.Ramp)), $"ramps at {place} m");
+        }
+        playground.Go(35f, 25f);
+        yield return new WaitForEndOfFrame();
+        Assert.That(Object.FindObjectsByType<Renderer>().Where(r => r.enabled && r.name.StartsWith("ramp_medium")).Min(r => Mathf.Abs(rider.position.z - r.bounds.max.z - 17f)),
+            Is.LessThan(0.5f), "the ramp of the jump is still there, 17 m behind");
+    }
+
+    [UnityTest]
     public IEnumerator Rocks_stop_the_rider_only_when_the_button_says_so()
     {
         yield return Open();
