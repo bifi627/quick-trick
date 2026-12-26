@@ -40,6 +40,7 @@ For Dennis to make, with advice, when they come up:
    Assets/<vendor>/      third-party assets, untouched, one folder each
    Packages/             manifest.json and packages-lock.json
    ProjectSettings/
+/art/                    Blender scripts, the source of the models in Unity/Assets/_Game/Models
 /docs/                   design, architecture, research, learning log
 /tools/                  small commands, one C# file each: dotnet run tools/<name>.cs
 /reference/              web prototype, playtest script, golden cases (read-only)
@@ -104,7 +105,7 @@ How the grey-box run does it (step 2):
 - **Models are made by code.** `art/props.py` builds them in Blender, checks each one (closed surface, the size the rules give, a triangle budget) and writes FBX files; `art/build.sh` runs it and copies the result to `Unity/Assets/_Game/Models`. Needs Blender 5.3; set `BLENDER` if it is somewhere else. Change the script, never the FBX file. The FBX files are committed because CI has no Blender; an unchanged model gives the same file again, byte for byte. `art/out` holds preview pictures and `props.blend` and is not committed.
 - **Axes:** in Blender X is across the slope, Y down the track, Z up. In Unity a model comes in with scale 1, no rotation, and Z down the track. The origin is the point the rules use, for a ramp the middle of its lip on the snow.
 - **One material, `Palette`,** for all models: a small texture with one cell per colour. `ModelsImporter` sets the import settings when a file is new.
-- **The art test scene** is `Assets/_Game/Playground/Playground.unity`: 200 m of track with every object at the size of the rules, without rules. In the editor, open it and press Play, or fly through it in the Scene view (hold the right mouse button, then W, A, S, D). On the phone: TEST, then "Art test scene". It rides at the speed you set; "Stop and look around" stops it, then a drag turns the camera. The switches for fog, shadows and smooth edges are there to compare looks and frame rates. Coins and the barrier are still those of the game.
+- **The art test scene** is `Assets/_Game/Playground/Playground.unity`: 200 m of track without rules, so nothing crashes or ends. Every object has the size the rules give it, except the trees: their branches are wider than what the rules count as a hit (#76). In the editor, open it and press Play, or fly through it in the Scene view (hold the right mouse button, then W, A, S, D). On the phone: TEST, then "Art test scene". It rides at the speed you set; "Stop and look around" stops it, then a drag turns the camera. The switches for fog, shadows and smooth edges are there to compare looks and frame rates. Coins and the barrier are still those of the game.
 - **It is not in the release.** The scene: the global scene list, which the release uses, has only `Game.unity`; the build profile Android Test has a list of its own with both. Unity ships only what a listed scene needs, so models and materials that only the test scene uses stay out too. The scripts: they are an assembly with the define constraint `UNITY_EDITOR || QT_TEST`, so the release does not compile them. CI checks the list on every pull request, and the release workflow looks into the finished bundle.
 
 ### Texts
@@ -183,8 +184,8 @@ Google Play's internal testing track: testers join once through a link and then 
 
 **CI**
 
-1. `ci.yml` checks the test profile's player settings, runs `dotnet test` and builds the server's container on every push to `main` and every pull request. No licence, no secrets.
-2. `release.yml` runs on `main` when the game changed: quick checks (secrets, access to Play, the tests of `Game.Core`), an Android build with GameCI (`game-ci/unity-builder`), signed by the workflow afterwards, upload to Play. Unity's own Play Mode tests do not run in CI yet.
+1. `ci.yml` checks the test profile's player settings and that the release has only the game's scene, runs `dotnet test` and builds the server's container on every push to `main` and every pull request. No licence, no secrets.
+2. `release.yml` runs on `main` when the game changed: quick checks (secrets, access to Play, the tests of `Game.Core`), an Android build with GameCI (`game-ci/unity-builder`), a look into the bundle that the art test scene is not in it, signed by the workflow afterwards, upload to Play. Unity's own Play Mode tests do not run in CI yet.
 3. The server is not deployed by a workflow: Railway watches `main` itself (`docs/server.md`).
 
 **Android signing**

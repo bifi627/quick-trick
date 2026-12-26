@@ -117,7 +117,10 @@ public sealed class Playground : MonoBehaviour
     /// <summary>To this place on the track. Who stops in the middle of a jump stays in the air until then.</summary>
     private void MoveTo(float z)
     {
-        if (!Mathf.Approximately(z, rider.position.z)) rider.position = new Vector3(rider.position.x, 0f, z);
+        if (Mathf.Approximately(z, rider.position.z)) return;
+        rider.position = new Vector3(rider.position.x, 0f, z);
+        fall = 0f;
+        under = null;
     }
 
     /// <param name="by">In screen widths, right and down.</param>
@@ -157,9 +160,9 @@ public sealed class Playground : MonoBehaviour
         // Only ramps and rails have a collider.
         Collider below = Physics.Raycast(new Vector3(at.x, at.y + 1.5f, at.z), Vector3.down, out RaycastHit hit, 10f) ? hit.collider : null;
         float ground = below ? hit.point.y : 0f;
-        if (under && below != under && at.z > under.bounds.max.z) // over the end: the jump the rules give, 1 second of air per 0.7 m of height
+        if (under && below != under && at.z > under.bounds.max.z) // over the end: the jump the rules give, 1 second of air per 0.7 m it climbed
         {
-            float top = under.bounds.max.y, air = top / 0.7f;
+            float top = under.bounds.max.y, air = (top - (under is BoxCollider ? 0.2f : 0f)) / 0.7f; // the box is a rail; it starts 0.2 m up (TrackView)
             at.y = top;
             fall = Gravity * air / 2f - top / air;
         }

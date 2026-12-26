@@ -7,7 +7,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
-/// <summary>Rides through the art test scene and checks that its ramps are as high as the rules say.</summary>
+/// <summary>Rides through the art test scene and checks that its jumps are those of the rules.</summary>
 public sealed class PlaygroundTests
 {
     [TearDown]
@@ -41,6 +41,15 @@ public sealed class PlaygroundTests
         Assert.That(highest, Is.EqualTo(2.96f).Within(0.05f), "metres: the ramp's 0.98 and the arc of 1.4 seconds"); // 0.98 + 6.3 * 6.3 / 20
         Assert.That(airFrames / 60f, Is.EqualTo(config.MediumRamp.Air).Within(0.1), "seconds in the air");
         Assert.That(rider.position.z, Is.LessThan(1f), "back at the start");
+
+        rider.position = new Vector3(0.4f, 0f, 85f); // the 20 m rail from 90 m on
+        airFrames = 0f;
+        while (rider.position.z < 160f)
+        {
+            yield return null;
+            if (rider.position.y > 0.01f && rider.position.z > 110f) airFrames++;
+        }
+        Assert.That(airFrames / 60f, Is.EqualTo(config.RailAir(20)).Within(0.1), "seconds in the air after the rail");
 
         playground.Ride(false);
         Vector3 stopped = rider.position;
