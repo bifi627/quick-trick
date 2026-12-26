@@ -390,8 +390,9 @@ def finish_gate(material):
         x = sign * (SLOPE + post / 2)
         for low, high, colour in ((-0.1, 1.3, "orange"), (1.3, 2.6, "white"), (2.6, top + 0.3, "orange")):
             m.beam((x, 0, low), (x, 0, high), post, post, colour, up=(0, 1, 0))
-        m.hull([(x + 0.55 * math.cos(a), 0.5 * math.sin(a), -0.05) for a in [i * math.tau / 8 for i in range(8)]]
-               + [(x + 0.28 * math.cos(a), 0.26 * math.sin(a), 0.3) for a in [i * math.tau / 5 for i in range(5)]],
+        pile = x + sign * 0.28  # it stays off the slope too
+        m.hull([(pile + 0.42 * math.cos(a), 0.5 * math.sin(a), -0.05) for a in [i * math.tau / 8 for i in range(8)]]
+               + [(pile + 0.24 * math.cos(a), 0.26 * math.sin(a), 0.3) for a in [i * math.tau / 5 for i in range(5)]],
                lambda n: "snow" if n.z > 0.5 else "snow_shade")
     return m.finish(material, (None, 2, top + 0.3), 500, below=0.1)
 
@@ -441,9 +442,9 @@ def build_all():
         rock(material, "rock_a", 3, [(0, 0, .5, .8)]),
         rock(material, "rock_b", 11, [(-.14, 0, .42, .85), (.36, -.1, .26, .42)]),
         rock(material, "rock_c", 5, [(.12, 0, .42, .62), (-.3, .1, .3, .9)]),
-        tree(material, "tree_a", 1, 4.5, 4, 0.85),
+        tree(material, "tree_a", 1, 4.3, 4, 0.85),
         tree(material, "tree_b", 2, 3.8, 3, 0.9),
-        tree(material, "tree_c", 3, 5.1, 4, 0.75),
+        tree(material, "tree_c", 3, 4.7, 4, 0.75),
         rail_beam(material), rail_post(material), rail_nose(material),
         coin(material), barrier(material), finish_gate(material),
         snow_bank(material), pole(material),

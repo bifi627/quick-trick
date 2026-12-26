@@ -82,7 +82,9 @@ public sealed class TrackViewTests
         while (runner.Sim.Distance < finish - 100) runner.Sim.Step(0);
         yield return new WaitForEndOfFrame();
         Assert.That(Drawn("Finish").center.z, Is.EqualTo(finish).Within(0.01f));
-        Assert.That(Drawn("Finish").size.x, Is.GreaterThan(2f * runner.SlopeHalfWidth));
+        // From the snow up to the banner nothing stands on the slope.
+        Vector3[] gate = Visible("Finish").Single().GetComponent<MeshFilter>().sharedMesh.vertices;
+        Assert.That(gate.Where(v => v.y > 0.1f && v.y < 3.5f).Min(v => Mathf.Abs(v.x)), Is.GreaterThanOrEqualTo(runner.SlopeHalfWidth - 0.001f));
     }
 
     private IEnumerator Play(params TrackObject[] track)
