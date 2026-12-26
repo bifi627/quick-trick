@@ -1,0 +1,100 @@
+using System.Collections;
+using System.Linq;
+using Game.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+/// <summary>Checks that the models stand where the rules have the objects, as large as the rules count them.</summary>
+public sealed class TrackViewTests
+{
+    private readonly GameConfig config = new GameConfig();
+    private GameRunner runner;
+
+    /// <summary>The box around everything on the track that is visible now and made from models with this beginning of the name.</summary>
+    public static Bounds Drawn(string model)
+    {
+        Renderer[] parts = Visible(model);
+        Assert.That(parts, Is.Not.Empty, model);
+        Bounds all = parts[0].bounds;
+        foreach (Renderer part in parts) all.Encapsulate(part.bounds);
+        return all;
+    }
+
+    private static Renderer[] Visible(string model) =>
+        Object.FindAnyObjectByType<TrackView>().GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.name.StartsWith(model)).ToArray();
+
+    [UnityTest]
+    public IEnumerator A_ramp_gets_the_model_of_its_airtime_and_the_height_and_width_of_the_rules()
+    {
+        double low = 1 - config.RampAirSpread, high = 1 + config.RampAirSpread;
+        foreach (var (model, def) in new[] { ("ramp_small", config.SmallRamp), ("ramp_medium", config.MediumRamp), ("ramp_large", config.LargeRamp) })
+            foreach (double air in new[] { def.Air * low + 0.001, def.Air, def.Air * high - 0.001 })
+            {
+                var ramp = new TrackObject(ObjectType.Ramp, 0, 30, def.Half, air);
+                yield return Play(ramp);
+                Assert.That(Visible("ramp_").Select(r => r.name), Is.EqualTo(new[] { model + "(Clone)" }), $"{air} s of air");
+                Bounds drawn = Drawn(model);
+                Assert.That(drawn.max.y, Is.EqualTo((float)runner.Config.RampTop(ramp, 30)).Within(0.01f));
+                Assert.That(drawn.max.z, Is.EqualTo(30f).Within(0.05f), "the lip, and the snow at its sides");
+            }
+        yield return Play(new TrackObject(ObjectType.Ramp, 0, 30, half: 1, air: 0.6)); // the one across the whole slope, in the quest Combos
+        Assert.That(Drawn("ramp_small").size.x, Is.EqualTo(2f * runner.SlopeHalfWidth).Within(0.8f), "a little more: the snow at its sides");
+    }
+
+    [UnityTest]
+    public IEnumerator Obstacles_and_coins_are_as_wide_as_the_rules_count_them()
+    {
+        foreach (float x in new[] { -0.6f, 0.45f })
+            foreach (float half in new[] { 0.1f, 0.4f, 0.55f })
+            {
+                yield return Play(new TrackObject(ObjectType.Barrier, x, 30, half));
+                Bounds barrier = Drawn("barrier");
+                Assert.That(barrier.center.x, Is.EqualTo(x * runner.SlopeHalfWidth).Within(0.01f));
+                Assert.That(barrier.size.x, Is.EqualTo(2f * half * runner.SlopeHalfWidth).Within(0.01f));
+            }
+
+        for (int variant = 0; variant < 3; variant++)
+        {
+            yield return Play(new TrackObject(ObjectType.Rock, 0.5, 30, config.RockHalf), new TrackObject(ObjectType.Coin, 0, 25, config.CoinHalf));
+            Assert.That(Drawn("rock_").size.x, Is.EqualTo(2f * (float)config.RockHalf * runner.SlopeHalfWidth).Within(0.01f));
+            Assert.That(Drawn("coin").size.x, Is.EqualTo(2f * (float)config.CoinHalf * runner.SlopeHalfWidth).Within(0.01f));
+        }
+
+        // Of a tree only the trunk counts, so it is the trunk that has the width.
+        for (int variant = 0; variant < 3; variant++)
+        {
+            yield return Play(new TrackObject(ObjectType.Tree, 0, 30, config.TreeHalf));
+            Mesh tree = Visible("tree_").Single().GetComponent<MeshFilter>().sharedMesh;
+            float trunk = tree.vertices.Where(v => v.y < 0.1f).Max(v => new Vector2(v.x, v.z).magnitude);
+            Assert.That(trunk, Is.EqualTo((float)config.TreeHalf * runner.SlopeHalfWidth).Within(0.01f));
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator The_finish_gate_appears_ahead_and_the_slope_fits_between_its_posts()
+    {
+        yield return Play();
+        Assert.That(Visible("Finish"), Is.Empty, "a run without a finish");
+        runner.StartChallenge("grab");
+        float finish = (float)runner.Challenge.Rules.FinishAt;
+        while (runner.Sim.Distance < finish - 100) runner.Sim.Step(0);
+        yield return new WaitForEndOfFrame();
+        Assert.That(Drawn("Finish").center.z, Is.EqualTo(finish).Within(0.01f));
+        // From the snow up to the banner nothing stands on the slope.
+        Vector3[] gate = Visible("Finish").Single().GetComponent<MeshFilter>().sharedMesh.vertices;
+        Assert.That(gate.Where(v => v.y > 0.1f && v.y < 3.5f).Min(v => Mathf.Abs(v.x)), Is.GreaterThanOrEqualTo(runner.SlopeHalfWidth - 0.001f));
+    }
+
+    private IEnumerator Play(params TrackObject[] track)
+    {
+        if (!runner)
+        {
+            yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+            runner = Object.FindAnyObjectByType<GameRunner>();
+        }
+        runner.StartRun(new FixedTrack(track));
+        yield return new WaitForEndOfFrame();
+    }
+}

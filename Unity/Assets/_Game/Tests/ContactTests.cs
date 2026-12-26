@@ -28,7 +28,7 @@ public sealed class ContactTests
         Assert.That(rider.position.y, Is.EqualTo(top).Within(0.05f), "the board is on the ramp");
         Assert.That(-rider.forward.y, Is.LessThan(-0.25f), "nose up");
         // Asked of the drawn ramp itself, so the rider and the picture cannot drift apart.
-        Bounds drawn = GameObject.Find("Ramp(Clone)").GetComponent<Renderer>().bounds;
+        Bounds drawn = TrackViewTests.Drawn("ramp_");
         Assert.That(drawn.max.y, Is.EqualTo(1.4f).Within(0.1f));
         Assert.That(drawn.min.z, Is.EqualTo(17f).Within(0.1f));
 
@@ -98,7 +98,7 @@ public sealed class ContactTests
         yield return Play(new TrackObject(ObjectType.Rock, 0, 20, 0.085));
         while (runner.Sim.Hearts == 3) yield return null;
         yield return new WaitForEndOfFrame();
-        float front = GameObject.Find("Rock(Clone)").GetComponent<Renderer>().bounds.min.z, nose = rider.position.z + 0.75f;
+        float front = TrackViewTests.Drawn("rock_").min.z, nose = rider.position.z + 0.75f;
         Assert.That(nose, Is.EqualTo(front).Within(0.35f), "the nose touches the rock, give or take one step");
         for (float s = 0; s < 0.5f; s += Time.deltaTime) yield return null; // not frames: a hit slows time
         Assert.That(rider.position.z + 0.75f, Is.LessThan(front - 0.5f), "thrown back from it");
