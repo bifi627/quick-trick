@@ -94,6 +94,8 @@ namespace Game.Core
         public readonly double FinishAt;
         /// <summary>False: a bail or crash happens as always, but the heart stays.</summary>
         public readonly bool HeartLoss;
+        /// <summary>False: the rider goes through everything they would crash into. For the art test scene, which also changes it during a run.</summary>
+        public bool Crashes = true;
         public readonly IReadOnlyList<Goal> Goals;
         private readonly Trick[]? tricks;
 

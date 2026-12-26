@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Game.Core;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -9,28 +10,61 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// Drives the test scene for the art: rides the stretch of track in a loop without rules, so nothing crashes or ends, or stands still to look around.
+/// Drives the test scene for the art: the game's own rider, movement and tricks on the stretch of track, which repeats for ever. Nothing ends the
+/// ride, and it can be held at any moment, also in the middle of a trick, to look around.
 /// The menu "Looks" has a button for each graphics feature and for each object with <see cref="Variants"/>.
 /// Not in the release: the assembly is compiled only for the editor and with QT_TEST, and the scene is only in the build profile Android Test.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
 public sealed class Playground : MonoBehaviour
 {
-    [SerializeField] private Transform stretch, rider;
+    [SerializeField] private GameRunner runner;
+    [SerializeField] private RiderView riderView;
+    [SerializeField] private SpeedFeel speedFeel;
+    [SerializeField] private Transform stretch;
     [SerializeField] private Camera cam;
     [Tooltip("Post-processing: effects on the finished picture. Each one gets a button.")]
     [SerializeField] private Volume volume;
     [Tooltip("Metres after which the stretch starts again. Copies stand before and behind it, so the seam is not seen.")]
     [SerializeField] private float length = 200f;
 
-    // ponytail: the numbers of FeelView, SpeedFeel and Follow Camera in Game.unity, copied. Move them to a shared asset if they drift apart.
+    // ponytail: the numbers of FeelView and Follow Camera in Game.unity, copied. Move them to a shared asset if they drift apart.
     private static readonly Vector3 RideOffset = new Vector3(0f, 6f, -8f);
-    private const float RidePitch = 17f, RideView = 70f, Slow = 20f, Fast = 44f, RushCurve = 0.6f, RushZoom = 14f, RushCloser = 0.18f;
-    private const float Gravity = 10f, HalfWidth = 4f;
+    private const float RidePitch = 17f, RideView = 70f, RushZoom = 14f, RushCloser = 0.18f;
+    // The way to a place that nobody sees: longer than any jump, and than a rail when slow.
+    private const float RideInSeconds = 2.7f, RideInMetres = 25f;
 
     /// <summary>Metres per second.</summary>
-    public float Speed { get; set; } = 25f;
-    public bool Riding { get; private set; }
+    public float Speed { get; private set; } = 25f;
+    public bool Riding => !runner.Paused;
+    /// <summary>Metres from the start of the stretch.</summary>
+    public float Place => Mathf.Repeat((float)start + rider.position.z, length);
+
+    /// <summary>The stretch over and over. The rules count their metres from where the ride starts, which is <c>start</c> on the stretch.</summary>
+    private sealed class Loop : ITrackSource
+    {
+        private readonly TrackObject[] pieces;
+        private readonly double length, start;
+        private int next;
+
+        public Loop(IEnumerable<TrackObject> pieces, double length, double start)
+        {
+            this.pieces = pieces.OrderBy(piece => piece.Z).ToArray();
+            this.length = length;
+            this.start = start;
+        }
+
+        public void Extend(double upTo, List<TrackObject> into)
+        {
+            for (; ; next++)
+            {
+                TrackObject o = pieces[next % pieces.Length];
+                double z = o.Z + next / pieces.Length * length - start;
+                if (z > upTo) return;
+                if (z > 0) into.Add(new TrackObject(o.Type, o.X, z, o.Half, o.Air, length: o.Length));
+            }
+        }
+    }
 
     /// <summary>A button of the menu: steps through its values.</summary>
     private sealed class Option
@@ -60,9 +94,13 @@ public sealed class Playground : MonoBehaviour
     private Label frames;
     private UniversalRenderPipelineAsset quality;
     private RenderPipelineAsset qualityBefore;
+    private readonly RunRules rules = new RunRules(heartLoss: false) { Crashes = false };
+    private Transform rider;
+    private Transform[] copies;
+    private TrackObject[] track;
+    private double start; // metres on the stretch where the rules' ride began
+    private double aside; // -1 to 1: where the rider was held. A rail on the way to another place would pull them to it
     private float yaw, pitch = 15f, distance = 9f; // of the camera while looking around
-    private float fall;                            // metres per second upward
-    private Collider under;                        // the ramp or rail the rider stands on
     private bool widens = true;
     private int finger = -1;
     private int counted;
@@ -70,9 +108,11 @@ public sealed class Playground : MonoBehaviour
 
     private void Awake()
     {
-        Application.targetFrameRate = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value); // as GameRunner
-        Time.timeScale = 1f; // the game's menu holds it at 0
-        foreach (int copy in new[] { -1, 1, 2 }) Instantiate(stretch, Vector3.forward * (length * copy), Quaternion.identity);
+        rider = riderView.transform;
+        riderView.FacesCamera = false;
+        riderView.faceSeconds = 0f;
+        track = ReadTrack().ToArray();
+        copies = new[] { stretch, Instantiate(stretch), Instantiate(stretch), Instantiate(stretch) };
 
         // The switches change a copy, or the editor would write them into the project's asset.
         qualityBefore = QualitySettings.renderPipeline;
@@ -88,9 +128,12 @@ public sealed class Playground : MonoBehaviour
         mainThread.Dispose();
         renderThread.Dispose();
         graphicsChip.Dispose();
+        runner.OnPauseButton = null;
+        Time.timeScale = 1f; // global: must not outlive this scene
     }
 
-    private void OnEnable()
+    // Start and not Awake: by now the runner has set up its own run, which this one replaces.
+    private void Start()
     {
         mainThread = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Main Thread Frame Time", 30);
         renderThread = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Render Thread Frame Time", 30);
@@ -99,17 +142,18 @@ public sealed class Playground : MonoBehaviour
         VisualElement root = GetComponent<UIDocument>().rootVisualElement;
         root.style.fontSize = 34;
         root.StretchToParentSize();
-        root.pickingMode = PickingMode.Position; // drags beside the panels steer or turn the camera
+        root.pickingMode = PickingMode.Position; // drags beside the panels turn the camera
         root.RegisterCallback<PointerDownEvent>(e => { if (finger < 0 && e.target == root) finger = e.pointerId; });
         root.RegisterCallback<PointerMoveEvent>(e => { if (e.pointerId == finger) Drag(e.deltaPosition / root.layout.width); });
         root.RegisterCallback<PointerUpEvent>(e => { if (e.pointerId == finger) finger = -1; });
         root.RegisterCallback<PointerCancelEvent>(e => { if (e.pointerId == finger) finger = -1; });
 
-        VisualElement top = Panel(root), looks = Panel(root), bottom = Panel(root);
-        top.style.top = 110;
-        looks.style.top = 270;
+        // All at the top: the lower part of the screen steers, as in the game. A finger that comes down on a panel is not the run's.
+        var menu = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, top = 110, left = 24, right = 24 } };
+        root.Add(menu);
+        VisualElement top = Panel(menu), controls = Panel(menu), looks = Panel(menu);
         looks.style.display = DisplayStyle.None;
-        bottom.style.bottom = 60;
+        runner.OnPauseButton = at => root.panel.Pick(RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(at.x, Screen.height - at.y))) != root;
 
         frames = new Label { style = { flexGrow = 1 } };
         top.Add(frames);
@@ -136,22 +180,86 @@ public sealed class Playground : MonoBehaviour
         ShowAll(today: false);
 
         ridePanel = new VisualElement();
-        Slide(ridePanel, "Speed", 5f, 60f, Speed, v => Speed = v, "0 'm/s'");
+        Slide(ridePanel, "Speed", 5f, 60f, Speed, v => Go(Place, v), "0 'm/s'");
         lookPanel = new VisualElement();
-        place = Slide(lookPanel, "Place", 0f, length, rider.position.z, MoveTo, "0 'm'");
+        place = Slide(lookPanel, "Place", 0f, length, 0f, MoveTo, "0 'm'");
         Slide(lookPanel, "Distance", 1.5f, 60f, distance, v => distance = v, "0.0 'm'");
         mode = new Button(() => Ride(!Riding));
-        foreach (VisualElement part in new[] { ridePanel, lookPanel, mode })
+        Button crashes = null;
+        crashes = new Button(() =>
         {
-            part.style.width = Length.Percent(100);
-            bottom.Add(part);
+            rules.Crashes = !rules.Crashes;
+            crashes.text = rules.Crashes ? "Crashes: on" : "Crashes: off";
+        }) { text = "Crashes: off" };
+        foreach (VisualElement part in new[] { ridePanel, lookPanel, mode, crashes })
+        {
+            part.style.width = Length.Percent(part is Button ? 48 : 100);
+            controls.Add(part);
         }
         root.Query<Button>().ForEach(button => // the default look is made for a mouse
         {
             button.style.paddingTop = button.style.paddingBottom = 24;
             button.style.backgroundColor = new Color(0.24f, 0.32f, 0.44f);
         });
+        Go(0f, Speed);
         Ride(true);
+    }
+
+    /// <summary>
+    /// What the rules need to know, read from the models of the game's look, so there is one place to arrange the stretch. Coins are left out:
+    /// they do not change the ride. Places are undone the way <see cref="TrackView"/> draws them.
+    /// </summary>
+    private IEnumerable<TrackObject> ReadTrack()
+    {
+        var config = new GameConfig();
+        double across = runner.SlopeHalfWidth;
+        IEnumerable<Transform> Models(string kind) => stretch.Find($"{kind}/{Variants.TodayName}").Cast<Transform>();
+        foreach (Transform one in Models("Ramps"))
+        {
+            RampDef size = one.name.StartsWith("ramp_small") ? config.SmallRamp : one.name.StartsWith("ramp_medium") ? config.MediumRamp : config.LargeRamp;
+            yield return new TrackObject(ObjectType.Ramp, one.position.x / across, one.position.z, size.Half, size.Air);
+        }
+        foreach (Transform one in Models("Rails"))
+        {
+            Transform beam = one.Find("rail_beam"); // one metre of model, stretched
+            double metres = Math.Round(beam.forward.z * beam.localScale.z, 1);
+            yield return new TrackObject(ObjectType.Rail, one.position.x / across, one.position.z, config.RailHalf, config.RailAir(metres), length: metres);
+        }
+        foreach (Transform one in Models("Rocks"))
+            yield return new TrackObject(ObjectType.Rock, one.position.x / across, one.position.z - TrackView.BoardNose - config.RockHalf * across, config.RockHalf);
+        foreach (Transform one in Models("Trees"))
+            yield return new TrackObject(ObjectType.Tree, one.position.x / across, one.position.z - TrackView.BoardNose - config.TreeHalf * across, config.TreeHalf);
+        // The pieces side by side are one barrier: the rules make its ends round.
+        foreach (var pieces in Models("Barrier").GroupBy(one => one.position.z))
+        {
+            float left = pieces.Min(one => one.position.x - one.localScale.x / 2f), right = pieces.Max(one => one.position.x + one.localScale.x / 2f);
+            yield return new TrackObject(ObjectType.Barrier, (left + right) / 2f / across, pieces.Key - TrackView.BoardNose - 0.2, (right - left) / 2f / across);
+        }
+    }
+
+    /// <summary>
+    /// Starts the ride again so that the rider is at this place now, at this speed and as far to the side as before. The rules cannot jump
+    /// there, so the rider has ridden the last stretch up to it, which nobody sees. A rail on that stretch still pulls them to it.
+    /// </summary>
+    public void Go(float place, float speed)
+    {
+        Speed = speed;
+        double x = Riding ? runner.Sim.X : aside;
+        int steps = Mathf.CeilToInt(Mathf.Max(RideInSeconds, RideInMetres / speed) / (float)Simulation.FixedStepSeconds);
+        start = Mathf.Repeat(place - speed * steps * (float)Simulation.FixedStepSeconds, length);
+        bool crashes = rules.Crashes;
+        rules.Crashes = false; // or the way there could end at a rock
+        runner.StartTrial(new Loop(track, length, start), new GameConfig { BaseSpeed = speed, MaxSpeed = speed, SpeedGain = 0, LateGain = 0, LevelInterval = double.MaxValue }, rules, x, steps);
+        rules.Crashes = crashes;
+        MoveStretch();
+    }
+
+    /// <summary>One copy behind the rider and two ahead. A lap moves only the copy that was passed.</summary>
+    private void MoveStretch()
+    {
+        int lap = Mathf.FloorToInt(((float)start + rider.position.z) / length);
+        for (int i = 0; i < copies.Length; i++)
+            copies[i].position = Vector3.forward * (length * (i + copies.Length * Mathf.CeilToInt((lap - 1f - i) / copies.Length)) - (float)start);
     }
 
     /// <summary>The whole scene as the game looks now, or as we plan it.</summary>
@@ -217,76 +325,43 @@ public sealed class Playground : MonoBehaviour
 
     public void Ride(bool riding)
     {
-        Riding = riding;
+        aside = runner.Sim.X;
+        runner.Paused = !riding;
+        Time.timeScale = riding ? 1f : 0f; // in the game FeelView does this
         ridePanel.style.display = riding ? DisplayStyle.Flex : DisplayStyle.None;
         lookPanel.style.display = riding ? DisplayStyle.None : DisplayStyle.Flex;
         mode.text = riding ? "Stop and look around" : "Ride";
-        place.value = rider.position.z;
+        place.value = Place;
         yaw = 0f;
     }
 
-    /// <summary>To this place on the track. Who stops in the middle of a jump stays in the air until then.</summary>
+    /// <summary>To this place on the track. Who stops in the middle of a trick stays in it until then.</summary>
     private void MoveTo(float z)
     {
-        if (Mathf.Approximately(z, rider.position.z)) return;
-        rider.position = new Vector3(rider.position.x, 0f, z);
-        fall = 0f;
-        under = null;
+        if (!Mathf.Approximately(z, Place)) Go(z, Speed);
     }
 
     /// <param name="by">In screen widths, right and down.</param>
     private void Drag(Vector2 by)
     {
-        if (Riding)
-        {
-            Vector3 at = rider.position;
-            at.x = Mathf.Clamp(at.x + by.x * 2.6f * HalfWidth, -HalfWidth, HalfWidth); // steerRatio 1.3 per half screen, as in the game
-            rider.position = at;
-            return;
-        }
+        if (Riding) return; // the runner reads the fingers itself
         yaw += by.x * 180f;
         pitch = Mathf.Clamp(pitch + by.y * 120f, 2f, 89f);
     }
 
-    private void Update()
+    // LateUpdate: after GameRunner.Update has placed the rider.
+    private void LateUpdate()
     {
-        if (Riding) Move(Time.deltaTime);
+        MoveStretch();
 
         // The faster, the wider and closer, as FeelView does it.
-        float rush = Riding && widens ? Mathf.Pow(Mathf.InverseLerp(Slow, Fast, Speed), RushCurve) : 0f;
+        float rush = Riding && widens ? speedFeel.Rush : 0f;
         cam.fieldOfView = RideView + rush * RushZoom;
         Quaternion turn = Quaternion.Euler(Riding ? RidePitch : pitch, Riding ? 0f : yaw, 0f);
         cam.transform.SetPositionAndRotation(
             Riding ? rider.position + RideOffset * (1f - rush * RushCloser) : rider.position + Vector3.up - turn * Vector3.forward * distance, turn);
 
         CountFrames(Time.unscaledDeltaTime);
-    }
-
-    /// <summary>Along the track, up what stands in the way if it can be ridden, and through the air behind it.</summary>
-    private void Move(float dt)
-    {
-        Vector3 at = rider.position;
-        at.z += Speed * dt;
-        if (at.z >= length) at.z -= length;
-        // Only ramps and rails have a collider.
-        Collider below = Physics.Raycast(new Vector3(at.x, at.y + 1.5f, at.z), Vector3.down, out RaycastHit hit, 10f) ? hit.collider : null;
-        float ground = below ? hit.point.y : 0f;
-        if (under && below != under && at.z > under.bounds.max.z) // over the end: the jump the rules give, 1 second of air per 0.7 m it climbed
-        {
-            float top = under.bounds.max.y, air = (top - (under is BoxCollider ? 0.2f : 0f)) / 0.7f; // the box is a rail; it starts 0.2 m up (TrackView)
-            at.y = top;
-            fall = Gravity * air / 2f - top / air;
-        }
-        at.y += (fall - Gravity * dt / 2f) * dt;
-        fall -= Gravity * dt;
-        under = null;
-        if (at.y <= ground)
-        {
-            at.y = ground;
-            fall = 0f;
-            under = below;
-        }
-        rider.position = at;
     }
 
     private void CountFrames(float dt)
@@ -317,7 +392,7 @@ public sealed class Playground : MonoBehaviour
         {
             style =
             {
-                position = Position.Absolute, left = 24, right = 24, paddingLeft = 24, paddingRight = 24, paddingTop = 16, paddingBottom = 16,
+                marginBottom = 12, paddingLeft = 24, paddingRight = 24, paddingTop = 16, paddingBottom = 16,
                 flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, alignItems = Align.Center,
                 backgroundColor = new Color(0.08f, 0.11f, 0.17f, 0.6f), color = Color.white,
             },

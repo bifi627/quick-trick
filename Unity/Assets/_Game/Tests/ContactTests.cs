@@ -71,7 +71,34 @@ public sealed class ContactTests
     }
 
     [UnityTest]
-    public IEnumerator A_jump_that_clears_a_lip_leaves_the_board_level()
+    public IEnumerator The_board_points_along_the_jump_and_is_level_when_it_lands()
+    {
+        foreach (double air in new[] { 0.9, 1.4, 2.4 })
+        {
+            yield return Play(new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: air));
+            while (runner.Sim.State != RiderState.Air) yield return null;
+            Vector3 last = rider.position;
+            float left = 1f;
+            while (true)
+            {
+                yield return new WaitForEndOfFrame();
+                if (runner.Sim.State != RiderState.Air) break;
+                Vector3 way = (rider.position - last).normalized;
+                last = rider.position;
+                left = (float)(runner.Sim.AirTotal - runner.Sim.AirElapsed);
+                string when = $"air {air}, {left:0.00} s left";
+                // It follows with a small delay, and levels out at the end.
+                if (runner.Sim.AirElapsed > 0.15 && left > 0.25f) Assert.That(rider.forward.y, Is.EqualTo(way.y).Within(0.08f), when);
+                Assert.That((rider.position + rider.forward * 0.75f).y, Is.GreaterThan(-0.02f), when + ": the nose stays out of the snow");
+                if (left is > 0.25f and < 0.3f) Assert.That(rider.forward.y, Is.LessThan(-0.08f), when + ": nose down");
+            }
+            for (int i = 0; i < 4; i++) yield return new WaitForEndOfFrame(); // the last centimetres
+            Assert.That(rider.forward.y, Is.Zero.Within(0.02f), $"air {air}: level on the snow");
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator A_lip_that_a_jump_clears_does_not_lift_the_nose()
     {
         var first = new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: 1.4);
         yield return Play(first);
