@@ -41,6 +41,36 @@ public sealed class ContactTests
     }
 
     [UnityTest]
+    public IEnumerator The_board_never_cuts_into_a_ramp()
+    {
+        // Straight up each size, up the middle one in a curve, and down onto one out of a jump.
+        foreach (var (air, steer, fromJump) in new[] { (0.9, 0.0, false), (1.4, 0.0, false), (2.4, 0.0, false), (1.4, 0.03, false), (2.4, 0.0, true) })
+        {
+            var ramp = new TrackObject(ObjectType.Ramp, steer > 0 ? 0.15 : 0, fromJump ? 46 : 20, 0.19, air: air);
+            yield return Play(fromJump ? new[] { new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: 1.4), ramp } : new[] { ramp });
+            float slope = (float)(runner.Config.RampTop(ramp, ramp.Z) / runner.Config.RampLength), deepest = 1f, steepest = 0f, turned = 0f;
+            while (rider.position.z < ramp.Z + 1)
+            {
+                if (steer > 0 && rider.position.z > 14 && rider.position.z < 19) runner.Sim.Step(steer); // not at the lip: the runner has to see the launch
+                yield return new WaitForEndOfFrame(); // the rider is tilted after a plain yield
+                steepest = Mathf.Max(steepest, rider.forward.y);
+                if (rider.position.z > 14) turned = Mathf.Max(turned, rider.forward.x);
+                foreach (float end in new[] { -0.75f, 0f, 0.75f })
+                {
+                    Vector3 point = rider.position + rider.forward * end;
+                    if (point.z > ramp.Z) continue; // past the lip there is nothing to cut into
+                    deepest = Mathf.Min(deepest, point.y - Mathf.Max(0f, slope * (point.z - (float)ramp.Z + (float)runner.Config.RampLength)));
+                }
+            }
+            string which = $"air {air}, steer {steer}, from a jump: {fromJump}";
+            Assert.That(deepest, Is.GreaterThan(-0.02f), which);
+            Assert.That(steepest, Is.EqualTo(Mathf.Sin(Mathf.Atan(slope))).Within(0.03f), which + ": lies flat on it");
+            Assert.That(turned, steer > 0 ? Is.GreaterThan(0.1f) : Is.LessThan(0.01f), which + ": turned");
+            Assert.That(runner.Record.Jumps, Is.EqualTo(fromJump ? 2 : 1), which + ": launched");
+        }
+    }
+
+    [UnityTest]
     public IEnumerator A_low_pass_over_a_ramp_never_snaps_down_at_its_lip()
     {
         // The jump lasts to about 48 m. The second lip is higher than its arc, once with 0.4 s left (flies on) and once with 0.1 s (caught).
