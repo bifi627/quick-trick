@@ -9,6 +9,7 @@ build() {
   PYTHONHASHSEED=0 "${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.3/blender.exe}" --background --factory-startup --python-use-system-env \
     --python-exit-code 1 --python "$1" -- "$out"
 }
+rm -f out/riders/* # or a piece that has a new name would come back under the old one
 build props.py
 build outfits.py
 mkdir -p ../Unity/Assets/_Game/Models/Riders

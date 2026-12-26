@@ -21,7 +21,7 @@ public sealed class Outfit : MonoBehaviour
         Bounds whole = body[0].localBounds;
         foreach (SkinnedMeshRenderer part in body) whole.Encapsulate(part.localBounds);
         foreach (SkinnedMeshRenderer part in body) part.localBounds = whole;
-        foreach (GameObject piece in pieces)
+        foreach (GameObject piece in pieces.Where(piece => piece)) // an empty line in the list is an empty slot
         {
             SkinnedMeshRenderer worn = Instantiate(piece.GetComponentInChildren<SkinnedMeshRenderer>(), transform);
             worn.name = piece.name;

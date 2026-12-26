@@ -281,7 +281,7 @@ public sealed class PlaygroundTests
         Transform cold = look.Find("woman");
         var pieces = new UnityEditor.SerializedObject(cold.GetComponent<Outfit>());
         Assert.That(pieces.FindProperty("pieces").GetArrayElementAtIndex(0).objectReferenceValue.name, Is.EqualTo("jacket_puffer"));
-        pieces.FindProperty("pieces").DeleteArrayElementAtIndex(0);
+        pieces.FindProperty("pieces").GetArrayElementAtIndex(0).objectReferenceValue = null;
         pieces.ApplyModifiedPropertiesWithoutUndo();
 
         for (int i = 0; i < look.childCount; i++)
