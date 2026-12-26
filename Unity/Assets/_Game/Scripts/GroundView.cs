@@ -72,7 +72,9 @@ public sealed class GroundView : MonoBehaviour
         float z = Mathf.Floor(rider.position.z / look.lineSpacing) * look.lineSpacing;
         transform.position = new Vector3(0f, 0f, z + length / 2f - behind);
 
-        bool touches = sim.State != RiderState.Air && sim.Ramp == null && sim.Rail == null && rider.position.y < 0.02f;
+        // In front of a ramp the nose is already up on it while the tail still draws.
+        float tail = rider.position.y - TrackView.BoardNose * Mathf.Sin(runner.BoardPitch * Mathf.Deg2Rad);
+        bool touches = sim.State != RiderState.Air && sim.Ramp == null && sim.Rail == null && tail < 0.02f;
         foreach (GameEvent e in sim.Events)
         {
             if (e.Type == EventType.Bail || e.Type == EventType.Crash)

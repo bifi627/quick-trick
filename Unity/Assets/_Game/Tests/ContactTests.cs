@@ -71,6 +71,25 @@ public sealed class ContactTests
     }
 
     [UnityTest]
+    public IEnumerator A_jump_that_clears_a_lip_leaves_the_board_level()
+    {
+        var first = new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: 1.4);
+        yield return Play(first);
+        while (rider.position.z < 40) yield return null;
+        // The same jump again, over a lip 5 cm below it.
+        double lip = rider.position.z, air = (rider.position.y - 0.05) / runner.Config.RampRise;
+        yield return Play(first, new TrackObject(ObjectType.Ramp, 0, lip, 0.19, air: air));
+        float steepest = 0f;
+        while (rider.position.z < lip + 0.5)
+        {
+            yield return null;
+            if (rider.position.z > lip - 3) steepest = Mathf.Max(steepest, runner.BoardPitch);
+        }
+        Assert.That(runner.Sim.State, Is.EqualTo(RiderState.Air));
+        Assert.That(steepest, Is.LessThan(1f));
+    }
+
+    [UnityTest]
     public IEnumerator A_low_pass_over_a_ramp_never_snaps_down_at_its_lip()
     {
         // The jump lasts to about 48 m. The second lip is higher than its arc, once with 0.4 s left (flies on) and once with 0.1 s (caught).

@@ -43,7 +43,7 @@ public sealed class GameRunner : MonoBehaviour
     private const float MaxFrameSeconds = 0.1f; // a longer frame slows the game down instead of running a burst of steps
 
     public Simulation Sim { get; private set; }
-    /// <summary>Degrees the ramp under the board lifts its nose, as drawn. 0 on the snow and in the air.</summary>
+    /// <summary>Degrees the ramp under the board lifts its nose, as drawn. 0 when it touches none.</summary>
     public float BoardPitch { get; private set; }
     /// <summary>The numbers of this run. To read only: the rules work on their own copy.</summary>
     public GameConfig Config { get; private set; }
@@ -484,7 +484,7 @@ public sealed class GameRunner : MonoBehaviour
         // the rider on it, or while only the nose has reached it: they may also stand beside a ramp's side that they cannot climb.
         TrackObject touched = Sim.RampUnder(TrackView.BoardNose);
         if (Sim.State != RiderState.Air && (touched == null || touched.Z - Config.RampLength <= Sim.Distance)) touched = Sim.Ramp;
-        float nose = RampUnderBoard(touched, TrackView.BoardNose), surface = (nose + RampUnderBoard(touched, -TrackView.BoardNose)) / 2f;
+        float surface = (RampUnderBoard(touched, TrackView.BoardNose) + RampUnderBoard(touched, -TrackView.BoardNose)) / 2f;
         if (Sim.State == RiderState.Air && Sim.AirTotal > 0)
         {
             if (Sim.AirElapsed == 0) // just launched
@@ -514,8 +514,9 @@ public sealed class GameRunner : MonoBehaviour
                 height = Drop(surface);
             takeoff = height;
         }
-        // Above the ramp the board is level until its nose touches.
-        currentPitch = Mathf.Atan2(Mathf.Max(0f, nose - height), TrackView.BoardNose) * Mathf.Rad2Deg;
+        // Above the ramp the board is level until it touches: with its nose, or further back once the nose is past the lip.
+        float touch = touched == null ? TrackView.BoardNose : Mathf.Clamp((float)(touched.Z - Sim.Distance), 0.01f, TrackView.BoardNose);
+        currentPitch = Mathf.Atan2(Mathf.Max(0f, RampUnderBoard(touched, touch) - height), touch) * Mathf.Rad2Deg;
         return new Vector3((float)Sim.X * slopeHalfWidth, height, (float)Sim.Distance);
     }
 }

@@ -123,7 +123,7 @@ public sealed class RiderView : MonoBehaviour
         Tilt(sim);
         // On real time, because the game's own time stands still on the menu pages.
         facing = Mathf.MoveTowards(facing, FacesCamera ? 1f : 0f, faceSeconds > 0f ? Time.unscaledDeltaTime / faceSeconds : 1f);
-        // The slope goes last: turned or not, the board lies flat on it.
+        // The slope goes last, so the board follows it whichever way it points.
         rider.rotation = Quaternion.Euler(tilt.x, 0f, 0f) * Quaternion.Euler(0f, tilt.y, tilt.z) * Quaternion.Euler(0f, faceDegrees * Mathf.SmoothStep(0f, 1f, facing), 0f);
 
         if (sim.Invulnerable <= 0) wasHit = false;
