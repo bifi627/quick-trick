@@ -7,7 +7,6 @@ using UnityEngine;
 /// A piece's name starts with its slot, "jacket_shell" for example. The part of the body with the slot's name is under it and not drawn, so nothing can poke through.
 /// Sits on a parent of the body's model.
 /// </summary>
-[DefaultExecutionOrder(-10)] // before Replaces looks for what is drawn
 public sealed class Outfit : MonoBehaviour
 {
     [Tooltip("At most one model per slot, from Models/Riders. A slot without one shows the body.")]

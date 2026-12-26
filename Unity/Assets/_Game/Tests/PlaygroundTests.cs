@@ -234,7 +234,7 @@ public sealed class PlaygroundTests
     }
 
     [UnityTest]
-    public IEnumerator A_figure_with_a_skeleton_takes_the_poses_of_the_blocks_and_stays_on_the_board([Values(null, Trick.Grab, Trick.Flip, Trick.SpinLeft)] Trick? trick)
+    public IEnumerator Every_rider_takes_the_pose_of_the_trick_and_stays_on_the_board([Values(null, Trick.Grab, Trick.Flip, Trick.SpinLeft)] Trick? trick)
     {
         yield return Open();
         while (runner.Sim.State != RiderState.Air) yield return null;
@@ -246,7 +246,6 @@ public sealed class PlaygroundTests
         else for (int i = 0; i < 20; i++) yield return null;
         playground.Ride(false);
         Transform figure = rider.Find("Body/Figure"), torso = figure.Find("Hips/Torso");
-        Renderer jacket = torso.Find("Jacket").GetComponent<Renderer>();
         Variants look = figure.Find("Rider look").GetComponent<Variants>();
         for (int i = 0; i < look.transform.childCount; i++)
         {
@@ -255,7 +254,6 @@ public sealed class PlaygroundTests
             string name = look.transform.GetChild(i).name;
             Transform[] bones = look.transform.GetChild(i).GetComponentsInChildren<Transform>();
             Vector3 Bone(string bone) => figure.InverseTransformPoint(bones.First(b => b.name == bone).position); // the board lies along z, its underside at -0.9
-            Assert.That(jacket.forceRenderingOff, name + " instead of the blocks");
             foreach (var (side, along) in new[] { ("Left", 0.24f), ("Right", -0.24f) })
             {
                 Vector3 foot = Bone(side + "Foot");
@@ -267,9 +265,6 @@ public sealed class PlaygroundTests
             if (trick == Trick.Grab)
                 Assert.That(Bone("LeftHandIndex3").y, Is.LessThan(-0.6f), name + " has a hand at the board");
         }
-        look.Show(look.transform.childCount);
-        yield return null;
-        Assert.That(jacket.forceRenderingOff, Is.False, "the blocks are back");
     }
 
     [UnityTest]

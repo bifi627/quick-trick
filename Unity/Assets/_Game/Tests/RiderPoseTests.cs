@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using Game.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -10,7 +11,7 @@ public sealed class RiderPoseTests
 {
     private const float FrameSeconds = 1f / 60f;
     private GameRunner runner;
-    private Transform body, figure, helmet, board;
+    private Transform body, figure, head, board, leftHand, rightHand;
 
     [TearDown]
     public void RestoreTime() => Time.captureDeltaTime = 0f;
@@ -19,9 +20,9 @@ public sealed class RiderPoseTests
     public IEnumerator Each_trick_has_its_own_silhouette()
     {
         yield return PlayTo(Trick.Grab, 0.7);
-        float grabHeight = Height(), grabHands = HandHeight("ArmBack") - HandHeight("ArmFront");
+        float grabHeight = Height(), grabHands = HandsApart();
         yield return PlayTo(Trick.SpinLeft, 0.5);
-        float spinHeight = Height(), spinHands = HandHeight("ArmBack") - HandHeight("ArmFront"), spinUp = figure.up.y;
+        float spinHeight = Height(), spinHands = HandsApart(), spinUp = figure.up.y;
         yield return PlayTo(Trick.Flip, 0.5);
         float flipHeight = Height(), flipUp = figure.up.y;
 
@@ -50,6 +51,22 @@ public sealed class RiderPoseTests
         Assert.That(figure.up.y, Is.LessThan(0.3f), "lies on the slope");
         for (float t = 0; t < 0.5f; t += Time.deltaTime) yield return new WaitForEndOfFrame();
         Assert.That(figure.up.y, Is.GreaterThan(0.9f), "is up again");
+
+        // While nothing can hurt the rider they blink: the man, all his clothes and the board together.
+        Renderer[] drawn = figure.GetComponentsInChildren<Renderer>();
+        Assert.That(drawn.Select(r => r.name), Is.EquivalentTo(new[] { "Board", "head", "jacket_shell", "trousers_cargo", "boots_dial", "gloves_orange", "hat_helmet", "goggles_wide" }));
+        int seen = 0, gone = 0;
+        while (runner.Sim.Invulnerable > 0)
+        {
+            yield return new WaitForEndOfFrame();
+            Assert.That(drawn.Select(r => r.enabled).Distinct().Count(), Is.EqualTo(1), "all or nothing");
+            if (drawn[0].enabled) seen++;
+            else gone++;
+        }
+        Assert.That(seen, Is.GreaterThan(0));
+        Assert.That(gone, Is.GreaterThan(0));
+        yield return new WaitForEndOfFrame();
+        Assert.That(drawn.All(r => r.enabled), "and is there again");
     }
 
     /// <summary>A new run over the first ramp, up to the given share of the trick, after the frame is drawn.</summary>
@@ -59,17 +76,22 @@ public sealed class RiderPoseTests
         Object.FindAnyObjectByType<RiderView>().faceSeconds = 0f; // the turn from the menu pages is not part of a trick
         Time.captureDeltaTime = FrameSeconds;
         runner = Object.FindAnyObjectByType<GameRunner>();
+        Random.InitState(1); // the same track every time: with a ramp right after the fall, the rider would be in the air instead of blinking
         runner.StartRun(); // instead of PLAY
         body = GameObject.Find("Rider").transform.Find("Body");
         figure = body.Find("Figure");
         board = figure.Find("Board");
-        helmet = figure.Find("Hips/Torso/Head/Helmet");
+        Transform[] bones = figure.Find("Rider look").GetComponentsInChildren<Transform>();
+        head = bones.Single(b => b.name == "Head");
+        leftHand = bones.Single(b => b.name == "LeftHand"); // in front
+        rightHand = bones.Single(b => b.name == "RightHand");
         while (runner.Sim.State != RiderState.Air) yield return null;
         runner.Sim.QueueTrick(trick);
         while (runner.Sim.TrickProgress < progress) yield return new WaitForEndOfFrame();
     }
 
-    private float Height() => Vector3.Distance(helmet.position, board.position);
+    private float Height() => Vector3.Distance(head.position, board.position);
 
-    private float HandHeight(string arm) => figure.InverseTransformPoint(figure.Find("Hips/Torso/" + arm + "/Glove").position).y;
+    /// <summary>How much higher the hand at the back is than the one in front, from the rider's own point of view.</summary>
+    private float HandsApart() => figure.InverseTransformPoint(rightHand.position).y - figure.InverseTransformPoint(leftHand.position).y;
 }
