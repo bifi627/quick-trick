@@ -76,6 +76,7 @@ public sealed class RiderPoseTests
         Object.FindAnyObjectByType<RiderView>().faceSeconds = 0f; // the turn from the menu pages is not part of a trick
         Time.captureDeltaTime = FrameSeconds;
         runner = Object.FindAnyObjectByType<GameRunner>();
+        Random.InitState(1); // the same track every time: with a ramp right after the fall, the rider would be in the air instead of blinking
         runner.StartRun(); // instead of PLAY
         body = GameObject.Find("Rider").transform.Find("Body");
         figure = body.Find("Figure");
