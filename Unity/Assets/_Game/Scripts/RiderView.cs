@@ -110,7 +110,7 @@ public sealed class RiderView : MonoBehaviour
             lift = sim.State == RiderState.Air ? 1f : 0f;
             wasHit = false;
             shownTurn = Quaternion.identity;
-            tilt = Vector3.zero;
+            tilt = new Vector3(-runner.JumpPitch, 0f, 0f);
             lastPosition = rider.position;
         }
         reactionTime += Time.deltaTime;
@@ -191,7 +191,7 @@ public sealed class RiderView : MonoBehaviour
         figure.localPosition = new Vector3(0f, (StandHeight - height) * lift, 0f);
     }
 
-    /// <summary>Lays the board on the ramp or rail under it, and turns it the way the rider is drawn moving.</summary>
+    /// <summary>Lays the board on the ramp or rail under it, points it along a jump, and turns it the way the rider is drawn moving.</summary>
     private void Tilt(Simulation sim)
     {
         float dt = Time.deltaTime;
@@ -204,13 +204,14 @@ public sealed class RiderView : MonoBehaviour
         Vector3 target = Vector3.zero;
         if (sim.Rail is TrackObject rail)
             target.x = -Mathf.Atan2(TrackView.RailTop(rail, rail.Z + rail.Length) - TrackView.RailTop(rail, rail.Z), (float)rail.Length) * Mathf.Rad2Deg;
+        else target.x = -runner.JumpPitch;
         if (sim.State == RiderState.Ground && !falling)
         {
             target.y = Mathf.Clamp(Mathf.Atan2(speed.x, forward) * Mathf.Rad2Deg, -maxTurn, maxTurn);
             target.z = Mathf.Clamp(-speed.x * leanPerSpeed, -maxLean, maxLean);
         }
-        // The nose follows a ramp exactly, or the board would cut into it, and comes down slowly after the lip.
-        tilt.x = Mathf.Min(-runner.BoardPitch, Mathf.Lerp(tilt.x, target.x, 1f - Mathf.Exp(-(sim.Rail != null ? 40f : 5f) * dt)));
+        // The nose follows a ramp exactly, or the board would cut into it. The same goes for the snow at a landing.
+        tilt.x = Mathf.Min(-runner.BoardPitch, Mathf.Lerp(tilt.x, target.x, 1f - Mathf.Exp(-(sim.Rail != null ? 40f : 30f) * dt)));
         float turn = 1f - Mathf.Exp(-12f * dt); // slow enough to swallow the finger's jitter
         tilt.y = Mathf.Lerp(tilt.y, target.y, turn);
         tilt.z = Mathf.Lerp(tilt.z, target.z, turn);

@@ -98,6 +98,9 @@ public sealed class PlaygroundTests
     {
         int saved = RunLog.Runs.Count;
         yield return Open();
+        while (playground.Place < 14f) yield return null;
+        Vector3[] track = GameObject.Find("Marks").GetComponent<MeshFilter>().sharedMesh.vertices;
+        Assert.That(track.Max(p => p.z) - track.Where(p => p.z > 0f).Min(p => p.z), Is.GreaterThan(10f), "the board leaves its track in the snow");
         var config = new GameConfig();
         playground.Go(0f, 40f);
         float start = rider.position.z; // of the first lap
@@ -115,7 +118,7 @@ public sealed class PlaygroundTests
                 highest = Mathf.Max(highest, rider.position.y);
                 steepest = Mathf.Max(steepest, rider.forward.y);
             }
-            Assert.That(highest, Is.EqualTo(2.96f).Within(0.05f), "metres: the ramp's 0.98 and the arc of 1.4 seconds"); // 0.98 + 6.3 * 6.3 / 20
+            Assert.That(highest, Is.InRange(2.95f, 3.04f), "metres: the ramp's 0.98 and the arc of 1.4 seconds"); // 0.98 + 6.3 * 6.3 / 20, and up to 0.06 more: at 40 m/s the first step ends up to 0.33 m past the lip
             Assert.That(steepest, Is.EqualTo(0.31f).Within(0.02f), "the board lies on the ramp"); // 0.98 m over 3 m
             Assert.That(airFrames / 60f, Is.EqualTo(config.MediumRamp.Air).Within(0.1), "seconds in the air");
             Assert.That(Object.FindObjectsByType<Renderer>().Where(r => r.name == "ramp_medium").Min(r => Mathf.Abs(r.bounds.max.z - lip)),

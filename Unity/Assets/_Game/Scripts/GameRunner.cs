@@ -25,6 +25,8 @@ public sealed class GameRunner : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float steerZone = 0.25f;
     [Tooltip("Only for the look of a jump: height = jumpGravity * airtime squared / 8.")]
     [SerializeField] private float jumpGravity = 10f;
+    [Tooltip("The board points along the jump. This many seconds before the landing it starts to level out.")]
+    [SerializeField, Range(0.01f, 1f)] private float levelSeconds = 0.2f;
     [Tooltip("Share of the screen width a finger must travel, above the steering zone, to count as a trick swipe.")]
     [SerializeField, Range(0.01f, 0.5f)] private float swipeMin = 0.06f;
     [Tooltip("Seconds after game over before a new run can start, so a late tap does not skip the end.")]
@@ -34,6 +36,7 @@ public sealed class GameRunner : MonoBehaviour
     [Tooltip("Degrees the rider turns toward the camera during a grab, at the middle of the trick, so the hand on the board shows.")]
     [SerializeField] private float grabTurn = 60f;
 
+    private const float MaxJumpPitch = 35f; // degrees; only a rider who is slow after a crash would point up more
     private const float RailRise = 25f; // how fast the board climbs onto a rail; higher is quicker
     private const float DropGravity = 30f; // m/s², for a rider who slides off the side of a ramp
     private const float SyncSeconds = 30f; // how often to try again what the server has not got yet
@@ -43,8 +46,13 @@ public sealed class GameRunner : MonoBehaviour
     private const float MaxFrameSeconds = 0.1f; // a longer frame slows the game down instead of running a burst of steps
 
     public Simulation Sim { get; private set; }
-    /// <summary>Degrees the ramp under the board lifts its nose, as drawn. 0 when it touches none.</summary>
+    /// <summary>
+    /// Degrees the board's nose must be up at least, or it would cut into the ramp, the rail or the snow below it. As drawn.
+    /// On a ramp that is its slope; in the air it is negative, the more the higher the board is.
+    /// </summary>
     public float BoardPitch { get; private set; }
+    /// <summary>Degrees the path of the jump goes up (or down, negative). Goes to 0 just before the landing, and is 0 on the ground.</summary>
+    public float JumpPitch { get; private set; }
     /// <summary>The numbers of this run. To read only: the rules work on their own copy.</summary>
     public GameConfig Config { get; private set; }
     public float SlopeHalfWidth => slopeHalfWidth;
@@ -508,6 +516,8 @@ public sealed class GameRunner : MonoBehaviour
     private Vector3 Snapshot()
     {
         float height = 0f;
+        JumpPitch = 0f;
+        TrackObject railBelow = null;
         // The board is stiff and lies on what is under its nose and its tail. On the ground a ramp counts once the rules have
         // the rider on it, or while only the nose has reached it: they may also stand beside a ramp's side that they cannot climb.
         TrackObject touched = Sim.RampUnder(TrackView.BoardNose);
@@ -518,13 +528,17 @@ public sealed class GameRunner : MonoBehaviour
             if (Sim.AirElapsed == 0) // just launched
             {
                 lifted = false;
-                if (ramp != null) takeoff = (float)Config.RampTop(ramp, ramp.Z); // the rider has already passed the lip
+                if (ramp != null) takeoff = RampUnderBoard(ramp, 0f); // a little past the lip already, and as much higher
             }
             float t = (float)(Sim.AirElapsed / Sim.AirTotal);
             float top = jumpGravity * (float)(Sim.AirTotal * Sim.AirTotal) / 8f;
             height = 4f * top * t * (1f - t) + takeoff * (1f - t);
+            float climb = (4f * top * (1f - 2f * t) - takeoff) / (float)Sim.AirTotal; // metres per second
+            JumpPitch = Mathf.Clamp(Mathf.Atan2(climb, Mathf.Max((float)Sim.Speed, 1f)) * Mathf.Rad2Deg, -MaxJumpPitch, MaxJumpPitch)
+                * Mathf.Clamp01((float)(Sim.AirTotal - Sim.AirElapsed) / levelSeconds);
             // A jump onto a rail or a ramp ends on it, not in the snow under it.
-            if (Sim.RailUnder() is TrackObject below) height = Mathf.Max(height, TrackView.RailTop(below, Sim.Distance));
+            railBelow = Sim.RailUnder();
+            if (railBelow != null) height = Mathf.Max(height, TrackView.RailTop(railBelow, Sim.Distance));
             // A low pass over a ramp is held up by it, and falls from its lip back to the arc.
             ramp = Sim.RampUnder();
             float held = lifted ? Drop(surface) : surface;
@@ -542,9 +556,11 @@ public sealed class GameRunner : MonoBehaviour
                 height = Drop(surface);
             takeoff = height;
         }
-        // Above the ramp the board is level until it touches: with its nose, or further back once the nose is past the lip.
+        // What it can touch: with its nose, or further back once the nose is past the lip.
         float touch = touched == null ? TrackView.BoardNose : Mathf.Clamp((float)(touched.Z - Sim.Distance), 0.01f, TrackView.BoardNose);
-        currentPitch = Mathf.Atan2(Mathf.Max(0f, RampUnderBoard(touched, touch) - height), touch) * Mathf.Rad2Deg;
+        float under = RampUnderBoard(touched, touch);
+        if (railBelow != null) under = Mathf.Max(under, TrackView.RailTop(railBelow, Sim.Distance + touch));
+        currentPitch = Mathf.Atan2(under - height, touch) * Mathf.Rad2Deg;
         return new Vector3((float)Sim.X * slopeHalfWidth, height, (float)Sim.Distance);
     }
 }
