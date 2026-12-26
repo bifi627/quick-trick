@@ -217,7 +217,7 @@ namespace Game.Core
                 return;
             }
             if (railFront != null) { OpenCombo(); Mount(railFront); return; }
-            if (hitHazard != null && Invulnerable <= 0) { Crash(hitHazard, xBefore); return; }
+            if (hitHazard != null && rules.Crashes && Invulnerable <= 0) { Crash(hitHazard, xBefore); return; }
 
             if (State == RiderState.Grind)
             {

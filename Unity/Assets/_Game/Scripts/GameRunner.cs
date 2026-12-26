@@ -190,21 +190,39 @@ public sealed class GameRunner : MonoBehaviour
         Begin(setup, track);
     }
 
+    /// <summary>
+    /// For the art test scene: a run with its own numbers and rules that leaves no trace. It is not saved or ranked and takes no ticket.
+    /// The rider is ridden in for <paramref name="steps"/> steps at <paramref name="x"/> (-1 to 1) without being drawn, so they
+    /// come into the picture on a ramp or in the middle of a jump if that is where they are by then.
+    /// </summary>
+    public void StartTrial(ITrackSource track, GameConfig config, RunRules rules, double x, int steps)
+    {
+        Counts = false;
+        Waiting = false;
+        Begin(new RunSetup(), track, config, rules);
+        for (int i = 0; i < steps; i++) Advance(i == 0 ? x : 0);
+        Sim.Events.Clear();
+        previous = current;
+        previousPose = currentPose;
+        previousPitch = currentPitch;
+        Draw(0f);
+    }
+
     private static uint RandomSeed() => (uint)UnityEngine.Random.Range(int.MinValue, int.MaxValue);
 
-    private void Begin(RunSetup setup, ITrackSource track)
+    private void Begin(RunSetup setup, ITrackSource track, GameConfig config = null, RunRules rules = null)
     {
         Challenge = setup.Mode == RunSetup.Quest ? Quests.Find(setup.ChallengeId) : null;
         Prompt = null;
         promptsShown = 0;
         jumpTricks = runTricks = 0;
         FinishedQuest = null;
-        Config = setup.CreateConfig();
-        Debug.Log(Challenge != null ? $"Challenge {Challenge.Id}" : $"Track seed {setup.Seed}, {(setup.TicketId == "" ? "no ticket" : "ticket " + setup.TicketId)}"); // rebuilds the same track when something looks wrong
+        Config = config ?? setup.CreateConfig();
+        if (config == null) Debug.Log(Challenge != null ? $"Challenge {Challenge.Id}" : $"Track seed {setup.Seed}, {(setup.TicketId == "" ? "no ticket" : "ticket " + setup.TicketId)}"); // rebuilds the same track when something looks wrong
         Record = new RunRecord { Seed = setup.Seed, Tricks = setup.Tricks, Version = Application.version };
         BestBefore = RunLog.Best;
         saved = false;
-        Sim = new Simulation(Config, track ?? setup.CreateTrack(Config), setup.CreateRules());
+        Sim = new Simulation(Config, track ?? setup.CreateTrack(Config), rules ?? setup.CreateRules());
         recorder = new RunRecorder(Sim, setup);
         down.Clear();
         moved.Clear();
@@ -237,12 +255,7 @@ public sealed class GameRunner : MonoBehaviour
             pendingDrag = 0;
             for (int i = 0; i < steps; i++)
             {
-                previous = current;
-                previousPose = currentPose;
-                previousPitch = currentPitch;
-                recorder.Step(dragPerStep);
-                current = Snapshot();
-                currentPose = Pose();
+                Advance(dragPerStep);
                 if (ShowPrompt()) break;
             }
             accumulator = Prompt != null ? 0 : accumulator - steps * Simulation.FixedStepSeconds; // a prompt drops the rest of the frame
@@ -263,7 +276,22 @@ public sealed class GameRunner : MonoBehaviour
             Leaderboard.Current.Sync();
         }
 
-        float alpha = (float)(accumulator / Simulation.FixedStepSeconds);
+        Draw((float)(accumulator / Simulation.FixedStepSeconds));
+    }
+
+    private void Advance(double drag)
+    {
+        previous = current;
+        previousPose = currentPose;
+        previousPitch = currentPitch;
+        recorder.Step(drag);
+        current = Snapshot();
+        currentPose = Pose();
+    }
+
+    /// <param name="alpha">0 to 1: from the step before the last one to the last one.</param>
+    private void Draw(float alpha)
+    {
         rider.position = Vector3.Lerp(previous, current, alpha);
         body.localRotation = Quaternion.Slerp(previousPose, currentPose, alpha);
         BoardPitch = Mathf.Lerp(previousPitch, currentPitch, alpha);

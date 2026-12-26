@@ -189,4 +189,21 @@ public class InheritedRulesTests
         // metres unmultiplied, the Grab at x1, then two coins and the line at x2
         sim.Score.Should().BeApproximately(sim.Distance + 100 + 2 * 80 + 400, 1e-9);
     }
+
+    [Test]
+    public void Without_crashes_the_rider_goes_through_everything_until_they_are_switched_on()
+    {
+        // Rocks, and then a rail that is steered into from the side.
+        var rules = new RunRules { Crashes = false };
+        var sim = new Simulation(new GameConfig(), new FixedTrack(new TrackObject(ObjectType.Rock, 0, 20, 0.085),
+            new TrackObject(ObjectType.Rail, 0.4, 25, 0.07, air: 1, length: 40), new TrackObject(ObjectType.Rock, 0.8, 90, 0.085)), rules);
+        while (sim.Distance < 80) sim.Step(sim.Distance > 40 && sim.X < 0.75 ? 0.01 : 0);
+
+        sim.X.Should().BeGreaterThan(0.6, "past the rail");
+        sim.Events.Should().NotContain(e => e.Type == EventType.Crash);
+        rules.Crashes = true;
+        while (sim.Distance < 88) sim.Step(0.8 - sim.X > 0.01 ? 0.001 : 0);
+        for (int i = 0; i < 60; i++) sim.Step(0);
+        sim.Events.Should().ContainSingle(e => e.Type == EventType.Crash);
+    }
 }

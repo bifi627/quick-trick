@@ -194,8 +194,8 @@ public sealed class RiderView : MonoBehaviour
     private void Tilt(Simulation sim)
     {
         float dt = Time.deltaTime;
-        if (dt <= 0f) return;
-        Vector3 speed = (rider.position - lastPosition) / dt;
+        // While time stands still only the slope counts: the art test scene puts a held rider on a ramp.
+        Vector3 speed = dt > 0f ? (rider.position - lastPosition) / dt : Vector3.zero;
         lastPosition = rider.position;
 
         bool falling = reaction == Reaction.Fall;
