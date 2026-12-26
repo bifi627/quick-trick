@@ -10,8 +10,6 @@ public sealed class Mood : MonoBehaviour
 {
     [SerializeField] private Material sky;
     [SerializeField] private Color fog = Color.white;
-    [Tooltip("Takes the light from all sides from the sky, as the game does today. Otherwise it is the three colours below.")]
-    [SerializeField] private bool lightFromSky;
     [SerializeField] private Color above = Color.grey, beside = Color.grey, below = Color.grey;
 
     private void OnEnable()
@@ -19,10 +17,9 @@ public sealed class Mood : MonoBehaviour
         RenderSettings.skybox = sky;
         RenderSettings.fogColor = fog;
         RenderSettings.sun = GetComponent<Light>();
-        RenderSettings.ambientMode = lightFromSky ? AmbientMode.Skybox : AmbientMode.Trilight;
+        RenderSettings.ambientMode = AmbientMode.Trilight;
         RenderSettings.ambientSkyColor = above;
         RenderSettings.ambientEquatorColor = beside;
         RenderSettings.ambientGroundColor = below;
-        if (lightFromSky) DynamicGI.UpdateEnvironment();
     }
 }

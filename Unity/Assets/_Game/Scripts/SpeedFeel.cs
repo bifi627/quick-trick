@@ -33,12 +33,12 @@ public sealed class SpeedFeel : MonoBehaviour
     [SerializeField] private float kick = 0.4f, kickSeconds = 0.7f;
 
     [Header("Poles")]
-    [Tooltip("Inactive object in the scene that is copied for each pole.")]
+    [Tooltip("The model.")]
     [SerializeField] private Renderer pole;
     [Tooltip("Metres between two poles at strength 1.")]
     [SerializeField] private float poleSpacing = 8f;
-    [Tooltip("Metres from the edge of the slope.")]
-    [SerializeField] private float poleOutside = 0.35f;
+    [Tooltip("Metres from the edge of the slope, and above it: they stand in the snow bank.")]
+    [SerializeField] private float poleOutside = 0.75f, poleUp = 0.3f;
 
     [Header("Streaks")]
     [SerializeField] private ParticleSystem streaks;
@@ -58,7 +58,7 @@ public sealed class SpeedFeel : MonoBehaviour
     private void Awake()
     {
         poles = new GameObject("Poles").transform;
-        for (int i = 0; i < PolesPerSide * 2; i++) Instantiate(pole, poles).gameObject.SetActive(true);
+        for (int i = 0; i < PolesPerSide * 2; i++) Instantiate(pole, poles);
     }
 
     // LateUpdate: after GameRunner.Update has stepped the rules this frame.
@@ -90,7 +90,7 @@ public sealed class SpeedFeel : MonoBehaviour
             {
                 float x = (runner.SlopeHalfWidth + poleOutside) * (i % 2 == 0 ? -1f : 1f), z = i / 2 * spacing;
                 Transform one = poles.GetChild(i);
-                one.localPosition = new Vector3(x, one.localScale.y / 2f, z);
+                one.localPosition = new Vector3(x, poleUp, z);
                 one.GetComponent<Renderer>().enabled = laidOut > 0f && z < PolesBehind + PolesAhead;
             }
         }

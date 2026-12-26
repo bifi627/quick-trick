@@ -117,7 +117,6 @@ public sealed class Playground : MonoBehaviour
         // The switches change a copy, or the editor would write them into the project's asset.
         qualityBefore = QualitySettings.renderPipeline;
         quality = Instantiate((UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
-        quality.volumeProfile = null; // the effects of Unity's template; they would come along with the first of ours
         QualitySettings.renderPipeline = quality;
     }
 
@@ -296,26 +295,26 @@ public sealed class Playground : MonoBehaviour
 
     private void AddFeatures()
     {
-        void Add(string label, string[] values, int ours, int today, Action<int> set) =>
-            options.Add(new Option { Label = label, Values = values, Ours = ours, Today = today, Set = set });
+        void Add(string label, string[] values, int today, Action<int> set) =>
+            options.Add(new Option { Label = label, Values = values, Ours = today, Today = today, Set = set });
         string[] offOn = { "off", "on" };
 
         Light[] suns = FindObjectsByType<Light>(FindObjectsInactive.Include);
-        Add("Fog", offOn, 1, 0, i => RenderSettings.fog = i == 1);
-        Add("Shadows", new[] { "off", "1024", "2048", "4096" }, 3, 1, i => // pixels across the picture the sun takes of the scene
+        Add("Fog", offOn, 1, i => RenderSettings.fog = i == 1);
+        Add("Shadows", new[] { "off", "1024", "2048", "4096" }, 3, i => // pixels across the picture the sun takes of the scene
         {
             foreach (Light sun in suns) sun.shadows = i == 0 ? LightShadows.None : LightShadows.Soft;
             if (i > 0) quality.mainLightShadowmapResolution = 512 << i;
         });
-        Add("Shadows up to", new[] { "50 m", "100 m" }, 1, 0, i => quality.shadowDistance = 50 << i);
-        Add("Smooth edges", new[] { "off", "2x", "4x" }, 2, 0, i => quality.msaaSampleCount = 1 << i); // samples per pixel at an edge
-        Add("Resolution", new[] { "80 %", "100 %", "60 %" }, 1, 0, i => quality.renderScale = new[] { 0.8f, 1f, 0.6f }[i]);
-        Add("Wider when fast", offOn, 1, 1, i => widens = i == 1);
+        Add("Shadows up to", new[] { "50 m", "100 m" }, 1, i => quality.shadowDistance = 50 << i);
+        Add("Smooth edges", new[] { "off", "2x", "4x" }, 2, i => quality.msaaSampleCount = 1 << i); // samples per pixel at an edge
+        Add("Resolution", new[] { "80 %", "100 %", "60 %" }, 1, i => quality.renderScale = new[] { 0.8f, 1f, 0.6f }[i]);
+        Add("Wider when fast", offOn, 1, i => widens = i == 1);
 
         effects.Clear();
         effects.AddRange(volume.profile.components); // the profile is a copy, as with the quality above
-        foreach (VolumeComponent effect in effects) // our pick is whether it is ticked in the asset
-            Add(effect.name.Replace("(Clone)", ""), offOn, effect.active ? 1 : 0, 0, i =>
+        foreach (VolumeComponent effect in effects) // the game has those that are ticked in the asset
+            Add(effect.name.Replace("(Clone)", ""), offOn, effect.active ? 1 : 0, i =>
             {
                 effect.active = i == 1;
                 // Without any effect the camera skips the extra step, which costs time even if it changes nothing.
