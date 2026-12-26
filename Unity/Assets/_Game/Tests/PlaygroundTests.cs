@@ -35,13 +35,13 @@ public sealed class PlaygroundTests
         Assert.That(all.Count(v => v.name == "Rocks"), Is.EqualTo(4), "the stretch and its three copies");
         Assert.That(all.Select(Shown), Is.All.EqualTo(0), "starts with our picks");
 
-        Variants edge = all.First(v => v.name == "Edge");
-        Press(playground.GetComponent<UIDocument>().rootVisualElement.Query<Button>().Where(b => b.text.StartsWith("Edge: ")).First());
+        Variants edge = all.First(v => v.name == "Snow bank");
+        Press(playground.GetComponent<UIDocument>().rootVisualElement.Query<Button>().Where(b => b.text.StartsWith("Snow bank: ")).First());
         Assert.That(Shown(edge), Is.EqualTo(1), "the button shows the next version");
         playground.Compare();
         foreach (Variants one in all) Assert.That(Shown(one), Is.EqualTo(one.Today), one.name);
-        Assert.That(RenderSettings.fog, Is.False);
-        Assert.That(RenderSettings.skybox.name, Is.EqualTo("Default-Skybox"));
+        Assert.That(RenderSettings.fog, "as in the game");
+        Assert.That(RenderSettings.skybox.name, Is.EqualTo("Sky"));
         Variants rocks = all.First(v => v.name == "Rocks");
         Press(playground.GetComponent<UIDocument>().rootVisualElement.Query<Button>().Where(b => b.text.StartsWith("Rocks: ")).First());
         playground.Compare();
@@ -295,6 +295,29 @@ public sealed class PlaygroundTests
                 Assert.That(one.enabled, one.name);
                 Assert.That(one.bones.Append(one.rootBone).All(bone => bone.IsChildOf(figure)), $"{figure.name}: {one.name} follows the bones of its wearer");
             }
+        }
+    }
+
+    /// <summary>Sky, light and scenery are the same prefabs in both scenes. The rest of the picture is set in each of them.</summary>
+    [UnityTest]
+    public IEnumerator The_picture_is_made_with_the_same_settings_as_in_the_game()
+    {
+        yield return Open();
+        string here = Picture();
+        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        yield return null;
+        Assert.That(here, Is.EqualTo(Picture()));
+
+        static string Picture()
+        {
+            Light sun = RenderSettings.sun;
+            var pipeline = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+            return string.Join("\n", RenderSettings.fog, RenderSettings.fogMode, RenderSettings.fogColor, RenderSettings.fogStartDistance, RenderSettings.fogEndDistance,
+                RenderSettings.skybox.name, RenderSettings.ambientMode, RenderSettings.ambientSkyColor, RenderSettings.ambientEquatorColor, RenderSettings.ambientGroundColor,
+                RenderSettings.defaultReflectionMode, sun.color, sun.intensity, sun.shadows, sun.transform.rotation, Camera.main.farClipPlane,
+                UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(Camera.main).renderPostProcessing,
+                Object.FindAnyObjectByType<UnityEngine.Rendering.Volume>().sharedProfile.name,
+                pipeline.msaaSampleCount, pipeline.renderScale, pipeline.mainLightShadowmapResolution, pipeline.shadowDistance);
         }
     }
 

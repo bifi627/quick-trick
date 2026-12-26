@@ -51,6 +51,29 @@ public sealed class GroundTests
         Assert.That(track.Max(p => p.yMax), Is.LessThan(12f), "with nothing left of the old one");
     }
 
+    [UnityTest]
+    public IEnumerator Snow_banks_and_trees_go_on_beside_the_track_and_never_stand_on_it()
+    {
+        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        Time.captureDeltaTime = 1f / 20f;
+        var runner = Object.FindAnyObjectByType<GameRunner>();
+        Transform rider = GameObject.Find("Rider").transform;
+        Renderer[] all = GameObject.Find("Beside").GetComponentsInChildren<Renderer>(), banks = all.Where(r => r.name.StartsWith("snow_bank")).ToArray();
+        Renderer[] standing = all.Where(r => r.name != "Field").ToArray();
+        runner.StartMetres = 3000f; // fast
+        runner.StartRun(new FixedTrack());
+        while (rider.position.z < 450f) // past the point where the scenery jumps ahead, twice
+        {
+            yield return new WaitForEndOfFrame();
+            foreach (float side in new[] { -1f, 1f })
+                for (float ahead = -8f; ahead <= 150f; ahead += 7f) // from the camera to the end of the fog
+                    Assert.That(banks.Any(b => b.bounds.center.x * side > 0f && b.bounds.min.z <= rider.position.z + ahead && rider.position.z + ahead <= b.bounds.max.z + 0.01f),
+                        $"a bank at {side} {ahead} m from the rider at {rider.position.z} m");
+        }
+        float edge = runner.SlopeHalfWidth - 0.01f;
+        foreach (Renderer one in standing) Assert.That(one.bounds.min.x > edge || one.bounds.max.x < -edge, $"{one.name} at {one.transform.position}");
+    }
+
     /// <summary>The drawn quads as seen from above, x across and y along the slope.</summary>
     private static Rect[] Pieces(Mesh mesh, bool mark)
     {

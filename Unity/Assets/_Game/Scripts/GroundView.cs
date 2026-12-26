@@ -4,7 +4,7 @@ using UnityEngine;
 using EventType = Game.Core.EventType;
 
 /// <summary>
-/// Draws the ground and what the rider leaves on it: the board's track, and marks from landings and falls.
+/// Draws the ground and what the rider leaves on it: the board's track, and marks from landings and falls. Also keeps the scenery beside the track around the rider.
 /// What it looks like comes from a <see cref="TerrainLook"/>. Cosmetic only: the rules never see any of it.
 /// </summary>
 public sealed class GroundView : MonoBehaviour
@@ -15,7 +15,10 @@ public sealed class GroundView : MonoBehaviour
     [Tooltip("Shows the track and the marks. Stays at the world's origin.")]
     [SerializeField] private MeshFilter marks;
     [SerializeField] private float length = 200f, behind = 20f;
+    [Tooltip("What stands beside the track: Beside.prefab twice, one after the other. Empty in the art test scene, which has its own.")]
+    [SerializeField] private Transform beside;
 
+    private const float Stretch = 200f;     // metres of one Beside.prefab
     private const int Quads = 160;          // the oldest is reused; they last far longer than the camera sees them
     private const float Piece = 0.3f;       // metres of track per quad
     private const float Above = 0.01f;      // metres over the ground, so the two do not flicker
@@ -71,6 +74,9 @@ public sealed class GroundView : MonoBehaviour
         // The ground jumps ahead by whole lines, so the pattern looks fixed to the world.
         float z = Mathf.Floor(rider.position.z / look.lineSpacing) * look.lineSpacing;
         transform.position = new Vector3(0f, 0f, z + length / 2f - behind);
+        // The scenery jumps by a whole stretch, once the camera has left the first of the two.
+        Vector3 at = Vector3.forward * (Mathf.Floor((rider.position.z - behind) / Stretch) * Stretch);
+        if (beside && beside.position != at) beside.position = at;
 
         // In front of a ramp the nose is already up on it while the tail still draws.
         float tail = rider.position.y - TrackView.BoardNose * Mathf.Sin(Mathf.Max(0f, runner.BoardPitch) * Mathf.Deg2Rad);
