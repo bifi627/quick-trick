@@ -20,6 +20,7 @@ This repository starts as a handover from the concept and prototype phase. The g
 | `docs/architecture.md` | Decisions, repository layout, build, test and distribution setup |
 | `docs/design/rules-spec.md` | The game rules with all numbers, taken from the prototype |
 | `docs/design/game-design.md` | The full design document (concept, competitors, prototype status, future ideas) |
+| `docs/design/characters.md` | What was decided about riders, outfits and items |
 | `docs/playtest-feedback.md` | Feedback from the first playtest with friends |
 | `docs/learning-guide.md` | How agents should explain game development to a web developer |
 | `docs/research/` | Research on Tony Hawk's Shred Session, the closest existing game |
