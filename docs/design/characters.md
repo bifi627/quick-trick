@@ -1,0 +1,55 @@
+# Riders and outfits
+
+What Dennis decided in an interview on 26 December 2026, for #26 and what follows from it. "Later" means wanted, but not planned yet.
+
+## Decisions
+
+| Question | Decision |
+| --- | --- |
+| Purpose | Looks only. Every rider plays the same, so scores stay comparable. |
+| Riders | Two bodies to dress, a man and a woman, without names or a story for now. From Kenney's pack: `character-large` and `character-feminine`. The man comes into the game first. |
+| Body shapes | Later a few fixed bodies (for example small, tall, broad). No sliders. |
+| Outfit | Single parts that can be mixed, and every part fits every body. |
+| Slots | Jacket, trousers, boots, gloves, headwear (helmet or hat), goggles. A slot can be empty. |
+| Colours | Each colour is an item of its own: "jacket, orange" and "jacket, teal". |
+| The person | Skin tone and hair colour can be chosen. |
+| More items | Snowboards, something on the back (backpack, cape), the track in the snow. |
+| Style | Sporty and colourful first, later all sorts of designs. |
+| Getting items | Coins from runs, quests and goals, and real money. What is sold for real money, and how, is decided later. |
+| Who sees it | The leaderboard, a ghost on the track, and later the replay of any run on the leaderboard. |
+| Animation | Today's poses first, then better ones, one trick at a time. |
+
+## First version
+
+One fixed look per rider and nothing to choose. The jacket and the trousers are puffy.
+
+| | Man | Woman |
+| --- | --- | --- |
+| Jacket | orange | red |
+| Trousers | dark | grey-blue |
+| Boots | violet | violet |
+| Gloves | teal | teal |
+| Headwear | white helmet | teal beanie |
+| Goggles | yellow | yellow |
+
+## What follows from this
+
+- **Parts are models, not paint.** Each part is a mesh of its own on the rider's skeleton. The Blender script makes it from the body, once for each body, so a new body gets all clothes by running the script again. Colours come from the shared palette.
+- **A look is a short list of names**, one per slot, plus body, skin tone and hair colour. That is small enough to send with a run. It never goes into the rules or into the check of a replay.
+- **Skin tone and hair colour need a new face texture.** In the pack, skin, hair and face are painted into one picture. They have to be separated first.
+- **Coins are not kept after a run today**, and quest progress is only on the phone. Items that cost coins or money need an account of what a player owns, and with money involved it has to be on the server.
+
+## Order
+
+1. Both fixed looks in the art test scene (#26).
+2. The dressed man replaces the block figure in the game (#26).
+3. Better movements, one trick at a time (#26).
+4. Choosing between man and woman, with the look saved.
+5. Items, slots to choose from, and ways to earn them.
+6. The look on the leaderboard, in replays and on ghosts.
+
+## Open
+
+- Does a replay show the look the player had in that run, or the one they have now?
+- Which items are free from the start?
+- What costs real money?
