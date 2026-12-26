@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 73d7605f046d33f48bf1f727c854515e
+guid: 8c3f249941dc78c49990e04df9c6d466
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -7,8 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: skin
-    second: {fileID: 2100000, guid: 3491ba9d723c745408a8b7eaa3233704, type: 2}
+      name: Palette
+    second: {fileID: 2100000, guid: ce6b21bf144870e4a84a88d6e2ecd44f, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

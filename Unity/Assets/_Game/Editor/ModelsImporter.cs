@@ -14,7 +14,9 @@ public sealed class ModelsImporter : AssetPostprocessor
     {
         if (!IsNew) return;
         var importer = (ModelImporter)assetImporter;
-        importer.animationType = ModelImporterAnimationType.None;
+        // Riders and their clothes keep their bones. With "None" Unity would throw the bones away.
+        importer.animationType = assetPath.StartsWith(Folder + "Riders/") ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
+        importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
         importer.importAnimation = importer.importCameras = importer.importLights = importer.importBlendShapes = false;
         // All models share one material, so the phone draws them without switching.
         importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Palette"), AssetDatabase.LoadAssetAtPath<Material>(Folder + "Palette.mat"));

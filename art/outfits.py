@@ -1,0 +1,663 @@
+"""Builds the riders: two bodies and their clothes, one FBX file each, in the palette of the props. Run it through art/build.sh.
+
+The bodies are Kenney's (art/kenney, CC0). They share one skeleton and nearly the same measurements, so a piece of clothing fits both.
+A file's name starts with its slot: jacket_shell goes into "jacket", and hides the part of the body that has that name (Outfit.cs).
+
+Units and axes are those of the Kenney bodies: about 3.1 units tall (the game shows them at 0.55), the face looks to -Y, the left arm goes to +X.
+A surface is a function (u, v) -> point. Clothes are lofted along surfaces, and details (pockets, zips, bands) are patches that lie on them.
+"""
+import math
+import os
+import shutil
+import sys
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # Blender does not look beside the script
+from props import CELLS, NAMES, OUT, Model, steady_files
+
+SHOULDER, ELBOW, WRIST = Vector((0.251, -0.03, 2.315)), Vector((0.764, -0.02, 2.27)), Vector((1.125, -0.055, 2.225))
+SPINE = [("Hips", 1.52), ("Spine", 1.83), ("Chest", 2.06), ("UpperChest", 2.28)]
+FRONT, LEFT, BACK = 0.0, math.pi / 2, math.pi
+
+
+def ramp(keys, t):
+    """Smooth curve through (position, value) keys; a value may be a tuple."""
+    for (a, x), (b, y) in zip(keys, keys[1:]):
+        if t <= b:
+            break
+    k = max(0, min(1, (t - a) / (b - a)))
+    k = k * k * (3 - 2 * k)
+    return tuple(p + (q - p) * k for p, q in zip(x, y)) if isinstance(x, tuple) else x + (y - x) * k
+
+
+class Clothes(Model):
+    def __init__(self, name):
+        super().__init__(name)
+        self.weights = self.bm.verts.layers.deform.verify()
+        self.bones = []
+
+    def add(self, points, faces, weigh):
+        """Like shape(), with weigh(point) -> {bone: weight}."""
+        before = len(self.bm.verts)
+        self.shape(points, faces)
+        self.bm.verts.ensure_lookup_table()
+        for v in self.bm.verts[before:]:
+            for bone, w in weigh(v.co).items():
+                if w > 0.001:
+                    if bone not in self.bones:
+                        self.bones.append(bone)
+                    v[self.weights][self.bones.index(bone)] = w
+
+    def loft(self, rings, colour, weigh, loop=False):
+        """A closed tube through the rings. colour(row, i) names a face's colour. loop joins the last ring to the first instead of closing both ends."""
+        n = len(rings[0])
+        at = lambda r, i: (r % len(rings)) * n + i % n
+        faces = [((at(r, i), at(r, i + 1), at(r + 1, i + 1), at(r + 1, i)), colour(r, i)) for r in range(len(rings) - (0 if loop else 1)) for i in range(n)]
+        if not loop:
+            faces += [(range(n), colour(0, 0)), (range(at(len(rings) - 1, 0), at(len(rings) - 1, 0) + n), colour(len(rings) - 2, 0))]
+        self.add([p for ring in rings for p in ring], faces, weigh)
+
+    def patch(self, surface, us, vs, lift, colour, weigh, inset=0.012, deep=0.03):
+        """A raised piece on a surface(u, v, lift) with a bevelled edge. us and vs are the grid lines."""
+        nu, nv = len(us), len(vs)
+        shrink = lambda s, i: s[i] + (inset if i == 0 else -inset if i == len(s) - 1 else 0) * (1 if s[-1] > s[0] else -1)
+        top = [surface(shrink(us, i), shrink(vs, j), lift) for j in range(nv) for i in range(nu)]
+        rim = [(i, 0) for i in range(nu)] + [(nu - 1, j) for j in range(1, nv)] + [(i, nv - 1) for i in range(nu - 2, -1, -1)] + [(0, j) for j in range(nv - 2, 0, -1)]
+        n, k = nu * nv, len(rim)
+        points = top + [surface(us[i], vs[j], lift * 0.55) for i, j in rim] + [surface(us[i], vs[j], -deep) for i, j in rim]
+        colour_of = colour if callable(colour) else lambda i, j: colour
+        faces = [((j * nu + i, j * nu + i + 1, (j + 1) * nu + i + 1, (j + 1) * nu + i), colour_of(i, j)) for j in range(nv - 1) for i in range(nu - 1)]
+        for a in range(k):
+            b = (a + 1) % k
+            i, j = min(rim[a][0], nu - 2), min(rim[a][1], nv - 2)
+            faces.append(((rim[a][1] * nu + rim[a][0], rim[b][1] * nu + rim[b][0], n + b, n + a), colour_of(i, j)))
+            faces.append(((n + a, n + b, n + k + b, n + k + a), colour_of(i, j)))
+        # The bottom is inside the cloth; a grid of its own keeps the piece closed.
+        inner = {}
+        for q, key in enumerate(rim):
+            inner[key] = n + k + q
+        for j in range(1, nv - 1):
+            for i in range(1, nu - 1):
+                inner[(i, j)] = len(points)
+                points.append(surface(us[i], vs[j], -deep))
+        faces += [((inner[(i, j)], inner[(i, j + 1)], inner[(i + 1, j + 1)], inner[(i + 1, j)]), colour_of(i, j)) for j in range(nv - 1) for i in range(nu - 1)]
+        self.add(points, faces, weigh)
+
+    def finish(self, material, budget, smooth=38):
+        bm = self.bm
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        uv = bm.loops.layers.uv.new("UVMap")
+        for f in bm.faces:
+            i = f[self.colour]
+            for loop in f.loops:
+                loop[uv].uv = ((i % CELLS + 0.5) / CELLS, (i // CELLS + 0.5) / CELLS)
+        problems = []
+        if any(not e.is_manifold for e in bm.edges):
+            problems.append("has holes or loose edges")
+        if any(f.calc_area() < 1e-7 for f in bm.faces):
+            problems.append("has faces without area")
+        mesh = bpy.data.meshes.new(self.name)
+        bm.to_mesh(mesh)
+        bm.free()
+        mesh.materials.append(material)
+        mesh.shade_smooth()
+        mesh.set_sharp_from_angle(angle=math.radians(smooth))
+        obj = bpy.data.objects.new(self.name, mesh)
+        for bone in self.bones:
+            obj.vertex_groups.new(name=bone)
+        mesh.calc_loop_triangles()
+        tris = len(mesh.loop_triangles)
+        if tris > budget:
+            problems.append(f"{tris} triangles, budget {budget}")
+        print(f"CLOTHES {self.name:14} {tris:4} tris  {'; '.join(problems) or 'ok'}")
+        assert not problems, f"{self.name}: {problems}"
+        return obj
+
+
+def torso_weights(p):
+    names, z = [n for n, _ in SPINE], p.z
+    out = {}
+    if z <= SPINE[0][1]:
+        out["Hips"] = 1.0
+    elif z >= SPINE[-1][1]:
+        out["UpperChest"] = 1.0
+    else:
+        for (a, low), (b, high) in zip(SPINE, SPINE[1:]):
+            if low <= z <= high:
+                k = (z - low) / (high - low)
+                out = {a: 1 - k, b: k}
+                break
+    leg = max(0, min(1, (1.55 - z) / 0.25)) * 0.9  # the hem gives way to the thighs
+    if leg:
+        left = max(0, min(1, 0.5 + p.x / 0.3))
+        out = {"Hips": 1 - leg, "LeftUpLeg": leg * left, "RightUpLeg": leg * (1 - left)}
+    return out
+
+
+def sleeve_weights(side):
+    name = "Left" if side > 0 else "Right"
+
+    def weigh(p):
+        k = max(0, min(1, (abs(p.x) - ELBOW.x) / 0.26 + 0.5))
+        return {name + "Arm": 1 - k, name + "ForeArm": k}
+    return weigh
+
+
+def torso(profile, square=2.5, centre=-0.07):
+    """profile: (height, (half width, how far to the front, how far to the back)). u is the angle from the front to the left, v the height."""
+    def at(u, z, lift=0.0):
+        half, front, back = ramp(profile, z)
+        s, c = math.sin(u), math.cos(u)
+        k = 2 / square
+        depth, middle = (front + back) / 2, (back - front) / 2 + centre
+        n = Vector((s / half, -c / depth, 0)).normalized()
+        return Vector((math.copysign(abs(s) ** k, s) * half, middle - math.copysign(abs(c) ** k, c) * depth, z)) + n * lift
+    return at
+
+
+def sleeve(profile, side):
+    """profile: (way along the arm, radius); 0 is the shoulder, 1 the elbow, 2 the wrist. u is the angle, 0 is up, a quarter turn is the front."""
+    def at(u, t, lift=0.0):
+        a, b, k = (SHOULDER, ELBOW, t) if t < 1 else (ELBOW, WRIST, t - 1)
+        m, r = a.lerp(b, k), ramp(profile, t) + lift
+        return Vector((side * m.x, m.y - math.sin(u) * r, m.z + math.cos(u) * r))
+    return at
+
+
+def ring(surface, n, v, dip=None, turn=0.0):
+    us = [(i + turn) * math.tau / n for i in range(n)]
+    return [surface(u, v + (dip(u) if dip else 0)) for u in us]
+
+
+def shoulder_cap(radius, side, n):
+    """The round end of a sleeve, inside the torso: a ball around the joint, so the arm can turn without a gap."""
+    return [[Vector((side * (SHOULDER.x - radius * math.sin(b)), SHOULDER.y - math.sin(a) * radius * math.cos(b), SHOULDER.z + math.cos(a) * radius * math.cos(b)))
+             for a in [i * math.tau / n for i in range(n)]] for b in (1.2, 0.8, 0.4)]
+
+
+def collar(m, low, front, back, radius, thick, colour, lining, n=16):
+    """Stands around the neck, open inside, lower at the chin."""
+    def lip(a, r, z):
+        return Vector((r * math.sin(a), -0.045 - r * 1.1 * math.cos(a), z))
+    angles = [i * math.tau / n for i in range(n)]
+    top = lambda a: front + (back - front) * (0.5 - 0.5 * math.cos(a)) ** 0.8
+    rings = [[lip(a, radius + 0.05, low) for a in angles],
+             [lip(a, radius + 0.02, top(a) - 0.03) for a in angles],
+             [lip(a, radius, top(a)) for a in angles],
+             [lip(a, radius - thick, top(a) - 0.01) for a in angles],
+             [lip(a, radius - thick, low) for a in angles]]
+    m.loft(rings, lambda r, i: colour if r < 2 else lining, lambda p: {"UpperChest": 1}, loop=True)
+
+
+def hood(m, colour, lining, size, drop, trim=None, n=18):
+    """Lies open on the back: a thick roll around the neck that grows into a pouch at the back."""
+    rings, trims = [], []
+    around = 9
+    for i in range(n):
+        a = i * math.tau / n
+        k = max(0, min(1, (0.55 - math.cos(a)) / 1.55))  # 0 at the zip, 1 at the back
+        k = k * k * (3 - 2 * k)
+        r = 0.2 + 0.09 * k
+        middle = Vector((r * 1.05 * math.sin(a), -0.05 - r * 1.05 * math.cos(a), 2.475 + 0.02 * k - drop * 0.45 * k))
+        out = Vector((math.sin(a), -math.cos(a), 0))
+        wide, tall = 0.05 + (size - 0.05) * k, 0.05 + drop * 0.62 * k
+        section = []
+        for j in range(around):
+            b = j * math.tau / around
+            x, z = math.cos(b), math.sin(b)
+            sag = 1 + 0.25 * k * (-z if z < 0 else 0)
+            section.append(middle + out * wide * x + Vector((0, 0, tall * z * sag)))
+        rings.append(section)
+        trims.append((a, middle + Vector((0, 0, tall * 0.95)) + out * wide * 0.35, k))
+    # The lining shows on the inner upper side.
+    m.loft(rings, lambda r, i: lining if 2 <= i <= 3 else colour, lambda p: {"UpperChest": 1}, loop=True)
+    if trim:
+        count, sides = 22, 5
+        fur = []
+        for q in range(count):
+            f = q * n / count
+            i, t = int(f), f - int(f)
+            c = trims[i % n][1].lerp(trims[(i + 1) % n][1], t)
+            a = q * math.tau / count
+            out = Vector((math.sin(a), -math.cos(a), 0))
+            r = 0.085 if q % 2 else 0.06
+            fur.append([c + out * r * math.cos(b) + Vector((0, 0, r * math.sin(b))) for b in [(j + (q % 2) / 2) * math.tau / sides for j in range(sides)]])
+        m.loft(fur, lambda r, i: trim, lambda p: {"UpperChest": 1}, loop=True)
+
+
+def spread(a, b, n):
+    return [a + (b - a) * i / n for i in range(n + 1)]
+
+
+def shell_jacket(material, main="orange", dark="black", stripe="white", accent="teal", flap="orange"):
+    """A roomy snowboard jacket: long, square, with big pockets, a covered zip and a stripe across the chest and the sleeves."""
+    m, n = Clothes("jacket_shell"), 20
+    body = torso([(1.27, (0.385, 0.32, 0.28)), (1.46, (0.385, 0.325, 0.285)), (1.8, (0.355, 0.32, 0.285)), (2.1, (0.36, 0.31, 0.3)),
+                  (2.32, (0.355, 0.27, 0.29)), (2.44, (0.28, 0.2, 0.25)), (2.52, (0.17, 0.12, 0.18))], 2.8)
+    v = lambda u: (-0.15 if math.cos(u) > 0 else -0.2) * (1 - abs(math.sin(u)) ** (2 / 2.8))  # the stripes run to a point in the middle, front and back
+    rows = [(1.27, 0), (1.3, 0), (1.36, 0), (1.38, 0), (1.58, 0), (1.8, 0), (2.03, 1), (2.07, 1), (2.17, 1), (2.21, 1), (2.33, 0.3), (2.43, 0), (2.52, 0)]
+    colours = [dark, dark, main, main, main, main, accent, stripe, accent, dark, dark, dark]
+    rings = [ring(body, n, z, (lambda u, k=k: k * v(u)) if k else None) for z, k in rows]
+    rings[0] = [Vector((p.x * 0.94, (p.y + 0.07) * 0.94 - 0.07, p.z + 0.01)) for p in rings[0]]
+    m.loft(rings, lambda r, i: colours[r], torso_weights)
+
+    # Covered zip with studs.
+    zs = [1.285, 1.4, 1.52, 1.68, 1.84, 2.0, 2.14, 2.28, 2.4]
+    m.patch(body, [-0.17, 0, 0.17], zs, 0.022, flap, torso_weights, inset=0.02)
+    for z in (1.34, 1.64, 1.94, 2.24):
+        m.patch(body, [-0.05, 0.05], [z - 0.022, z + 0.022], 0.036, dark, torso_weights, inset=0.01, deep=0.0)
+    for s in (-1, 1):
+        # Big pocket with a flap, and a pocket on the chest.
+        m.patch(body, spread(s * 0.4, s * 1.05, 3), [1.41, 1.53, 1.65], 0.045, main, torso_weights, inset=0.025)
+        m.patch(body, spread(s * 0.36, s * 1.09, 3), [1.62, 1.72], 0.066, dark, torso_weights, inset=0.02)
+        m.patch(body, [s * 0.68, s * 0.77], [1.595, 1.645], 0.08, accent, torso_weights, inset=0.008)
+    m.patch(body, [0.36, 0.6, 0.84], [1.86, 1.885], 0.02, dark, torso_weights, inset=0.006)
+    m.patch(body, [0.78, 0.84], [1.79, 1.87], 0.03, accent, torso_weights, inset=0.006)
+    # A label on the back.
+    m.patch(body, spread(BACK - 0.28, BACK + 0.28, 2), [1.66, 1.76], 0.014, dark, torso_weights)
+    m.patch(body, spread(BACK - 0.2, BACK + 0.2, 2), [1.69, 1.73], 0.022, accent, torso_weights)
+
+    for side in (-1, 1):
+        k = 12
+        arm = sleeve([(0, 0.205), (0.5, 0.19), (1, 0.185), (1.5, 0.18), (1.82, 0.16), (2.06, 0.14)], side)
+        weigh = sleeve_weights(side)
+        ts = [0, 0.2, 0.5, 0.56, 0.74, 0.8, 0.92, 1.08, 1.3, 1.55, 1.76, 1.8, 2.04]
+        cs = [dark, dark, accent, stripe, accent, main, main, main, main, main, dark, dark]
+        rings = shoulder_cap(0.205, side, k) + [ring(arm, k, t) for t in ts]
+        m.loft(rings, lambda r, i: ([dark] * 3 + cs)[r], weigh)
+        m.loft([ring(sleeve([(0, 0.168), (3, 0.168)], side), k, t) for t in (1.8, 1.93)], lambda r, i: dark, weigh)
+        m.patch(arm, [-0.5, 0, 0.5], [1.82, 1.92], 0.03, accent, weigh, inset=0.012)
+        m.patch(sleeve([(0, 0.186), (3, 0.186)], side), [-0.5, 0, 0.5], [0.95, 1.2, 1.45], 0.014, dark, weigh, inset=0.05)
+    collar(m, 2.38, 2.53, 2.64, 0.195, 0.035, dark, accent)
+    hood(m, main, dark, 0.135, 0.3)
+    return m.finish(material, 3200)
+
+
+def puffer_jacket(material, main="red", light="white", band="teal", dark="black", lining="yellow"):
+    """A short quilted jacket: fat baffles, narrow at the waist, with a light chest and a fluffy hood."""
+    m, n = Clothes("jacket_puffer"), 20
+    keys = [(1.34, (0.375, 0.28, 0.27)), (1.46, (0.375, 0.3, 0.285)), (1.74, (0.285, 0.275, 0.235)), (2.05, (0.325, 0.305, 0.25)),
+            (2.3, (0.335, 0.265, 0.26)), (2.44, (0.27, 0.19, 0.23)), (2.52, (0.17, 0.12, 0.18))]
+    body = torso(keys, 2.4)
+    puff, seam = 0.055, 0.034  # how far the quilts and the seams between them stand off: close together, or it looks like a stack of tyres
+    seams = [1.44, 1.63, 1.81, 1.99, 2.17, 2.34, 2.47]
+    quilts = [main, main, band, light, light, main]
+    rings, colours = [ring(body, n, 1.33), ring(lambda u, z: body(u, z, 0.02), n, 1.35), ring(lambda u, z: body(u, z, 0.02), n, 1.42)], [dark, dark, dark]
+    for q, (a, b) in enumerate(zip(seams, seams[1:])):
+        fat = puff if b < 2.4 else 0.02
+        rings.append(ring(lambda u, z: body(u, z, seam), n, a))
+        for t in (0.2, 0.8):
+            rings.append(ring(lambda u, z: body(u, z, fat), n, a + (b - a) * t))
+        colours += [quilts[q]] * 3
+    rings.append(ring(body, n, 2.51))
+    m.loft(rings, lambda r, i: colours[r], torso_weights)
+
+    m.patch(body, [-0.085, 0, 0.085], spread(1.35, 2.42, 10), puff + 0.02, dark, torso_weights, inset=0.012)
+    m.patch(body, [-0.05, 0.05], [2.24, 2.33], puff + 0.035, lining, torso_weights, inset=0.01)
+    for s in (-1, 1):  # slanted pockets with a bright edge
+        slant = lambda u, z, lift, s=s: body(u + s * (z - 1.68) * -0.9, z, lift)
+        m.patch(slant, [s * 0.72, s * 0.84], [1.53, 1.68, 1.83], puff + 0.014, dark, torso_weights, inset=0.012)
+
+    for side in (-1, 1):
+        k = 12
+        arm = sleeve([(0, 0.18), (0.6, 0.165), (1, 0.16), (1.6, 0.15), (2.06, 0.125)], side)
+        weigh = sleeve_weights(side)
+        seams = [0.0, 0.42, 0.76, 1.1, 1.47, 1.84]
+        quilts = [main, light, band, main, main]
+        rings, colours = shoulder_cap(0.18, side, k), [main] * 3
+        for q, (a, b) in enumerate(zip(seams, seams[1:])):
+            rings.append(ring(lambda u, z: arm(u, z, seam), k, a))
+            for t in (0.2, 0.8):
+                rings.append(ring(lambda u, z: arm(u, z, puff), k, a + (b - a) * t))
+            colours += [quilts[q]] * 3
+        rings += [ring(lambda u, z: arm(u, z, seam), k, 1.84), ring(lambda u, z: arm(u, z, 0.018), k, 1.87), ring(lambda u, z: arm(u, z, 0.018), k, 2.0), ring(arm, k, 2.03)]
+        colours += [dark] * 3
+        m.loft(rings, lambda r, i: colours[r], weigh)
+    collar(m, 2.38, 2.52, 2.62, 0.19, 0.035, dark, lining)
+    hood(m, main, lining, 0.12, 0.26, trim=light)
+    return m.finish(material, 3200, smooth=62)
+
+
+HIP = Vector((0.145, -0.069, 1.45))
+KNEE_Z, HEAD_Y = 0.927, -0.08
+
+
+def lifted(base):
+    """A surface(u, v, lift) from a plain one: the lift goes along the normal, measured from the neighbours."""
+    def at(u, v, lift=0.0):
+        p = base(u, v)
+        if not lift:
+            return p
+        d = 0.01
+        n = (base(u + d, v) - base(u - d, v)).cross(base(u, v + d) - base(u, v - d))
+        return p + n.normalized() * lift
+    return at
+
+
+def leg(profile, side):
+    """profile: (height, (middle x, middle y, half width, half depth)). u is the angle from the front to the outside."""
+    def at(u, z, lift=0.0):
+        x, y, a, b = ramp(profile, z)
+        return Vector((side * (x + math.sin(u) * (a + lift)), y - math.cos(u) * (b + lift), z))
+    return at
+
+
+def leg_weights(side):
+    name = "Left" if side > 0 else "Right"
+
+    def weigh(p):
+        k = max(0, min(1, (KNEE_Z - p.z) / 0.26 + 0.5))
+        return {name + "UpLeg": 1 - k, name + "Leg": k}
+    return weigh
+
+
+def only(bone):
+    return lambda p: {bone: 1.0}
+
+
+def trousers(material, name, main, panel, accent, stripe=None, cargo=False):
+    """Wide winter trousers with knee panels and a cuff that falls over the boot. The upper edge stays inside every jacket."""
+    m, n = Clothes(name), 14
+    waist = torso([(1.24, (0.2, 0.15, 0.15)), (1.34, (0.325, 0.245, 0.225)), (1.5, (0.33, 0.255, 0.235)), (1.66, (0.27, 0.235, 0.215)), (1.7, (0.26, 0.225, 0.205))], 2.4)
+    rows = [1.24, 1.34, 1.5, 1.64, 1.7]
+    m.loft([ring(waist, 18, z) for z in rows], lambda r, i: panel if r == 3 else main, torso_weights)
+    for side in (-1, 1):
+        weigh = leg_weights(side)
+        cloth = leg([(0.36, (0.29, 0.085, 0.165, 0.175)), (0.41, (0.288, 0.082, 0.18, 0.19)), (0.5, (0.282, 0.068, 0.184, 0.192)), (0.7, (0.262, 0.0, 0.158, 0.168)),
+                     (0.93, (0.235, -0.04, 0.166, 0.18)), (1.15, (0.2, -0.06, 0.172, 0.19)), (1.32, (0.172, -0.069, 0.172, 0.185))], side)
+        cap = [[Vector((side * (HIP.x + math.sin(a) * 0.17 * math.cos(b)), HIP.y - math.cos(a) * 0.18 * math.cos(b), HIP.z + 0.175 * math.sin(b)))
+                for a in [i * math.tau / n for i in range(n)]] for b in (0.0, 0.5, 1.0)]
+        zs = [0.36, 0.4, 0.44, 0.5, 0.6, 0.7, 0.78, 0.86, 0.93, 1.0, 1.08, 1.2, 1.32]
+        m.loft([ring(cloth, n, z) for z in zs] + cap, lambda r, i: panel if r < 2 else main, weigh)
+        out = LEFT
+        # Knee panel in two pieces, so that it bends along the seam.
+        m.patch(cloth, spread(-0.75, 0.75, 3), [0.94, 1.03, 1.12], 0.018, panel, weigh, inset=0.05)
+        m.patch(cloth, spread(-0.75, 0.75, 3), [0.68, 0.76, 0.84, 0.92], 0.018, panel, weigh, inset=0.05)
+        if stripe:
+            m.patch(cloth, [out - 0.2, out, out + 0.2], [0.46, 0.57, 0.7, 0.8, 0.9, 1.0, 1.15, 1.31], 0.012, lambda i, j: stripe if i else accent, weigh, inset=0.02)
+        if cargo:
+            m.patch(cloth, spread(out - 0.65, out + 0.55, 3), [1.0, 1.1, 1.2], 0.045, main, weigh, inset=0.04)
+            m.patch(cloth, spread(out - 0.7, out + 0.6, 3), [1.17, 1.26], 0.064, panel, weigh, inset=0.035)
+            m.patch(cloth, [out - 0.12, out + 0.02], [1.145, 1.2], 0.08, accent, weigh, inset=0.015)
+        m.patch(cloth, [out - 0.12, out + 0.12], [0.375, 0.45, 0.54], 0.026, accent, weigh, inset=0.03)
+    return m.finish(material, 1700)
+
+
+def boots(material, name, main, dark, accent, sole="white"):
+    """Snowboard boots: thick sole, rubber toe and heel, laces and a dial."""
+    m, n = Clothes(name), 16
+    for side in (-1, 1):
+        side_name = "Left" if side > 0 else "Right"
+        turn = 0.12
+
+        def weigh(p):
+            k = max(0, min(1, (p.z - 0.22) / 0.13))
+            return {side_name + "Foot": 1 - k, side_name + "Leg": k}
+
+        def placed(profile, square):
+            flat = torso(profile, square, 0.0)
+
+            def at(u, z, lift=0.0):
+                p = flat(u, z, lift)  # turned outward a little and put where the foot is
+                return Vector((side * (0.335 + p.x * math.cos(turn) - p.y * math.sin(turn)), p.y * math.cos(turn) + p.x * math.sin(turn), z))
+            return at
+        base = placed([(0.0, (0.135, 0.33, 0.215)), (0.03, (0.15, 0.36, 0.235)), (0.075, (0.15, 0.365, 0.235))], 2.6)
+        m.loft([ring(base, n, z) for z in (0.0, 0.025, 0.05, 0.078)], lambda r, i: dark if r == 0 else sole, weigh)
+        upper = placed([(0.07, (0.14, 0.345, 0.225)), (0.14, (0.145, 0.335, 0.225)), (0.21, (0.145, 0.29, 0.225)), (0.29, (0.14, 0.16, 0.225)), (0.35, (0.135, 0.085, 0.215)), (0.45, (0.11, 0.02, 0.18))], 2.3)
+        zs = [0.07, 0.105, 0.15, 0.185, 0.22, 0.26, 0.3, 0.35, 0.45]
+        m.loft([ring(upper, n, z) for z in zs],
+               lambda r, i: dark if r == 0 or (r < 2 and i in (0, 1, n - 1, n - 2)) or (r < 4 and i in (n // 2, n // 2 - 1)) else main, weigh)
+        m.patch(upper, spread(-0.42, 0.42, 2), [0.175, 0.21, 0.25, 0.3, 0.35, 0.4], 0.014, dark, weigh, inset=0.012)  # tongue
+        for z in (0.195, 0.228, 0.262):
+            m.patch(upper, spread(-0.62, 0.62, 2), [z, z + 0.017], 0.03, accent, weigh, inset=0.004, deep=0.01)
+        m.patch(upper, spread(-1.0, 1.0, 4), [0.3, 0.355], 0.03, dark, weigh, inset=0.01)  # strap
+        m.patch(upper, [-0.22, 0.22], [0.293, 0.362], 0.05, accent, weigh, inset=0.012)  # dial
+        m.patch(upper, spread(LEFT + 0.05, LEFT + 0.75, 2), [0.13, 0.17], 0.012, accent, weigh, inset=0.012)
+        m.patch(upper, spread(-LEFT - 0.75, -LEFT - 0.05, 2), [0.13, 0.17], 0.012, accent, weigh, inset=0.012)
+    return m.finish(material, 2000)
+
+
+def tube(points, radii, sides, flat=1.0):
+    """Rings around a path; flat makes them lower than wide."""
+    rings = []
+    points = [Vector(p) for p in points]
+    for i, (p, r) in enumerate(zip(points, radii)):
+        along = (points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]).normalized()
+        a = along.cross(Vector((0, 0, 1)) if abs(along.z) < 0.9 else Vector((0, 1, 0))).normalized()
+        b = a.cross(along).normalized()
+        rings.append([p + a * r * math.cos(t) + b * r * flat * math.sin(t) for t in [j * math.tau / sides for j in range(sides)]])
+    return rings
+
+
+def gloves(material, name, main, palm, accent):
+    """Mittens with a grip on the palm, a pad on the back and a strap at the wrist."""
+    m, n = Clothes(name), 12
+    for side in (-1, 1):
+        weigh = only(("Left" if side > 0 else "Right") + "Hand")
+        keys = [(1.06, (-0.058, 2.235, 0.105, 0.1)), (1.13, (-0.06, 2.235, 0.115, 0.105)), (1.2, (-0.07, 2.226, 0.13, 0.115)), (1.33, (-0.08, 2.2, 0.16, 0.135)),
+                (1.45, (-0.085, 2.165, 0.16, 0.13)), (1.56, (-0.09, 2.125, 0.125, 0.1)), (1.62, (-0.09, 2.105, 0.065, 0.05))]
+
+        def hand(u, x, lift=0.0):  # u from the back of the hand to the thumb's side
+            y, z, a, b = ramp(keys, x)
+            return Vector((side * x, y - math.sin(u) * (a + lift), z + math.cos(u) * (b + lift)))
+        xs = [1.06, 1.13, 1.17, 1.2, 1.27, 1.35, 1.44, 1.53, 1.59, 1.62]
+        m.loft([ring(hand, n, x) for x in xs], lambda r, i: palm if r < 2 or 4 <= i <= 7 else main, weigh)
+        thumb = [(1.17, -0.13, 2.222), (1.2, -0.19, 2.205), (1.245, -0.26, 2.18), (1.3, -0.325, 2.15), (1.335, -0.355, 2.13)]
+        m.loft(tube([(side * x, y, z) for x, y, z in thumb], [0.065, 0.078, 0.076, 0.062, 0.03], 8), lambda r, i: main, weigh)
+        m.patch(hand, spread(-0.75, 0.75, 2), [1.3, 1.37, 1.44], 0.018, palm, weigh, inset=0.014)
+        m.patch(hand, spread(-1.3, 1.3, 4), [1.165, 1.215], 0.02, accent, weigh, inset=0.01)
+    return m.finish(material, 1100)
+
+
+def dome(rim, top, wide, long, level=2.86, tuck=0.12):
+    """Around the head: v from 0 at the rim to 1 at the top. rim(u) is the height of the lower edge."""
+    def at(u, v):
+        low = rim(u)
+        z = low + (top - low) * math.sin(v * math.pi / 2)
+        k = math.sqrt(max(0.0, 1 - ((z - level) / (top - level)) ** 2)) if z > level else 1 - tuck * ((level - z) / 0.2) ** 2
+        return Vector((math.sin(u) * wide * k, HEAD_Y - math.cos(u) * long * k, z))
+    return lifted(at)
+
+
+def shell_rings(surface, n, vs, thick):
+    """An open bowl with a wall: up inside, around the rim, up outside. Closed at the top on both sides."""
+    return [ring(lambda u, v: surface(u, v, -thick), n, v) for v in (0.75, 0.4, 0.0)] + [ring(surface, n, v) for v in vs]
+
+
+def around(u):
+    """0 at the front, pi at the back, the same on both sides."""
+    return abs((u + math.pi) % math.tau - math.pi)
+
+
+def helmet(material, main="white", dark="black", accent="orange"):
+    """A snowboard helmet: brim, vents, a stripe over the top, ear pads and the clip that holds the goggles' strap."""
+    m, n, on_head = Clothes("hat_helmet"), 24, only("Head")
+    rim = lambda u: 2.905 - 0.24 * ramp([(0.85, 0.0), (1.25, 1.0), (2.2, 0.92), (math.pi, 0.95)], around(u))
+    shell = dome(rim, 3.165, 0.262, 0.302)
+    vs = [0.0, 0.06, 0.2, 0.4, 0.6, 0.78, 0.92]
+    m.loft(shell_rings(shell, n, vs, 0.035), lambda r, i: dark if r < 3 else main, on_head)
+    m.patch(shell, spread(-0.85, 0.85, 6), [0.0, 0.12, 0.24], 0.022, dark, on_head, inset=0.02, deep=0.02)  # brim
+    for s in (-1, 1):
+        for a, low, high in ((0.42, 0.42, 0.72), (0.95, 0.5, 0.74), (2.2, 0.55, 0.76), (2.75, 0.48, 0.74)):
+            m.patch(shell, [s * (a - 0.13), s * (a + 0.13)], [low, (low + high) / 2, high], 0.012, dark, on_head, inset=0.03)
+        m.patch(shell, spread(s * 1.3, s * 1.95, 2), [0.02, 0.17, 0.34], 0.024, dark, on_head, inset=0.03)  # ear pad
+        m.patch(shell, spread(s * 1.46, s * 1.8, 2), [0.1, 0.26], 0.038, accent, on_head, inset=0.03)
+    m.patch(shell, [-0.13, 0.13], [0.3, 0.45, 0.6, 0.72], 0.016, accent, on_head, inset=0.02)
+    m.patch(shell, [BACK - 0.2, BACK + 0.2], [0.2, 0.36, 0.5, 0.62, 0.74], 0.016, accent, on_head, inset=0.02)
+    m.patch(shell, spread(BACK - 0.24, BACK + 0.24, 2), [0.04, 0.17], 0.03, dark, on_head, inset=0.02)  # clip
+    return m.finish(material, 1500, smooth=45)
+
+
+def beanie(material, main="teal", light="white", accent="yellow"):
+    """Knitted: ribs all around, a turned-up edge, one light band and a big bobble."""
+    m, n, on_head = Clothes("hat_beanie"), 32, only("Head")
+    rim = lambda u: 2.895 - 0.09 * ramp([(0.7, 0.0), (1.5, 0.75), (math.pi, 1.0)], around(u))
+    knit = dome(rim, 3.215, 0.238, 0.278, 2.9)
+    ribbed = lambda depth, base=0.0: (lambda u, v: knit(u, v, base + (depth if round(u / math.tau * n) % 2 else 0)))
+    vs = [0.0, 0.3, 0.42, 0.54, 0.66, 0.8, 0.93]
+    rings = [ring(lambda u, v: knit(u, v, -0.02), n, v) for v in (0.7, 0.0)] + [ring(ribbed(0.02 * (1 - v)), n, v) for v in vs]
+    m.loft(rings, lambda r, i: light if r == 4 else main, on_head)
+    fold = [(0.0, 0.004), (0.0, 0.036), (0.13, 0.05), (0.27, 0.036), (0.27, 0.0)]
+    m.loft([ring(ribbed(0.02 if 0 < k < 4 else 0, lift), n, v) for k, (v, lift) in enumerate(fold)], lambda r, i: main, on_head, loop=True)
+    m.patch(knit, spread(0.5, 0.95, 2), [0.06, 0.21], 0.078, accent, on_head, inset=0.018)  # label
+    middle, r = Vector((0, HEAD_Y, 3.25)), 0.088
+    bobble = []
+    for k in range(1, 6):
+        b = k * math.pi / 6
+        bobble.append([middle + Vector((math.sin(b) * math.cos(a), math.sin(b) * math.sin(a), -math.cos(b))) * r * (1.12 if (i + k) % 2 else 0.9)
+                       for i, a in enumerate([(i + k / 2) * math.tau / 10 for i in range(10)])])
+    m.loft(bobble, lambda r, i: light, on_head)
+    return m.finish(material, 1500, smooth=25)
+
+
+def goggles(material, name="goggles_wide", lens="yellow", glint="white", frame="black", strap="violet"):
+    """A wide lens in a frame that follows the face, with room for the nose, and a strap around the head."""
+    m, on_head = Clothes(name), only("Head")
+    middle = 2.805
+
+    def face(u, v):
+        end = max(0.0, 1 - (abs(u) / 1.12) ** 4)
+        up, down = 0.088 * (0.55 + 0.45 * end), 0.088 * (0.55 + 0.45 * end) - 0.034 * max(0.0, 1 - abs(u) / 0.3)
+        return Vector((math.sin(u) * 0.217, HEAD_Y - math.cos(u) * 0.252, middle + v * (up if v > 0 else down)))
+    face = lifted(face)
+    m.patch(face, [-1.08, -0.9, -0.6, -0.3, -0.12, 0.12, 0.3, 0.6, 0.9, 1.08], [-1, 0, 1], 0.045, frame, on_head, inset=0.05, deep=0.03)
+    m.patch(face, [-0.93, -0.7, -0.45, -0.25, 0.0, 0.25, 0.45, 0.7, 0.93], [-0.74, 0, 0.74], 0.062, lambda i, j: glint if i == 5 else lens, on_head, inset=0.05, deep=0.0)
+    n, rings = 22, []
+    for i in range(n):
+        u = i * math.tau / n
+        for_u = lambda rad, z: Vector((math.sin(u) * (0.222 + rad), HEAD_Y - math.cos(u) * (0.262 + rad), z))
+        rings.append([for_u(0, middle - 0.036), for_u(0.018, middle - 0.036), for_u(0.022, middle), for_u(0.018, middle + 0.036), for_u(0, middle + 0.036)])
+    m.loft(rings, lambda r, i: strap if i in (1, 2) else frame, on_head, loop=True)
+    for s in (-1, 1):
+        m.patch(face, [s * 1.0, s * 1.14, s * 1.28], [-0.62, 0.62], 0.04, frame, on_head, inset=0.03)
+    return m.finish(material, 700)
+
+
+def ponytail(material, name="hair_ponytail", hair="bark", tie="yellow"):
+    """Hair under a hat or helmet: it covers the back of the head and ends in a ponytail that falls over the hood."""
+    m, on_head = Clothes(name), only("Head")
+    head = lifted(lambda u, z: Vector((math.sin(u) * 0.205 * (1 - 2.2 * max(0, 2.74 - z)), HEAD_Y - math.cos(u) * 0.245 * (1 - 1.6 * max(0, 2.74 - z)), z)))
+    m.patch(head, spread(1.02, math.tau - 1.02, 14), [2.575, 2.66, 2.76, 2.86, 2.92], 0.016, hair, on_head, inset=0.02, deep=0.03)
+    for s in (-1, 1):  # a lock before each ear
+        m.patch(head, [s * 0.8, s * 0.95, s * 1.1], [2.63, 2.74, 2.92], 0.016, hair, on_head, inset=0.05, deep=0.03)
+    path = [(0, 0.1, 2.655), (0, 0.19, 2.675), (0, 0.24, 2.685), (0, 0.32, 2.675), (0.005, 0.4, 2.61), (0.01, 0.445, 2.5), (0.005, 0.455, 2.38), (-0.005, 0.44, 2.27), (-0.02, 0.41, 2.18)]
+    m.loft(tube(path, [0.04, 0.045, 0.06, 0.088, 0.1, 0.098, 0.082, 0.052, 0.012], 9), lambda r, i: hair, on_head)
+    m.loft(tube([(0, 0.195, 2.676), (0, 0.215, 2.682), (0, 0.24, 2.685)], [0.062, 0.07, 0.066], 9), lambda r, i: tie, on_head)
+    return m.finish(material, 700, smooth=30)
+
+
+def pieces(m):
+    return [
+        shell_jacket(m), puffer_jacket(m),
+        trousers(m, "trousers_cargo", "black", "metal", "orange", cargo=True),
+        trousers(m, "trousers_stripe", "metal", "stone_dark", "teal", stripe="white"),
+        boots(m, "boots_dial", "violet", "black", "teal"),
+        gloves(m, "gloves_orange", "teal", "black", "orange"), gloves(m, "gloves_yellow", "teal", "black", "yellow"),
+        helmet(m), beanie(m), goggles(m), ponytail(m),
+    ]
+
+
+KENNEY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kenney")
+
+
+def skins():
+    """The painted faces. The man's is Kenney's as it is; the woman's loses the piercing under her lip."""
+    shutil.copy(os.path.join(KENNEY, "skater-masculine.png"), os.path.join(OUT, "riders", "skin_man.png"))
+    image = bpy.data.images.load(os.path.join(KENNEY, "skater-feminine.png"))
+    size, pixels = image.size[0], list(image.pixels)
+    at = lambda x, y: 4 * ((size - 1 - y) * size + x)  # y counts from the top, as in a paint program
+    skin = pixels[at(305, 281):at(305, 281) + 4]
+    for y in range(274, 290):
+        for x in range(314, 330):
+            pixels[at(x, y):at(x, y) + 4] = skin
+    image.pixels = pixels
+    image.filepath_raw = os.path.join(OUT, "riders", "skin_woman.png")
+    image.save()
+
+
+SLOTS = {"head": ("Head", "Neck"), "boots": ("Foot", "Toes"), "trousers": ("UpLeg", "Leg", "Hips"), "gloves": ("Hand",),
+         "jacket": ("Shoulder", "Arm", "ForeArm", "Spine", "Chest", "UpperChest")}
+
+
+def slot_of(bone):
+    bone = bone.replace("Left", "").replace("Right", "")
+    return next(slot for slot, starts in SLOTS.items() if bone.startswith(starts))
+
+
+def body(name, mesh, material):
+    """Cuts one of Kenney's bodies into a mesh per slot, so that clothes can hide what they cover."""
+    data, groups, parts = mesh.data, [g.name for g in mesh.vertex_groups], []
+    data.materials.clear()
+    data.materials.append(material)
+
+    def slot(face):
+        weight = {}
+        for v in face.vertices:
+            for g in data.vertices[v].groups:
+                weight[groups[g.group]] = weight.get(groups[g.group], 0) + g.weight
+        return slot_of(max(weight, key=weight.get))
+    slots = [slot(f) for f in data.polygons]
+    for want in SLOTS:
+        part = mesh.copy()
+        part.data = data.copy()
+        part.name = part.data.name = want
+        bm = bmesh.new()
+        bm.from_mesh(part.data)
+        bmesh.ops.delete(bm, geom=[f for f, s in zip(bm.faces, slots) if s != want], context="FACES")
+        bm.to_mesh(part.data)
+        bm.free()
+        parts.append(part)
+    print(f"BODY    {name:14} {', '.join(f'{p.name} {len(p.data.polygons)}' for p in parts)}")
+    return parts
+
+
+def kenney(file):
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=os.path.join(KENNEY, file + ".fbx"))
+    new = [o for o in bpy.data.objects if o not in before]
+    skeleton, mesh = (next(o for o in new if o.type == kind) for kind in ("ARMATURE", "MESH"))
+    place = mesh.matrix_world.copy()
+    mesh.parent = None
+    mesh.modifiers.clear()
+    mesh.data.transform(place)
+    mesh.matrix_basis.identity()
+    return skeleton, mesh
+
+
+def export(name, skeleton, parts):
+    bpy.ops.object.select_all(action="DESELECT")
+    skeleton.select_set(True)
+    for part in parts:
+        if not part.users_collection:
+            bpy.context.scene.collection.objects.link(part)
+        part.parent = skeleton
+        part.modifiers.new("Armature", "ARMATURE").object = skeleton
+        part.select_set(True)
+    bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, "riders", name + ".fbx"), use_selection=True, object_types={"MESH", "ARMATURE"},
+                             apply_scale_options="FBX_SCALE_ALL", bake_anim=False, add_leaf_bones=False)
+    for part in parts:
+        bpy.data.objects.remove(part)
+
+
+if __name__ == "__main__":
+    os.makedirs(os.path.join(OUT, "riders"), exist_ok=True)
+    steady_files()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    skins()
+    skeleton, man = kenney("character-large")
+    other, woman = kenney("character-feminine")
+    bpy.data.objects.remove(other)
+    skeleton.name = "Skeleton"
+    bpy.context.view_layer.objects.active = skeleton
+    skeleton.select_set(True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for bone in skeleton.pose.bones:
+        bone.matrix_basis.identity()  # the file has a pose in it, and SkeletonRider starts from the shape the clothes are made for
+    for name, mesh in (("man", man), ("woman", woman)):
+        export("body_" + name, skeleton, body(name, mesh, bpy.data.materials.new("Skin")))
+        bpy.data.materials.remove(bpy.data.materials["Skin"])
+    for piece in pieces(bpy.data.materials.new("Palette")):
+        export(piece.name, skeleton, [piece])

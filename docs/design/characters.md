@@ -21,20 +21,21 @@ What Dennis decided in an interview on 26 December 2026, for #26 and what follow
 
 ## First version
 
-One fixed look per rider and nothing to choose. The jacket and the trousers are puffy.
+One fixed look per rider and nothing to choose. Approved by Dennis on the phone on 26 December 2026; the ponytail replaced two braids after that.
 
 | | Man | Woman |
 | --- | --- | --- |
-| Jacket | orange | red |
-| Trousers | dark | grey-blue |
+| Jacket | roomy snowboard shell, orange with a black yoke and a white stripe | short quilted puffer, red with a white chest and a teal band, fluffy hood |
+| Trousers | dark, knee panels and thigh pockets | grey-blue, white side stripe |
 | Boots | violet | violet |
-| Gloves | teal | teal |
+| Gloves | teal, orange strap | teal, yellow strap |
 | Headwear | white helmet | teal beanie |
 | Goggles | yellow | yellow |
+| Hair | short, under the helmet | brown ponytail |
 
 ## What follows from this
 
-- **Parts are models, not paint.** Each part is a mesh of its own on the rider's skeleton. The Blender script makes it from the body, once for each body, so a new body gets all clothes by running the script again. Colours come from the shared palette.
+- **Parts are models, not paint.** Each part is a mesh of its own on the rider's skeleton. `art/outfits.py` makes it, in the colours of the shared palette. Both bodies share one skeleton and nearly the same measurements, so one file fits both. A new body shape needs the same skeleton; a much broader one needs its own versions of the clothes.
 - **A look is a short list of names**, one per slot, plus body, skin tone and hair colour. That is small enough to send with a run. It never goes into the rules or into the check of a replay.
 - **Skin tone and hair colour need a new face texture.** In the pack, skin, hair and face are painted into one picture. They have to be separated first.
 - **Coins are not kept after a run today**, and quest progress is only on the phone. Items that cost coins or money need an account of what a player owns, and with money involved it has to be on the server.

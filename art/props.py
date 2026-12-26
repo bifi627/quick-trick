@@ -477,6 +477,12 @@ def build_all():
     ]}
 
 
+def steady_files():
+    """The exporter writes the time into each file; a fixed one keeps an unchanged model an unchanged file for git."""
+    from io_scene_fbx import export_fbx_bin
+    export_fbx_bin.fbx_header_elements = functools.partial(export_fbx_bin.fbx_header_elements, time=datetime.datetime(2026, 1, 1))
+
+
 def export(obj):
     """Unity reads Y as up and Z as down the track. With these settings a model comes in at scale 1 and without a rotation,
     but facing back: Unity takes a file's front for -Z. So it is turned around for the export."""
@@ -498,9 +504,7 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     props = build_all()
     ground_texture()
-    # The exporter writes the time into each file; a fixed one keeps an unchanged model an unchanged file for git.
-    from io_scene_fbx import export_fbx_bin
-    export_fbx_bin.fbx_header_elements = functools.partial(export_fbx_bin.fbx_header_elements, time=datetime.datetime(2026, 1, 1))
+    steady_files()
     for prop in props.values():
         export(prop)
     import preview
