@@ -1,9 +1,8 @@
-#if UNITY_EDITOR // only the editor can load a scene that is not in the build's list
+#if UNITY_EDITOR // changes an outfit through the editor
 using System.Collections;
 using System.Linq;
 using Game.Core;
 using NUnit.Framework;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -12,7 +11,7 @@ using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
-/// <summary>Rides through the art test scene, checks that its jumps are those of the rules, and presses the buttons of its menu.</summary>
+/// <summary>Opens the art test from the menu, rides through it, checks that its jumps are those of the rules, and presses the buttons of its menu.</summary>
 public sealed class PlaygroundTests
 {
     [TearDown]
@@ -26,33 +25,32 @@ public sealed class PlaygroundTests
     }
 
     [UnityTest]
-    public IEnumerator Every_button_of_the_looks_changes_something_and_the_whole_scene_can_look_as_today()
+    public IEnumerator Every_button_of_the_looks_changes_something_and_the_game_as_it_is_is_one_tap_away()
     {
-        yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/_Game/Playground/Playground.unity", new LoadSceneParameters(LoadSceneMode.Single));
-        yield return null;
-        var playground = Object.FindAnyObjectByType<Playground>();
-        Variants[] all = Object.FindObjectsByType<Variants>(FindObjectsInactive.Include);
-        Assert.That(all.Count(v => v.name == "Rocks"), Is.EqualTo(4), "the stretch and its three copies");
-        Assert.That(all.Select(Shown), Is.All.EqualTo(0), "starts with our picks");
+        yield return Open();
+        VisualElement root = playground.GetComponent<UIDocument>().rootVisualElement;
+        Button Named(string label) => root.Query<Button>().Where(b => b.text.StartsWith(label + ": ")).First();
+        Assert.That(Shown("Rider look"), Is.EqualTo(new[] { "man" }), "starts with what the game has");
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest" }), "on both stretches of scenery");
+        Assert.That(Shown("Light and sky"), Is.EqualTo(new[] { "Day" }));
+        Assert.That(Named("Smooth edges").text, Is.EqualTo("Smooth edges: 4x"), "read from the game's own settings");
 
-        Variants edge = all.First(v => v.name == "Snow bank");
-        Press(playground.GetComponent<UIDocument>().rootVisualElement.Query<Button>().Where(b => b.text.StartsWith("Snow bank: ")).First());
-        Assert.That(Shown(edge), Is.EqualTo(1), "the button shows the next version");
+        Press(Named("Forest"));
+        Press(Named("Fog"));
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "some trees", "some trees" }));
         playground.Compare();
-        foreach (Variants one in all) Assert.That(Shown(one), Is.EqualTo(one.Today), one.name);
-        Assert.That(RenderSettings.fog, "as in the game");
-        Assert.That(RenderSettings.skybox.name, Is.EqualTo("Sky"));
-        Variants rocks = all.First(v => v.name == "Rocks");
-        Press(playground.GetComponent<UIDocument>().rootVisualElement.Query<Button>().Where(b => b.text.StartsWith("Rocks: ")).First());
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest" }), "the game as it is");
+        Assert.That(RenderSettings.fog);
+        Press(Named("Light and sky"));
         playground.Compare();
-        Assert.That(Shown(edge), Is.EqualTo(1), "back to what was chosen");
-        Assert.That(Shown(rocks), Is.EqualTo(1), "and to what was picked while today was shown");
-        playground.ShowAll(today: false);
-        Assert.That(all.Select(Shown), Is.All.EqualTo(0));
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "some trees", "some trees" }), "back to what was chosen");
+        Assert.That(Shown("Light and sky"), Is.EqualTo(new[] { "evening" }), "and to what was picked while the game was shown");
+        Assert.That(RenderSettings.fog, Is.False);
+        playground.ShowGame();
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest" }));
 
-        var root = playground.GetComponent<UIDocument>().rootVisualElement;
         Button[] options = root.Query<Button>().Where(b => b.text.Contains(": ")).ToList().ToArray();
-        Assert.That(options.Length, Is.GreaterThanOrEqualTo(all.Select(v => v.name).Distinct().Count() + 10));
+        Assert.That(options.Length, Is.GreaterThanOrEqualTo(Object.FindObjectsByType<Variants>().Length + 10));
         foreach (Button button in options)
         {
             string before = button.text;
@@ -62,13 +60,51 @@ public sealed class PlaygroundTests
         }
     }
 
-    /// <summary>The place of the version that is shown; the number of versions if none is.</summary>
-    private static int Shown(Variants one)
+    [UnityTest]
+    public IEnumerator Back_leads_to_a_normal_game_without_a_trace_of_the_test()
     {
-        bool[] on = one.transform.Cast<Transform>().Select(t => t.gameObject.activeSelf).ToArray();
-        Assert.That(on.Count(o => o), Is.LessThanOrEqualTo(1), one.name);
-        return System.Array.IndexOf(on, true) is var i && i < 0 ? on.Length : i;
+        var settings = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+        yield return Open();
+        Assert.That(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline, Is.Not.SameAs(settings), "the switches change a copy");
+        VisualElement root = playground.GetComponent<UIDocument>().rootVisualElement;
+        foreach (Button button in root.Query<Button>().Where(b => b.text.Contains(": ")).ToList()) Press(button);
+        playground.Ride(false);
+        Press(root.Query<Button>().Where(b => b.text == "Back").First());
+        yield return null;
+        yield return null;
+        Assert.That(Object.FindAnyObjectByType<Playground>() == null);
+        Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+        Assert.That(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline, Is.SameAs(settings));
+        Assert.That(RenderSettings.fog);
+        Assert.That(Shown("Rider look").Concat(Shown("Light and sky")), Is.EqualTo(new[] { "man", "Day" }));
+        runner = Object.FindAnyObjectByType<GameRunner>();
+        Assert.That(runner.Waiting, "on the menu pages");
+        Assert.That(Object.FindAnyObjectByType<SpeedFeel>().strength.view, Is.EqualTo(1f));
+        runner.StartRun();
+        yield return null;
+        Assert.That(runner.Counts && Time.timeScale == 1f, "and a run counts again");
+        Assert.That(Object.FindAnyObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement.Q("score").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
     }
+
+    [UnityTest]
+    public IEnumerator Aborting_the_ride_in_the_games_pause_leaves_the_test_too()
+    {
+        yield return Open();
+        Object.FindAnyObjectByType<PauseScreen>().Back(); // the back gesture
+        yield return null;
+        Assert.That(playground.Riding, Is.False);
+        Object.FindAnyObjectByType<MenuPages>().Home(); // ABORT RUN
+        yield return null;
+        yield return null;
+        yield return null;
+        Assert.That(Object.FindAnyObjectByType<Playground>() == null);
+        Assert.That(Object.FindAnyObjectByType<GameRunner>().Waiting);
+    }
+
+    /// <summary>The versions that are drawn in the parts of the game with this name.</summary>
+    private static string[] Shown(string part) => Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
+        .Where(one => one.name == part && one.GetComponent<Variants>() == null)
+        .SelectMany(one => one.Cast<Transform>().Where(version => version.gameObject.activeSelf).Select(version => version.name)).ToArray();
 
     private static void Press(Button button)
     {
@@ -85,8 +121,12 @@ public sealed class PlaygroundTests
 
     private IEnumerator Open()
     {
-        yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/_Game/Playground/Playground.unity", new LoadSceneParameters(LoadSceneMode.Single));
+        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        Object.FindAnyObjectByType<RiderView>().faceSeconds = 0f; // the turn from the menu pages would count as a turn of the board
         Time.captureDeltaTime = 1f / 60f;
+        yield return null;
+        Press(Object.FindAnyObjectByType<SpeedMenu>().GetComponent<UIDocument>().rootVisualElement.Q<Button>("art-test"));
+        yield return null;
         yield return null;
         playground = Object.FindAnyObjectByType<Playground>();
         runner = Object.FindAnyObjectByType<GameRunner>();
@@ -107,22 +147,22 @@ public sealed class PlaygroundTests
         bool back = false;
         for (int lap = 0; lap < 2; lap++)
         {
-            float highest = 0f, steepest = 0f, airFrames = 0f, lip = 0f;
+            float highest = 0f, steepest = 0f, airFrames = 0f, offRamp = 100f;
             for (int frame = 0; rider.position.z < start + 200 * lap + 80; frame++)
             {
                 Assert.That(frame, Is.LessThan(400), "200 m at 40 m/s take 5 s");
                 yield return new WaitForEndOfFrame();
                 if (!back && playground.Place is > 115f and < 125f) { back = true; runner.Sim.Step(-runner.Sim.X); } // the rail has pulled the rider aside
                 if (playground.Place > 80f) continue; // the end of the lap before
-                if (runner.Sim.State == RiderState.Air && airFrames++ == 0) lip = rider.position.z;
+                if (runner.Sim.State == RiderState.Air && airFrames++ == 0)
+                    offRamp = Object.FindObjectsByType<Renderer>().Where(r => r.enabled && r.name.StartsWith("ramp_medium")).Min(r => Mathf.Abs(r.bounds.max.z - rider.position.z));
                 highest = Mathf.Max(highest, rider.position.y);
                 steepest = Mathf.Max(steepest, rider.forward.y);
             }
             Assert.That(highest, Is.InRange(2.95f, 3.04f), "metres: the ramp's 0.98 and the arc of 1.4 seconds"); // 0.98 + 6.3 * 6.3 / 20, and up to 0.06 more: at 40 m/s the first step ends up to 0.33 m past the lip
             Assert.That(steepest, Is.EqualTo(0.31f).Within(0.02f), "the board lies on the ramp"); // 0.98 m over 3 m
             Assert.That(airFrames / 60f, Is.EqualTo(config.MediumRamp.Air).Within(0.1), "seconds in the air");
-            Assert.That(Object.FindObjectsByType<Renderer>().Where(r => r.name == "ramp_medium").Min(r => Mathf.Abs(r.bounds.max.z - lip)),
-                Is.LessThan(0.7f), "a ramp is drawn where the jump starts, give or take a frame");
+            Assert.That(offRamp, Is.LessThan(0.7f), "a ramp is drawn where the jump starts, give or take a frame");
         }
         Assert.That(runner.Counts, Is.False);
         Assert.That(RunLog.Runs.Count, Is.EqualTo(saved), "nothing is saved");
@@ -222,7 +262,7 @@ public sealed class PlaygroundTests
         Press(playground.GetComponent<UIDocument>().rootVisualElement.Query<Button>().Where(b => b.text == "Crashes: off").First());
         playground.Go(66f, 25f);
         while (runner.Sim.Stumble == 0) { yield return null; Assert.That(playground.Place, Is.LessThan(76f)); }
-        Bounds rock = Object.FindObjectsByType<Renderer>().Where(r => r.name == "rock_c").Select(r => r.bounds).OrderBy(b => Mathf.Abs(b.center.z - rider.position.z)).First();
+        Bounds rock = Object.FindObjectsByType<Renderer>().Where(r => r.enabled && r.name.StartsWith("rock_")).Select(r => r.bounds).OrderBy(b => Mathf.Abs(b.center.z - rider.position.z)).First();
         Assert.That(rider.position.z + TrackView.BoardNose, Is.EqualTo(rock.min.z).Within(0.6f), "the nose is at the rock, give or take a frame");
         for (int i = 0; i < 180; i++) yield return null;
         Assert.That(runner.Sim.State, Is.Not.EqualTo(RiderState.Over), "and the ride goes on");
@@ -246,13 +286,15 @@ public sealed class PlaygroundTests
         else for (int i = 0; i < 20; i++) yield return null;
         playground.Ride(false);
         Transform figure = rider.Find("Body/Figure"), torso = figure.Find("Hips/Torso");
-        Variants look = figure.Find("Rider look").GetComponent<Variants>();
-        for (int i = 0; i < look.transform.childCount; i++)
+        Transform look = figure.Find("Rider look");
+        Variants looks = Object.FindObjectsByType<Variants>().Single(v => v.name == "Rider look");
+        Assert.That(look.childCount, Is.EqualTo(4), "the game's man and three more");
+        for (int i = 0; i < look.childCount; i++)
         {
-            look.Show(i);
+            looks.Show(i);
             yield return new WaitForEndOfFrame();
-            string name = look.transform.GetChild(i).name;
-            Transform[] bones = look.transform.GetChild(i).GetComponentsInChildren<Transform>();
+            string name = look.GetChild(i).name;
+            Transform[] bones = look.GetChild(i).GetComponentsInChildren<Transform>();
             Vector3 Bone(string bone) => figure.InverseTransformPoint(bones.First(b => b.name == bone).position); // the board lies along z, its underside at -0.9
             foreach (var (side, along) in new[] { ("Left", 0.24f), ("Right", -0.24f) })
             {
@@ -281,7 +323,7 @@ public sealed class PlaygroundTests
 
         for (int i = 0; i < look.childCount; i++)
         {
-            look.GetComponent<Variants>().Show(i);
+            Object.FindObjectsByType<Variants>().Single(v => v.name == "Rider look").Show(i);
             yield return new WaitForEndOfFrame();
             Transform figure = look.GetChild(i);
             SkinnedMeshRenderer[] drawn = figure.GetComponentsInChildren<SkinnedMeshRenderer>();
@@ -295,49 +337,6 @@ public sealed class PlaygroundTests
                 Assert.That(one.enabled, one.name);
                 Assert.That(one.bones.Append(one.rootBone).All(bone => bone.IsChildOf(figure)), $"{figure.name}: {one.name} follows the bones of its wearer");
             }
-        }
-    }
-
-    /// <summary>Sky, light and scenery are the same prefabs in both scenes. The rest of the picture is set in each of them.</summary>
-    [UnityTest]
-    public IEnumerator The_picture_is_made_with_the_same_settings_as_in_the_game()
-    {
-        yield return Open();
-        string here = Picture();
-        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
-        yield return null;
-        Assert.That(here, Is.EqualTo(Picture()));
-
-        static string Picture()
-        {
-            Light sun = RenderSettings.sun;
-            var pipeline = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
-            return string.Join("\n", RenderSettings.fog, RenderSettings.fogMode, RenderSettings.fogColor, RenderSettings.fogStartDistance, RenderSettings.fogEndDistance,
-                RenderSettings.skybox.name, RenderSettings.ambientMode, RenderSettings.ambientSkyColor, RenderSettings.ambientEquatorColor, RenderSettings.ambientGroundColor,
-                RenderSettings.defaultReflectionMode, sun.color, sun.intensity, sun.shadows, sun.transform.rotation, Camera.main.farClipPlane,
-                UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(Camera.main).renderPostProcessing,
-                Object.FindAnyObjectByType<UnityEngine.Rendering.Volume>().sharedProfile.name,
-                pipeline.msaaSampleCount, pipeline.renderScale, pipeline.mainLightShadowmapResolution, pipeline.shadowDistance);
-        }
-    }
-
-    /// <summary>Both scenes have a runner of their own. A number changed in one Inspector only would make the test scene lie.</summary>
-    [UnityTest]
-    public IEnumerator The_runner_has_the_same_numbers_as_in_the_game()
-    {
-        yield return Open();
-        string here = Numbers(runner);
-        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
-        Assert.That(here, Is.EqualTo(Numbers(Object.FindAnyObjectByType<GameRunner>())));
-
-        static string Numbers(GameRunner one)
-        {
-            var all = new System.Text.StringBuilder();
-            var field = new UnityEditor.SerializedObject(one).GetIterator();
-            while (field.NextVisible(true))
-                if (field.propertyType == UnityEditor.SerializedPropertyType.Float) all.AppendLine($"{field.name} {field.floatValue}");
-            Assert.That(all.Length, Is.GreaterThan(50));
-            return all.ToString();
         }
     }
 }

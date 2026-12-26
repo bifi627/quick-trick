@@ -9,8 +9,6 @@ using UnityEngine;
 [DefaultExecutionOrder(10)] // after RiderView has turned the joints
 public sealed class SkeletonRider : MonoBehaviour
 {
-    [Tooltip("\"Hips\" under the rider's figure, with the torso and the arms: empty objects that RiderView turns.")]
-    [SerializeField] private Transform joints;
     [Tooltip("Degrees the elbows are bent. The poses have no elbows.")]
     [SerializeField] private float elbow = 25f;
     [Tooltip("Degrees the head turns from the side of the board to the way the rider goes. Not on the landing page.")]
@@ -47,7 +45,7 @@ public sealed class SkeletonRider : MonoBehaviour
     }
 
     private RiderView rider;
-    private Transform torso, armFront, armBack;
+    private Transform joints, torso, armFront, armBack;
     private Transform[] bones;
     private Bone hips, neck, head, upperFront, lowerFront, upperBack, lowerBack;
     private Bone[] back;
@@ -57,6 +55,7 @@ public sealed class SkeletonRider : MonoBehaviour
     private void Awake()
     {
         rider = GetComponentInParent<RiderView>();
+        joints = rider.Joints;
         torso = joints.Find("Torso");
         armFront = torso.Find("ArmFront");
         armBack = torso.Find("ArmBack");

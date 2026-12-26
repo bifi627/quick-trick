@@ -2,30 +2,32 @@ using System.Linq;
 using UnityEngine;
 
 /// <summary>
-/// The children are versions of the same thing and at most one is shown. The test scene makes a button for each object that has this, so another
-/// version is another child: no code. The first child is our pick; one called "Today" is what the game has now.
+/// Other versions of a part of the game, to compare in the art test. The part is the object in the game with the same name as this one, or all of
+/// them; its only child is what the game has. The children here, hidden, are the versions, so another one is another child: no code.
+/// Without children the part can still be switched off.
 /// </summary>
 public sealed class Variants : MonoBehaviour
 {
-    public const string TodayName = "Today";
+    private Transform[] parts;
 
-    /// <summary>What the button can show. The last one hides everything.</summary>
-    public string[] Names => transform.Cast<Transform>().Select(version => version.name).Append("off").ToArray();
+    /// <summary>What the button can show: the game's own first, and at the end nothing at all.</summary>
+    public string[] Names => parts[0].Cast<Transform>().Select(version => version.name).Append("off").ToArray();
 
-    public int Today
+    /// <summary>Puts the versions into the game, beside its own.</summary>
+    public void Join()
     {
-        get
-        {
-            Transform today = transform.Find(TodayName);
-            return today ? today.GetSiblingIndex() : transform.childCount;
-        }
+        parts = FindObjectsByType<Transform>(FindObjectsInactive.Include).Where(one => one.name == name && one.gameObject.scene != gameObject.scene).ToArray();
+        foreach (Transform part in parts)
+            foreach (Transform version in transform) Instantiate(version, part, false).name = version.name;
     }
 
     public void Show(int index)
     {
         // The old one goes first: each mood sets the scene's light when it comes on.
-        for (int i = 0; i < transform.childCount; i++)
-            if (i != index) transform.GetChild(i).gameObject.SetActive(false);
-        if (index < transform.childCount) transform.GetChild(index).gameObject.SetActive(true);
+        foreach (Transform part in parts)
+            for (int i = 0; i < part.childCount; i++)
+                if (i != index) part.GetChild(i).gameObject.SetActive(false);
+        foreach (Transform part in parts)
+            if (index < part.childCount) part.GetChild(index).gameObject.SetActive(true);
     }
 }

@@ -15,7 +15,7 @@ public sealed class GroundView : MonoBehaviour
     [Tooltip("Shows the track and the marks. Stays at the world's origin.")]
     [SerializeField] private MeshFilter marks;
     [SerializeField] private float length = 200f, behind = 20f;
-    [Tooltip("What stands beside the track: Beside.prefab twice, one after the other. Empty in the art test scene, which has its own.")]
+    [Tooltip("What stands beside the track: Beside.prefab twice, one after the other.")]
     [SerializeField] private Transform beside;
 
     private const float Stretch = 200f;     // metres of one Beside.prefab
@@ -76,7 +76,7 @@ public sealed class GroundView : MonoBehaviour
         transform.position = new Vector3(0f, 0f, z + length / 2f - behind);
         // The scenery jumps by a whole stretch, once the camera has left the first of the two.
         Vector3 at = Vector3.forward * (Mathf.Floor((rider.position.z - behind) / Stretch) * Stretch);
-        if (beside && beside.position != at) beside.position = at;
+        if (beside.position != at) beside.position = at;
 
         // In front of a ramp the nose is already up on it while the tail still draws.
         float tail = rider.position.y - TrackView.BoardNose * Mathf.Sin(Mathf.Max(0f, runner.BoardPitch) * Mathf.Deg2Rad);

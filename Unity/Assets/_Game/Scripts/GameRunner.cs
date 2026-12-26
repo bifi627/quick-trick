@@ -199,7 +199,7 @@ public sealed class GameRunner : MonoBehaviour
     }
 
     /// <summary>
-    /// For the art test scene: a run with its own numbers and rules that leaves no trace. It is not saved or ranked and takes no ticket.
+    /// For the art test: a run with its own numbers and rules that leaves no trace. It is not saved or ranked and takes no ticket.
     /// The rider is ridden in for <paramref name="steps"/> steps at <paramref name="x"/> (-1 to 1) without being drawn, so they
     /// come into the picture on a ramp or in the middle of a jump if that is where they are by then.
     /// </summary>

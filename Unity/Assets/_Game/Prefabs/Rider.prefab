@@ -65,7 +65,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 84416f657064e9445a573d3a76b6288d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: QuickTrick.Game::SkeletonRider
-  joints: {fileID: 2319097046730193063}
   elbow: 25
   headTurn: 60
   deeper: 1.35
