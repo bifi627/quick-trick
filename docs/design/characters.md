@@ -42,8 +42,8 @@ One fixed look per rider and nothing to choose. Approved by Dennis on the phone 
 
 ## Order
 
-1. Both fixed looks in the art test scene (#26).
-2. The dressed man replaces the block figure in the game (#26).
+1. Both fixed looks in the art test scene (#26). Done.
+2. The dressed man replaces the block figure in the game (#26). Done.
 3. Better movements, one trick at a time (#26).
 4. Choosing between man and woman, with the look saved.
 5. Items, slots to choose from, and ways to earn them.

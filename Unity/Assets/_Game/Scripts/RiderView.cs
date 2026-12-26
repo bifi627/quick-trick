@@ -4,8 +4,8 @@ using EventType = Game.Core.EventType;
 
 /// <summary>
 /// Poses the rider figure: one clear shape per trick, and a reaction to each landing and hit.
-/// <see cref="GameRunner"/> places the rider and turns the body through the trick; this moves the limbs,
-/// and carries the turn on when a landing cuts a trick short. It also tilts the whole rider with the ground and into turns.
+/// <see cref="GameRunner"/> places the rider and turns the body through the trick; this turns a few joints, which the skeleton follows
+/// (<see cref="SkeletonRider"/>), and carries the turn on when a landing cuts a trick short. It also tilts the whole rider with the ground and into turns.
 /// </summary>
 public sealed class RiderView : MonoBehaviour
 {
@@ -14,7 +14,7 @@ public sealed class RiderView : MonoBehaviour
 
     [Header("Figure (all under Body)")]
     [SerializeField] private Transform figure;
-    [SerializeField] private Transform hips, torso, armFront, armBack, legFront, legBack, shinFront, shinBack;
+    [SerializeField] private Transform hips, torso, armFront, armBack;
 
     [Header("Timing")]
     [Tooltip("How fast the limbs follow a new pose. Higher is snappier.")]
@@ -35,11 +35,9 @@ public sealed class RiderView : MonoBehaviour
     [Tooltip("Degrees the rider turns for it. The figure stands sideways on the board, so a quarter turn shows their face.")]
     [SerializeField] private float faceDegrees = 90f;
 
-    // Figure measures in metres; they match the parts in the scene.
+    // Figure measures in metres.
     public const float StandHeight = 0.76f;                      // hips above the feet
     private const float CrouchHeight = 0.36f;
-    private const float Bone = 0.42f;                             // thigh and shin
-    private const float FootSpread = 0.19f;                       // how much wider the feet stand than the hips
     public const float FeetY = -0.83f;                            // feet below the figure's centre
     private const float LieDown = 0.62f;                          // how far the centre drops when lying
 
@@ -77,8 +75,11 @@ public sealed class RiderView : MonoBehaviour
     /// <summary>True on the landing page: the rider stands with their face to the camera instead of the track.</summary>
     public bool FacesCamera { get; set; } = true;
 
+    /// <summary>How far the rider has turned: 0 is the track, 1 the camera.</summary>
+    public float Facing => Mathf.SmoothStep(0f, 1f, facing);
+
     private Simulation shownRun;
-    private Renderer[] parts;
+    private bool hidden;            // blinking after a crash
     private Transform rider, body;
     private Pose pose;
     private float lift;             // in the air a crouch pulls the board up instead of the hips down
@@ -95,7 +96,6 @@ public sealed class RiderView : MonoBehaviour
     {
         body = figure.parent;
         rider = body.parent;
-        parts = figure.GetComponentsInChildren<Renderer>();
     }
 
     // LateUpdate: after GameRunner.Update has stepped the rules and turned the body.
@@ -120,18 +120,20 @@ public sealed class RiderView : MonoBehaviour
         float follow = 1f - Mathf.Exp(-poseSpeed * Time.deltaTime);
         pose = Pose.Lerp(pose, Target(sim), follow);
         lift = Mathf.Lerp(lift, sim.State == RiderState.Air ? 1f : 0f, follow);
-        PlaceLimbs();
+        PlaceJoints();
         Turn();
         Tilt(sim);
         // On real time, because the game's own time stands still on the menu pages.
         facing = Mathf.MoveTowards(facing, FacesCamera ? 1f : 0f, faceSeconds > 0f ? Time.unscaledDeltaTime / faceSeconds : 1f);
         // The slope goes last, so the board follows it whichever way it points.
-        rider.rotation = Quaternion.Euler(tilt.x, 0f, 0f) * Quaternion.Euler(0f, tilt.y, tilt.z) * Quaternion.Euler(0f, faceDegrees * Mathf.SmoothStep(0f, 1f, facing), 0f);
+        rider.rotation = Quaternion.Euler(tilt.x, 0f, 0f) * Quaternion.Euler(0f, tilt.y, tilt.z) * Quaternion.Euler(0f, faceDegrees * Facing, 0f);
 
         if (sim.Invulnerable <= 0) wasHit = false;
-        bool hidden = wasHit && reaction != Reaction.Fall && sim.State == RiderState.Ground
+        bool hide = wasHit && reaction != Reaction.Fall && sim.State == RiderState.Ground
             && Mathf.Repeat(reactionTime * blinksPerSecond, 1f) > 0.5f;
-        foreach (Renderer part in parts) part.enabled = !hidden;
+        if (hide == hidden) return;
+        hidden = hide;
+        foreach (Renderer part in figure.GetComponentsInChildren<Renderer>(true)) part.enabled = !hidden;
     }
 
     private void React(GameEvent e)
@@ -174,21 +176,13 @@ public sealed class RiderView : MonoBehaviour
         };
     }
 
-    private void PlaceLimbs()
+    private void PlaceJoints()
     {
         float height = Mathf.Lerp(StandHeight, CrouchHeight, pose.Crouch);
         hips.localPosition = new Vector3(0f, FeetY + height, 0f);
         torso.localRotation = Quaternion.Euler(pose.Lean, 0f, 0f);
         armFront.localRotation = Quaternion.Euler(-pose.Reach, 0f, -pose.ArmFront);
         armBack.localRotation = Quaternion.Euler(-pose.Reach, 0f, pose.ArmBack);
-
-        // The feet stay on the board: the knee bends by what is missing between hip height and leg length.
-        float leg = Mathf.Sqrt(height * height + FootSpread * FootSpread);
-        float bend = Mathf.Acos(Mathf.Clamp01(leg / (2f * Bone))) * Mathf.Rad2Deg;
-        float spread = Mathf.Atan2(FootSpread, height) * Mathf.Rad2Deg;
-        legFront.localRotation = Quaternion.Euler(0f, 0f, -spread) * Quaternion.Euler(-bend, 0f, 0f);
-        legBack.localRotation = Quaternion.Euler(0f, 0f, spread) * Quaternion.Euler(-bend, 0f, 0f);
-        shinFront.localRotation = shinBack.localRotation = Quaternion.Euler(2f * bend, 0f, 0f);
         figure.localPosition = new Vector3(0f, (StandHeight - height) * lift, 0f);
     }
 

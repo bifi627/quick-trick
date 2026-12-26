@@ -199,24 +199,24 @@ public sealed class MenuTests
     public IEnumerator The_camera_stays_close_on_the_menu_pages_and_moves_only_between_them_and_a_run()
     {
         yield return Load();
-        Transform rider = GameObject.Find("Rider").transform, face = GameObject.Find("Goggles").transform;
+        Transform rider = GameObject.Find("Rider").transform, head = rider.GetComponentsInChildren<Transform>().Single(t => t.name == "Head");
         var end = new WaitForEndOfFrame(); // after the camera has moved
         float Distance() => Vector3.Distance(Camera.main.transform.position, rider.position);
-        float Facing() => Vector3.Dot(face.position - rider.position, Vector3.back); // more than 0: toward the camera
+        float Facing() => Vector3.Dot(head.forward, Vector3.back); // where the eyes look: 1 is the camera, -1 the track
         yield return end;
         float close = Distance();
-        Assert.That(Facing(), Is.GreaterThan(0.05f), "faces the player on the landing page");
+        Assert.That(Facing(), Is.GreaterThan(0.9f), "looks at the player on the landing page");
 
         yield return Press("endless");
         yield return end;
         Assert.That(Facing(), Is.GreaterThan(0f), "turns, and does not jump");
         yield return new WaitForSecondsRealtime(1f);
         yield return end;
-        Assert.That(Facing(), Is.LessThan(0f), "faces the track on the mode page");
+        Assert.That(Facing(), Is.LessThan(-0.5f), "faces the track on the mode page");
         Assert.That(Distance(), Is.EqualTo(close).Within(0.01f), "the camera stays");
         yield return Back();
         yield return new WaitForSecondsRealtime(1f);
-        Assert.That(Facing(), Is.GreaterThan(0.05f), "back turns the rider back");
+        Assert.That(Facing(), Is.GreaterThan(0.9f), "back turns the rider back");
         yield return Press("endless");
         yield return new WaitForSecondsRealtime(1f);
 

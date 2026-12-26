@@ -2,20 +2,20 @@ using System.Linq;
 using UnityEngine;
 
 /// <summary>
-/// Puts a figure with a skeleton into the poses of the block figure: <see cref="RiderView"/> goes on turning the blocks, and the bones follow them.
+/// Puts a figure with a skeleton into the poses of <see cref="RiderView"/>, which turns four joints: hips, torso and two arms. The bones follow them.
 /// The feet stand in the bindings, and the knees bend to fit, so the figure may have any size and proportions.
-/// Sits on a parent of the model, under the figure of the rider: turned like "Hips", at the height of the board's underside.
+/// Sits on a parent of the model, under the figure of the rider: turned like the joints, at the height of the board's underside.
 /// </summary>
-[DefaultExecutionOrder(10)] // after RiderView has posed the blocks
+[DefaultExecutionOrder(10)] // after RiderView has turned the joints
 public sealed class SkeletonRider : MonoBehaviour
 {
-    [Tooltip("The block figure's hips, with its torso, arms and legs.")]
-    [SerializeField] private Transform blocks;
-    [Tooltip("Degrees the elbows are bent. The arms of the blocks have none.")]
+    [Tooltip("\"Hips\" under the rider's figure, with the torso and the arms: empty objects that RiderView turns.")]
+    [SerializeField] private Transform joints;
+    [Tooltip("Degrees the elbows are bent. The poses have no elbows.")]
     [SerializeField] private float elbow = 25f;
-    [Tooltip("Degrees the head turns from the side of the board to the way the rider goes.")]
+    [Tooltip("Degrees the head turns from the side of the board to the way the rider goes. Not on the landing page.")]
     [SerializeField] private float headTurn = 60f;
-    [Tooltip("How much deeper than the blocks the figure crouches. The hand has to reach the board in a grab.")]
+    [Tooltip("How much deeper than the joints the figure crouches. The hand has to reach the board in a grab.")]
     [SerializeField] private float deeper = 1.35f;
     [Tooltip("Metres the hips move back on the way from standing to the board, to stay in balance.")]
     [SerializeField] private float sitBack = 0.168f;
@@ -46,6 +46,7 @@ public sealed class SkeletonRider : MonoBehaviour
         public float ThighLength, ShinLength;
     }
 
+    private RiderView rider;
     private Transform torso, armFront, armBack;
     private Transform[] bones;
     private Bone hips, neck, head, upperFront, lowerFront, upperBack, lowerBack;
@@ -55,7 +56,8 @@ public sealed class SkeletonRider : MonoBehaviour
     // Nothing has turned the bones yet, so they still are as the model was made: upright, arms to the sides.
     private void Awake()
     {
-        torso = blocks.Find("Torso");
+        rider = GetComponentInParent<RiderView>();
+        torso = joints.Find("Torso");
         armFront = torso.Find("ArmFront");
         armBack = torso.Find("ArmBack");
         bones = GetComponentsInChildren<Transform>();
@@ -63,7 +65,7 @@ public sealed class SkeletonRider : MonoBehaviour
         back = new[] { AsMade("Spine"), AsMade("Chest"), AsMade("UpperChest") };
         neck = AsMade("Neck");
         head = AsMade("Head");
-        upperFront = Hanging("LeftArm", "LeftForeArm"); // the left side is in front, as with the blocks
+        upperFront = Hanging("LeftArm", "LeftForeArm"); // the left side is in front
         lowerFront = Hanging("LeftForeArm", "LeftHand");
         upperBack = Hanging("RightArm", "RightForeArm");
         lowerBack = Hanging("RightForeArm", "RightHand");
@@ -103,8 +105,8 @@ public sealed class SkeletonRider : MonoBehaviour
         Quaternion turn = transform.rotation;
         Quaternion Leaning(float share) => turn * Quaternion.Slerp(Quaternion.identity, torso.localRotation, share);
 
-        // As far down as the blocks are, as a share of what the leg can do.
-        float up = 1f - (1f - (blocks.localPosition.y - RiderView.FeetY) / RiderView.StandHeight) * deeper;
+        // As far down as the joints are, as a share of what the leg can do.
+        float up = 1f - (1f - (joints.localPosition.y - RiderView.FeetY) / RiderView.StandHeight) * deeper;
         Vector3 wide = front.Ankle - front.Hip;
         float length = (front.ThighLength + front.ShinLength) * 0.98f; // never quite straight
         float reach = Mathf.Sqrt(length * length - wide.x * wide.x);
@@ -113,8 +115,9 @@ public sealed class SkeletonRider : MonoBehaviour
         // The back bends a bit in every joint, and the head stays up.
         hips.Turn(Leaning(0.25f));
         for (int i = 0; i < back.Length; i++) back[i].Turn(Leaning(0.5f + 0.25f * i));
-        neck.Turn(Leaning(0.7f) * Quaternion.Euler(0f, -headTurn / 2f, 0f));
-        head.Turn(Leaning(0.3f) * Quaternion.Euler(0f, -headTurn, 0f));
+        float look = -headTurn * (1f - rider.Facing); // on the landing page straight ahead, into the camera
+        neck.Turn(Leaning(0.7f) * Quaternion.Euler(0f, look / 2f, 0f));
+        head.Turn(Leaning(0.3f) * Quaternion.Euler(0f, look, 0f));
 
         Quaternion bent = Quaternion.Euler(-elbow, 0f, 0f);
         upperFront.Turn(armFront.rotation);
