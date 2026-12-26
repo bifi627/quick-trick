@@ -99,6 +99,7 @@ public sealed class Playground : MonoBehaviour
     private Transform[] copies;
     private TrackObject[] track;
     private double start; // metres on the stretch where the rules' ride began
+    private double aside; // -1 to 1: where the rider was held. A rail on the way to another place would pull them to it
     private float yaw, pitch = 15f, distance = 9f; // of the camera while looking around
     private bool widens = true;
     private int finger = -1;
@@ -228,8 +229,12 @@ public sealed class Playground : MonoBehaviour
             yield return new TrackObject(ObjectType.Rock, one.position.x / across, one.position.z - TrackView.BoardNose - config.RockHalf * across, config.RockHalf);
         foreach (Transform one in Models("Trees"))
             yield return new TrackObject(ObjectType.Tree, one.position.x / across, one.position.z - TrackView.BoardNose - config.TreeHalf * across, config.TreeHalf);
-        foreach (Transform one in Models("Barrier"))
-            yield return new TrackObject(ObjectType.Barrier, one.position.x / across, one.position.z - TrackView.BoardNose - 0.2, one.localScale.x / 2f / across);
+        // The pieces side by side are one barrier: the rules make its ends round.
+        foreach (var pieces in Models("Barrier").GroupBy(one => one.position.z))
+        {
+            float left = pieces.Min(one => one.position.x - one.localScale.x / 2f), right = pieces.Max(one => one.position.x + one.localScale.x / 2f);
+            yield return new TrackObject(ObjectType.Barrier, (left + right) / 2f / across, pieces.Key - TrackView.BoardNose - 0.2, (right - left) / 2f / across);
+        }
     }
 
     /// <summary>
@@ -239,12 +244,12 @@ public sealed class Playground : MonoBehaviour
     public void Go(float place, float speed)
     {
         Speed = speed;
-        double x = runner.Sim.X;
+        double x = Riding ? runner.Sim.X : aside;
         int steps = Mathf.CeilToInt(Mathf.Max(RideInSeconds, RideInMetres / speed) / (float)Simulation.FixedStepSeconds);
         start = Mathf.Repeat(place - speed * steps * (float)Simulation.FixedStepSeconds, length);
         bool crashes = rules.Crashes;
         rules.Crashes = false; // or the way there could end at a rock
-        runner.StartTrial(new Loop(track, length, start), new GameConfig { BaseSpeed = speed, MaxSpeed = speed, SpeedGain = 0, LateGain = 0 }, rules, x, steps);
+        runner.StartTrial(new Loop(track, length, start), new GameConfig { BaseSpeed = speed, MaxSpeed = speed, SpeedGain = 0, LateGain = 0, LevelInterval = double.MaxValue }, rules, x, steps);
         rules.Crashes = crashes;
         MoveStretch();
     }
@@ -320,6 +325,7 @@ public sealed class Playground : MonoBehaviour
 
     public void Ride(bool riding)
     {
+        aside = runner.Sim.X;
         runner.Paused = !riding;
         Time.timeScale = riding ? 1f : 0f; // in the game FeelView does this
         ridePanel.style.display = riding ? DisplayStyle.Flex : DisplayStyle.None;

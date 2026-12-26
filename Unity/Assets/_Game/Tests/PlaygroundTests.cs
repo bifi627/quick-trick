@@ -194,12 +194,16 @@ public sealed class PlaygroundTests
         yield return new WaitForEndOfFrame();
         Assert.That(runner.Sim.State, Is.EqualTo(RiderState.Air));
         Assert.That(rider.position.y, Is.GreaterThan(2f));
+        Transform figure = rider.GetChild(0).GetChild(0);
+        Assert.That(figure.localPosition.y, Is.GreaterThan(0.1f), "in the pose of a jump: the crouch pulls the board up");
 
-        for (int i = 0; i < 60; i++) runner.Sim.Step(i == 0 ? 0.1 : 0); // to the side, where the rail is
-        playground.Go(105f, 25f);
+        playground.Go(105f, 25f); // the rail pulls the rider 0.4 m to the side
         yield return new WaitForEndOfFrame();
         Assert.That(runner.Sim.State, Is.EqualTo(RiderState.Grind));
         Assert.That(rider.position.x, Is.EqualTo(0.4f).Within(0.01f));
+        playground.Go(10f, 25f);
+        Assert.That(rider.position.x, Is.Zero.Within(0.01f), "back where they were held");
+        playground.Go(105f, 25f);
         float air = 0f;
         playground.Ride(true);
         while (playground.Place < 129f) { yield return null; if (runner.Sim.State == RiderState.Air) air += Time.deltaTime; }
@@ -218,6 +222,9 @@ public sealed class PlaygroundTests
         Bounds rock = Object.FindObjectsByType<Renderer>().Where(r => r.name == "rock_c").Select(r => r.bounds).OrderBy(b => Mathf.Abs(b.center.z - rider.position.z)).First();
         Assert.That(rider.position.z + TrackView.BoardNose, Is.EqualTo(rock.min.z).Within(0.6f), "the nose is at the rock, give or take a frame");
         for (int i = 0; i < 180; i++) yield return null;
+        playground.Go(130f, 25f);
+        TrackObject barrier = runner.Sim.Objects.Single(o => o.Type == ObjectType.Barrier);
+        Assert.That(barrier.Half * 2 * runner.SlopeHalfWidth, Is.EqualTo(3.6).Within(0.01), "metres: the four pieces are one barrier");
         Assert.That(runner.Sim.State, Is.Not.EqualTo(RiderState.Over), "and the ride goes on");
         Assert.That(runner.Sim.Hearts, Is.EqualTo(3));
     }

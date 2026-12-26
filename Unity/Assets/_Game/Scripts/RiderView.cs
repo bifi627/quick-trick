@@ -104,9 +104,10 @@ public sealed class RiderView : MonoBehaviour
         if (sim != shownRun)
         {
             shownRun = sim;
-            pose = Ride;
-            lift = 0f;
             reaction = Reaction.None;
+            // Only the art test scene starts anywhere but on the ground, and there time may stand still, so nothing would ease into the pose.
+            pose = sim.State == RiderState.Ground ? Ride : Target(sim);
+            lift = sim.State == RiderState.Air ? 1f : 0f;
             wasHit = false;
             shownTurn = Quaternion.identity;
             tilt = Vector3.zero;
