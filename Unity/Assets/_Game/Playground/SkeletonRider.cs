@@ -17,8 +17,8 @@ public sealed class SkeletonRider : MonoBehaviour
     [SerializeField] private float headTurn = 60f;
     [Tooltip("How much deeper than the blocks the figure crouches. The hand has to reach the board in a grab.")]
     [SerializeField] private float deeper = 1.35f;
-    [Tooltip("Metres the hips move back in the deepest crouch, to stay in balance.")]
-    [SerializeField] private float sitBack = 0.12f;
+    [Tooltip("Metres the hips move back on the way from standing to the board, to stay in balance.")]
+    [SerializeField] private float sitBack = 0.168f;
 
     // art/props.py, snowboard: where the bindings are, and how high the foot stands in them.
     private const float Binding = 0.24f, BindingHeight = 0.075f;
@@ -108,7 +108,7 @@ public sealed class SkeletonRider : MonoBehaviour
         Vector3 wide = front.Ankle - front.Hip;
         float length = (front.ThighLength + front.ShinLength) * 0.98f; // never quite straight
         float reach = Mathf.Sqrt(length * length - wide.x * wide.x);
-        hips.At.position = transform.position + turn * new Vector3(0f, front.Ankle.y + reach * up - front.Hip.y, -sitBack * (1f - up) * 1.4f);
+        hips.At.position = transform.position + turn * new Vector3(0f, front.Ankle.y + reach * up - front.Hip.y, -sitBack * (1f - up));
 
         // The back bends a bit in every joint, and the head stays up.
         hips.Turn(Leaning(0.25f));
