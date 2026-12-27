@@ -53,6 +53,8 @@ public sealed class GameRunner : MonoBehaviour
     public float BoardPitch { get; private set; }
     /// <summary>Degrees the path of the jump goes up (or down, negative). Goes to 0 just before the landing, and is 0 on the ground.</summary>
     public float JumpPitch { get; private set; }
+    /// <summary>How many seconds the picture is behind the rules, which move in steps. Less than one step.</summary>
+    public float Behind { get; private set; }
     /// <summary>The numbers of this run. To read only: the rules work on their own copy.</summary>
     public GameConfig Config { get; private set; }
     public float SlopeHalfWidth => slopeHalfWidth;
@@ -303,6 +305,7 @@ public sealed class GameRunner : MonoBehaviour
         rider.position = Vector3.Lerp(previous, current, alpha);
         body.localRotation = Quaternion.Slerp(previousPose, currentPose, alpha);
         BoardPitch = Mathf.Lerp(previousPitch, currentPitch, alpha);
+        Behind = (1f - alpha) * (float)Simulation.FixedStepSeconds;
     }
 
     /// <summary>Freezes the run if the rider has reached the place of the challenge's next prompt.</summary>
@@ -483,16 +486,20 @@ public sealed class GameRunner : MonoBehaviour
         return travel.y > 0 ? Trick.Grab : Trick.Flip;
     }
 
-    /// <summary>The body's turn for the running trick: a lean and a part turn and back for Grab, a full turn for Spin and Flip.</summary>
+    /// <summary>
+    /// The body's turn for the running trick: a lean and a part turn and back for Grab, a full turn for Spin and Flip.
+    /// A Spin starts slowly, whips round and slows down again for the landing.
+    /// </summary>
     private Quaternion Pose()
     {
         if (Sim.CurrentTrick is not Trick trick) return Quaternion.identity;
         float p = (float)Sim.TrickProgress;
+        float whip = 360f * Mathf.Lerp(p, Mathf.SmoothStep(0f, 1f, p), 0.8f);
         switch (trick)
         {
             case Trick.Grab: return Quaternion.Euler(0f, Mathf.Sin(p * Mathf.PI) * grabTurn, Mathf.Sin(p * Mathf.PI) * grabLean);
-            case Trick.SpinLeft: return Quaternion.Euler(0f, -360f * p, 0f);
-            case Trick.SpinRight: return Quaternion.Euler(0f, 360f * p, 0f);
+            case Trick.SpinLeft: return Quaternion.Euler(0f, -whip, 0f);
+            case Trick.SpinRight: return Quaternion.Euler(0f, whip, 0f);
             default: return Quaternion.Euler(-360f * p, 0f, 0f);
         }
     }

@@ -9,7 +9,7 @@ using UnityEngine;
 [DefaultExecutionOrder(10)] // after RiderView has turned the joints
 public sealed class SkeletonRider : MonoBehaviour
 {
-    [Tooltip("Degrees the elbows are bent. The poses have no elbows.")]
+    [Tooltip("Degrees the elbows are bent. A pose can add to it.")]
     [SerializeField] private float elbow = 25f;
     [Tooltip("Degrees the head turns from the side of the board to the way the rider goes. Not on the landing page.")]
     [SerializeField] private float headTurn = 60f;
@@ -124,7 +124,7 @@ public sealed class SkeletonRider : MonoBehaviour
         neck.Turn(Leaning(0.7f) * Quaternion.Euler(0f, look / 2f, 0f));
         head.Turn(Leaning(0.3f) * Quaternion.Euler(0f, look, 0f));
 
-        Quaternion bent = Quaternion.Euler(-elbow, 0f, 0f);
+        Quaternion bent = Quaternion.Euler(-elbow - rider.Elbow, 0f, 0f);
         upperFront.Turn(armFront.rotation);
         lowerFront.Turn(armFront.rotation * bent);
         upperBack.Turn(armBack.rotation);
