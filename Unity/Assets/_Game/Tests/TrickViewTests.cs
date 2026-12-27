@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 /// <summary>Plays the real scene and checks the light of tricks and coins: the trail, the pulse to the score, the band over the rider and the board at the highest multiplier.</summary>
 public sealed class TrickViewTests
 {
-    private readonly GameConfig config = new GameConfig { MultMax = 2 }; // one trick is enough for the highest
+    private readonly GameConfig config = new GameConfig();
     private GameRunner runner;
     private Mesh light;
     private Label score;
@@ -19,7 +19,7 @@ public sealed class TrickViewTests
     public void RestoreTime() => Time.captureDeltaTime = 0f;
 
     [UnityTest]
-    public IEnumerator A_trick_leaves_a_trail_that_grows_and_its_landing_sends_light_to_the_score_and_lights_the_board()
+    public IEnumerator A_trick_leaves_a_trail_that_grows_and_its_landing_sends_light_to_the_score()
     {
         yield return Play(Ramp(20), Ramp(80));
         yield return Until(RiderState.Air);
@@ -33,11 +33,9 @@ public sealed class TrickViewTests
         yield return Frames(20);
         Assert.That(runner.Sim.State, Is.EqualTo(RiderState.Air));
         Assert.That(light.vertexCount, Is.Zero, "the trail is gone, and nothing flies before the landing pays");
-        Assert.That(Lit("Board"), Is.False);
 
         yield return Until(RiderState.Ground);
         Assert.That(runner.Sim.Multiplier, Is.EqualTo(2));
-        Assert.That(Lit("Board"), "the highest multiplier");
         Assert.That(SameColour(light.colors[0], TrickView.Steps[0]), "the light has the colour of the multiplier that was paid");
         Assert.That(score.ClassListContains("bump"), Is.False);
         int frames = 0;
@@ -61,7 +59,25 @@ public sealed class TrickViewTests
         runner.StartTrial(new FixedTrack(), config, null, 0, 0);
         yield return new WaitForEndOfFrame();
         Assert.That(light.vertexCount, Is.Zero, "nothing is left in a new run");
+    }
+
+    [UnityTest]
+    public IEnumerator At_the_highest_multiplier_the_board_blazes_with_stars_until_the_multiplier_is_lost()
+    {
+        config.MultMax = 2; // one trick is enough
+        yield return Play(Ramp(20), new TrackObject(ObjectType.Rock, 0, 110, 0.3));
+        yield return Until(RiderState.Air);
+        yield return Trail();
         Assert.That(Lit("Board"), Is.False);
+        yield return Until(RiderState.Ground);
+        yield return Frames(60);
+        Assert.That((runner.Sim.State, runner.Sim.Multiplier), Is.EqualTo((RiderState.Ground, 2)));
+        Assert.That(Lit("Board"));
+        Assert.That(light.vertexCount, Is.GreaterThan(18 + 9 * 10), "the halo and more than ten stars, long after the landing");
+        while (runner.Sim.Multiplier > 1) yield return new WaitForEndOfFrame(); // the rock
+        Assert.That(Lit("Board"), Is.False);
+        for (float gone = 0f; gone < 0.6f; gone += Time.deltaTime) yield return new WaitForEndOfFrame();
+        Assert.That(light.vertexCount, Is.Zero);
     }
 
     [UnityTest]

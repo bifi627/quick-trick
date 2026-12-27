@@ -3513,6 +3513,7 @@ MonoBehaviour:
   hud: {fileID: 1364043078}
   trail: {fileID: 483610431}
   shine: {fileID: 2100000, guid: 2da1e935a5a4d5646a530a694dd438db, type: 2}
+  blaze: {fileID: 2100000, guid: 452d85263bcccb246a958060d3216ee1, type: 2}
   gold: {r: 1, g: 0.82, b: 0.1, a: 1}
   coinSeconds: 0.2
   pulseSeconds: 0.4
