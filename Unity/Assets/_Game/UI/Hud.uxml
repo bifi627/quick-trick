@@ -1,8 +1,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:loc="Unity.Localization">
     <Style src="Hud.uss" />
     <ui:VisualElement name="hud" picking-mode="Ignore">
-        <ui:VisualElement name="hearts" picking-mode="Ignore" />
-        <ui:Label name="score" text="0" picking-mode="Ignore" />
+        <ui:VisualElement name="hearts" class="plate" picking-mode="Ignore" />
         <ui:VisualElement name="goals" picking-mode="Ignore">
             <ui:VisualElement name="goal-rows" picking-mode="Ignore" />
             <ui:Label name="finish" picking-mode="Ignore">
@@ -13,10 +12,17 @@
         </ui:VisualElement>
         <ui:Button name="pause" class="icon" />
         <ui:VisualElement name="numbers" picking-mode="Ignore">
-            <ui:Label name="multiplier" text="x1" picking-mode="Ignore" />
-            <ui:Label name="time" text="0:00" picking-mode="Ignore" />
-            <ui:Label name="distance" text="0 m" picking-mode="Ignore" />
+            <ui:Label name="score" class="plate" text="0" picking-mode="Ignore" />
+            <ui:VisualElement class="line" picking-mode="Ignore">
+                <ui:Label name="line-bonus" picking-mode="Ignore" />
+                <ui:Label name="multiplier" text="x1" picking-mode="Ignore">
+                    <ui:VisualElement name="star-snow" picking-mode="Ignore" />
+                </ui:Label>
+                <ui:VisualElement name="coin" picking-mode="Ignore" />
+            </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="combo" picking-mode="Ignore" />
+        <ui:VisualElement name="boost" picking-mode="Ignore" />
         <ui:VisualElement name="prompt" picking-mode="Ignore">
             <ui:Label name="prompt-line" picking-mode="Ignore" />
             <ui:VisualElement name="finger-path" picking-mode="Ignore">
@@ -27,7 +33,6 @@
             <ui:VisualElement class="steer-mark" picking-mode="Ignore" />
             <ui:VisualElement class="steer-mark" picking-mode="Ignore" />
         </ui:VisualElement>
-        <ui:Label name="popup" picking-mode="Ignore" />
     </ui:VisualElement>
     <ui:VisualElement name="over" picking-mode="Ignore">
         <ui:VisualElement name="outcome" class="pic" picking-mode="Ignore" />

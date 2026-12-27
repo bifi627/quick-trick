@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 using Random = UnityEngine.Random;
 
 /// <summary>
-/// Lets a collected coin fly to the score, which then bumps. On its way it stays at the edge of the picture, so it never covers the track ahead.
+/// Lets a collected coin fly to the coin in the HUD, which then bumps. On its way it stays at the right edge of the picture, so it never covers the track ahead.
 /// Only for the eye: the rules have paid it already.
 /// </summary>
 public sealed class CoinView : MonoBehaviour
@@ -14,11 +14,7 @@ public sealed class CoinView : MonoBehaviour
     [SerializeField] private GameRunner runner;
     [SerializeField] private Hud hud;
     [SerializeField] private float seconds = 0.5f;
-    [Tooltip("Where the score is: shares of the picture from the left and from below, and metres from the camera.")]
-    [SerializeField] private Vector3 score = new Vector3(0.5f, 0.93f, 5f);
-    [Tooltip("How far to the side the way bends, as a share of the picture. At 0.5 it bends towards the edge.")]
-    [SerializeField] private float aside = 0.5f;
-    [Tooltip("Size of the coin at the score, and just after it was collected.")]
+    [Tooltip("Size of the coin when it arrives, and just after it was collected.")]
     [SerializeField] private float small = 0.3f, large = 1.35f;
 
     [Header("Diamonds that burst from a collected coin")]
@@ -29,14 +25,14 @@ public sealed class CoinView : MonoBehaviour
     {
         public Transform Coin;
         public Action Landed;
-        public Vector3 From; // as the score above
+        public Vector3 From; // shares of the picture from the left and from below, and metres from the camera
         public float Gone;   // seconds
     }
 
     private readonly List<Flight> flights = new List<Flight>();
     private Simulation shownRun;
 
-    /// <param name="landed">Called once, at the score or when a new run begins. From then on the coin is the caller's again.</param>
+    /// <param name="landed">Called once, when it has arrived or when a new run begins. From then on the coin is the caller's again.</param>
     public void Fly(Renderer coin, Action landed)
     {
         Camera cam = Camera.main;
@@ -76,7 +72,7 @@ public sealed class CoinView : MonoBehaviour
             flights.RemoveAt(i);
             one.Coin.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.On;
             one.Landed();
-            if (sameRun) hud.BumpScore();
+            if (sameRun) hud.BumpCoin();
         }
     }
 
@@ -84,8 +80,10 @@ public sealed class CoinView : MonoBehaviour
     {
         Camera cam = Camera.main;
         float on = t * t; // slow at first, so the pop is seen
-        var bend = new Vector3(0.5f + (one.From.x < 0.5f ? -aside : aside), 0.55f, score.z);
-        Vector3 at = Vector3.Lerp(Vector3.Lerp(one.From, bend, on), Vector3.Lerp(bend, score, on), on);
+        const float Depth = 5f;
+        Vector2 end = hud.CoinAt;
+        var bend = new Vector3(1f, 0.55f, Depth);
+        Vector3 at = Vector3.Lerp(Vector3.Lerp(one.From, bend, on), Vector3.Lerp(bend, new Vector3(end.x, end.y, Depth), on), on);
         float half = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * at.z; // metres from the middle of the picture to its upper edge
         one.Coin.localPosition = new Vector3((at.x * 2f - 1f) * half * cam.aspect, (at.y * 2f - 1f) * half, at.z);
         one.Coin.localRotation = Quaternion.Euler(0f, t * 540f, 0f);

@@ -36,6 +36,17 @@ public sealed class TrickViewTests
 
         yield return Until(RiderState.Ground);
         Assert.That(runner.Sim.Multiplier, Is.EqualTo(2));
+        string before = score.text;
+        int paid = runner.Sim.Events.Single(e => e.Type == Game.Core.EventType.Land).Score;
+        VisualElement sign = score.panel.visualTree.Q("combo");
+        Assert.That((sign.ClassListContains("show"), sign.ClassListContains("good")), Is.EqualTo((true, true)));
+        for (int i = 0; light.vertexCount == 0; i++)
+        {
+            Assert.That(i, Is.LessThan(70));
+            Assert.That(int.Parse(score.text) - int.Parse(before), Is.LessThan(paid / 2), "the points are still beside the rider");
+            yield return new WaitForEndOfFrame();
+        }
+        Assert.That(sign.ClassListContains("show"), Is.False, "the light takes the place of the sign");
         Assert.That(SameColour(light.colors[0], TrickView.Steps[0]), "the light has the colour of the multiplier that was paid");
         Assert.That(score.ClassListContains("bump"), Is.False);
         int frames = 0;
@@ -49,6 +60,9 @@ public sealed class TrickViewTests
         }
         Assert.That(side, Is.GreaterThan(0.12f), "beside the track ahead");
         Assert.That(score.ClassListContains("bump"), "the light has arrived");
+        Assert.That(int.Parse(score.text), Is.LessThan((long)runner.Sim.Score), "and is counted now");
+        yield return Frames(25);
+        Assert.That(score.text, Is.EqualTo(((long)runner.Sim.Score).ToString()));
 
         yield return Until(RiderState.Air);
         yield return Trail();

@@ -64,7 +64,7 @@ public sealed class SpeedTests
     public IEnumerator Every_500_m_the_rush_jumps_up_for_a_moment_without_a_word_on_screen()
     {
         yield return Load();
-        var popup = Object.FindAnyObjectByType<UIDocument>().rootVisualElement.Q<Label>("popup");
+        VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
         runner.StartRun(new FixedTrack());
         Time.captureDeltaTime = 1f / 20f;
         while (runner.Sim.Distance < 495) yield return null;
@@ -74,7 +74,7 @@ public sealed class SpeedTests
         {
             yield return new WaitForEndOfFrame();
             Assert.That(speed.Rush - last, Is.LessThan(0.1f), "eased, not a jump");
-            Assert.That(popup.ClassListContains("show"), Is.False, "no word");
+            Assert.That(ui.Q("combo").ClassListContains("show"), Is.False, "no sign");
             last = speed.Rush;
             most = Mathf.Max(most, last);
         }

@@ -19,7 +19,8 @@ public sealed class RailTests
         Time.captureDeltaTime = 1f / 60f;
         var runner = Object.FindAnyObjectByType<GameRunner>();
         Transform rider = GameObject.Find("Rider").transform;
-        var popup = Object.FindAnyObjectByType<UIDocument>().rootVisualElement.Q<Label>("popup");
+        VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+        Label word = ui.Q<Label>(className: "sign-word"), points = ui.Q<Label>(className: "sign-points");
         var rail = new TrackObject(ObjectType.Rail, 0, 30, 0.07, air: 0.8, length: 40);
         runner.StartRun(new FixedTrack(new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: 1.4), rail,
             new TrackObject(ObjectType.Coin, 0, 60, 0.085, line: 1, lineSize: 1)));
@@ -40,15 +41,17 @@ public sealed class RailTests
         Assert.That(beam.min.z, Is.EqualTo(30f).Within(0.1f));
         Assert.That(beam.max.z, Is.EqualTo(70f).Within(0.1f));
         Assert.That(beam.max.y, Is.EqualTo(TrackView.RailTop(rail, 70)).Within(0.02f));
-        Assert.That(popup.text, Does.StartWith("GRIND +"));
-        int first = int.Parse(popup.text.Substring(7));
+        Assert.That(word.text, Is.EqualTo("GRIND"));
+        int first = int.Parse(points.text);
+        Assert.That(first, Is.GreaterThan(100), "the grab counts too");
         for (int i = 0; i < 10; i++) yield return null;
         yield return new WaitForEndOfFrame();
-        Assert.That(int.Parse(popup.text.Substring(7)), Is.GreaterThan(first), "it counts up");
+        Assert.That(int.Parse(points.text), Is.GreaterThan(first), "it counts up");
 
         while (runner.Sim.Distance < 60) yield return null;
         yield return new WaitForEndOfFrame();
-        Assert.That(popup.text, Does.StartWith("LINE +"), "the count waits for other words");
+        Label bonus = ui.Q<Label>("line-bonus");
+        Assert.That((bonus.ClassListContains("show"), bonus.text), Is.EqualTo((true, "+" + runner.Config.LineBonus)), "the line of coins");
 
         float last = 0f, step = 0f;
         while (runner.Sim.State == RiderState.Grind) { last = rider.position.y; yield return null; }
@@ -57,8 +60,8 @@ public sealed class RailTests
         while (runner.Sim.State == RiderState.Air) { last = rider.position.y; yield return null; }
         Assert.That(last, Is.LessThan(0.3f), "and comes down to the snow");
         yield return new WaitForEndOfFrame();
-        Assert.That(popup.text, Does.StartWith("CLEAN +"));
-        Assert.That(int.Parse(popup.text.Substring(7)), Is.GreaterThan(300), "the grab and over 17 m of rail");
+        Assert.That(word.text, Is.EqualTo("CLEAN"));
+        Assert.That(int.Parse(points.text), Is.GreaterThan(300), "the grab and over 17 m of rail");
         Assert.That(runner.Record.Rails, Is.EqualTo(1));
     }
 }

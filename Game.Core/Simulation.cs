@@ -94,6 +94,17 @@ namespace Game.Core
         /// <summary>How many tricks the open combo has so far, waiting ones included. Only meaningful in the air.</summary>
         public int ComboTricks => queue.Count;
 
+        /// <summary>Points of the open combo before the multiplier: its finished tricks, its rails, and of the running trick the share that is done.
+        /// Landed clean, this times the multiplier is what it pays. Only meaningful in the air and on a rail.</summary>
+        public double ComboPoints
+        {
+            get
+            {
+                double done = Points(queueIndex);
+                return CurrentTrick == null ? done : done + (Points(queueIndex + 1) - done) * TrickProgress;
+            }
+        }
+
         /// <summary>Everything currently on the track near the rider.</summary>
         public IReadOnlyList<TrackObject> Objects => objects;
         /// <summary>Appends what comes after <see cref="Objects"/>, up to so many metres ahead of the rider. For the view: the rules do not know these yet.</summary>
@@ -460,25 +471,30 @@ namespace Game.Core
             int n = queue.Count;
             if (n == 0 && GrindPoints <= 0) { Events.Add(new GameEvent(EventType.Land, multiplier: Multiplier)); return; }
 
+            int tricks = 0;
+            for (int i = 0; i < n; i++) tricks |= 1 << (int)queue[i];
+            int banked = (int)Math.Floor(Points(n) * Multiplier + 0.5); // rounds halves up like the prototype; Math.Round would round to even
+            Score += banked;
+            Events.Add(new GameEvent(EventType.Land, score: banked, count: n, multiplier: Multiplier, tricks: tricks));
+            if (n > 0) Multiplier = Math.Min(cfg.MultMax, Multiplier + 1); // a rail alone pays, but safe riding must not build the multiplier
+        }
+
+        /// <summary>What the first tricks of the open combo and its rails are worth before the multiplier.</summary>
+        private double Points(int n)
+        {
             // Repeats pay less: each further use of the same trick in one combo is worth RepeatDecay of the one before.
             // The chain bonus only grows when a trick differs from the one right before it.
             double sum = 0;
             int chain = 0;
-            int tricks = 0;
             for (int i = 0; i < n; i++)
             {
                 TrickDef def = cfg.Def(queue[i]);
                 double points = def.Points;
                 for (int j = 0; j < i; j++) if (cfg.Def(queue[j]) == def) points *= cfg.RepeatDecay;
                 sum += points;
-                tricks |= 1 << (int)queue[i];
                 if (i == 0 || cfg.Def(queue[i - 1]) != def) chain++;
             }
-            double raw = sum * (1 + cfg.ChainBonus * (chain - 1)) + GrindPoints;
-            int banked = (int)Math.Floor(raw * Multiplier + 0.5); // rounds halves up like the prototype; Math.Round would round to even
-            Score += banked;
-            Events.Add(new GameEvent(EventType.Land, score: banked, count: n, multiplier: Multiplier, tricks: tricks));
-            if (n > 0) Multiplier = Math.Min(cfg.MultMax, Multiplier + 1); // a rail alone pays, but safe riding must not build the multiplier
+            return sum * (1 + cfg.ChainBonus * (chain - 1)) + GrindPoints;
         }
 
         /// <summary>

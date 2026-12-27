@@ -1,37 +1,51 @@
+using System;
 using Game.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 using EventType = Game.Core.EventType;
 
 /// <summary>
-/// Shows score, multiplier, hearts, time and distance of the run, the goals of a challenge, a short word for each landing, where the
-/// steering zone ends, and a challenge's prompt.
+/// Shows score, multiplier and hearts of the run, beside the rider what the open combo is worth and what its landing pays, the goals of a
+/// challenge, small signs for a perfect take-off, a finished line of coins and a lost heart, where the steering zone ends, and a challenge's prompt.
 /// Reads the run after <see cref="GameRunner"/> has stepped it; never changes it.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
 public sealed class Hud : MonoBehaviour
 {
     [SerializeField] private GameRunner runner;
-    [Tooltip("Seconds a pop-up word stays on screen.")]
-    [SerializeField] private float popupSeconds = 0.9f;
+    [Tooltip("Seconds the sign beside the rider shows the result of a landing before it breaks, and the score's seconds to count its points.")]
+    [SerializeField] private float landedSeconds = 0.55f, countSeconds = 0.3f;
+    [Tooltip("Seconds the points of a line of coins are shown.")]
+    [SerializeField] private float bonusSeconds = 0.9f;
 
-    private Label score, multiplier, time, distance, popup, promptLine;
-    private VisualElement hearts, goals, goalRows, prompt, finger;
+    /// <summary>The points of a landing leave their place beside the rider. Whoever carries them calls <see cref="Arrive"/> with them at the score.</summary>
+    public event Action<GameEvent> Paid;
+
+    private Label score, multiplier, promptLine, lineBonus;
+    private VisualElement hearts, goals, goalRows, prompt, finger, combo, coin, boost;
+    private Sign sign;
     private Simulation shownRun;
-    private float popupLeft;
-    private IVisualElementScheduledItem unbumpScore, unbumpMultiplier, unbumpPopup;
-    private int shownGrind;
+    private float bonusLeft;
+    private bool perfect; // the take-off of this jump
+    private IVisualElementScheduledItem unbumpScore, unbumpMultiplier, unbumpCombo, unbumpCoin;
+    private string comboWord;
     private int shownMultiplier;
-    private float holdLeft; // seconds the current word is safe from the grind count
+    private float comboLeft; // seconds the result of the last landing stays
+    private GameEvent? landed; // its points are still beside the rider
+    private double waiting, counting; // points of the score that are not shown yet: not arrived, and arrived but not counted
+    private double countSpeed; // points per second
 
     private void OnEnable()
     {
         VisualElement root = GetComponent<UIDocument>().rootVisualElement;
         score = root.Q<Label>("score");
         multiplier = root.Q<Label>("multiplier");
-        time = root.Q<Label>("time");
-        distance = root.Q<Label>("distance");
-        popup = root.Q<Label>("popup");
+        coin = root.Q("coin");
+        combo = root.Q("combo");
+        combo.Clear(); // enabled once more
+        sign = new Sign(combo);
+        boost = root.Q("boost");
+        lineBonus = root.Q<Label>("line-bonus");
         goals = root.Q("goals");
         goalRows = root.Q("goal-rows");
         hearts = root.Q("hearts");
@@ -48,13 +62,12 @@ public sealed class Hud : MonoBehaviour
         if (sim != shownRun) NewRun(sim);
 
         // Assigning the same text again costs nothing: UI Toolkit only redraws on a change.
-        score.text = ((long)sim.Score).ToString();
         multiplier.text = "x" + sim.Multiplier;
-        multiplier.style.fontSize = 56 + 8 * sim.Multiplier;
-        multiplier.style.color = TrickView.Steps[Mathf.Min(sim.Multiplier, TrickView.Steps.Length) - 1];
-        if (sim.Multiplier > shownMultiplier) Bump(multiplier, ref unbumpMultiplier);
-        time.text = $"{(int)sim.Time / 60}:{(int)sim.Time % 60:00}";
-        distance.Say("metres", (int)sim.Distance);
+        multiplier.style.unityBackgroundImageTintColor = TrickView.Steps[Mathf.Min(sim.Multiplier, TrickView.Steps.Length) - 1];
+        bool taught = runner.Challenge?.TeachesMultiplier == true;
+        multiplier.EnableInClassList("taught", taught);
+        if (sim.Multiplier > shownMultiplier || (taught && sim.Multiplier != shownMultiplier)) Bump(multiplier, ref unbumpMultiplier, taught ? 500 : 90);
+        shownMultiplier = sim.Multiplier;
         for (int i = 0; i < hearts.childCount; i++) hearts[i].EnableInClassList("lost", i >= sim.Hearts);
 
         bool allMet = true;
@@ -69,27 +82,73 @@ public sealed class Hud : MonoBehaviour
         ShowPrompt();
 
         foreach (GameEvent e in sim.Events) Show(e);
-        // Where the multiplier is taught, the landing or hit that changed it says so.
-        if (sim.Multiplier != shownMultiplier && runner.Challenge?.TeachesMultiplier == true) popup.text += $"\nx{sim.Multiplier}"; // in the good or the bad colour of the word
-        shownMultiplier = sim.Multiplier;
-        if (sim.State == RiderState.Grind) ShowGrind((int)(sim.GrindPoints * sim.Multiplier));
-        popupLeft -= Time.deltaTime;
-        holdLeft -= Time.deltaTime;
-        if (popupLeft <= 0) popup.RemoveFromClassList("show");
+        ShowCombo(sim);
+        counting = Math.Max(0, counting - countSpeed * Time.deltaTime);
+        score.text = ((long)(sim.Score - waiting - counting)).ToString();
+        lineBonus.EnableInClassList("show", (bonusLeft -= Time.deltaTime) > 0);
     }
 
-    /// <summary>A coin has arrived.</summary>
-    public void BumpScore()
+    /// <summary>Counts up while tricks and rails run. The result of a landing stays for a moment, or until the next combo has something to show.</summary>
+    private void ShowCombo(Simulation sim)
     {
+        bool open = sim.State is RiderState.Air or RiderState.Grind && (sim.CurrentTrick != null || sim.ComboPoints > 0);
+        if (open)
+        {
+            Pay();
+            if (sim.State == RiderState.Grind) comboWord = "pop-grind";
+            else if (sim.CurrentTrick is Trick trick) comboWord = Name(trick);
+            sign.Show(comboWord, ((int)sim.ComboPoints).ToString(), null);
+            comboLeft = 0;
+        }
+        else if (sign.Breaking)
+        {
+            sign.Step(Time.deltaTime);
+            if (!sign.Breaking) Pay();
+        }
+        else if (comboLeft > 0 && (comboLeft -= Time.deltaTime) <= 0) sign.Break(gather: landed != null);
+        bool shown = (open || comboLeft > 0 || sign.Breaking) && runner.Prompt == null; // a prompt needs its place
+        combo.EnableInClassList("show", shown);
+        perfect &= sim.State == RiderState.Air;
+        boost.EnableInClassList("show", perfect && runner.Prompt == null);
+        boost.EnableInClassList("corner", shown);
+    }
+
+    private void Pay()
+    {
+        if (landed is not GameEvent e) return;
+        landed = null;
+        Paid?.Invoke(e);
+    }
+
+    /// <summary>The points of a landing are at the score, which counts them.</summary>
+    public void Arrive(int points)
+    {
+        waiting -= points;
+        counting += points;
+        countSpeed = counting / countSeconds;
         Bump(score, ref unbumpScore);
     }
 
-    /// <summary>One pulse. When they come faster than that it stays large, and does not flicker.</summary>
-    private static void Bump(Label label, ref IVisualElementScheduledItem end)
+    /// <summary>A coin has arrived.</summary>
+    public void BumpCoin() => Bump(coin, ref unbumpCoin);
+
+    /// <summary>Where things that fly to or from the HUD start and end: shares of the picture from the left and from below.</summary>
+    public Vector2 ScoreAt => At(score);
+    public Vector2 CoinAt => At(coin);
+    public Vector2 ComboAt => At(combo);
+
+    private static Vector2 At(VisualElement element)
     {
-        label.AddToClassList("bump");
-        end ??= label.schedule.Execute(() => label.RemoveFromClassList("bump"));
-        end.ExecuteLater(90);
+        Rect box = element.worldBound, all = element.panel.visualTree.worldBound;
+        return new Vector2(box.center.x / all.width, 1f - box.center.y / all.height);
+    }
+
+    /// <summary>One pulse. When they come faster than that it stays large, and does not flicker.</summary>
+    private static void Bump(VisualElement element, ref IVisualElementScheduledItem end, long milliseconds = 90)
+    {
+        element.AddToClassList("bump");
+        end ??= element.schedule.Execute(() => element.RemoveFromClassList("bump"));
+        end.ExecuteLater(milliseconds);
     }
 
     /// <summary>A goal with its progress: a plain count beside the icon of its kind, any other as a sentence.</summary>
@@ -147,15 +206,6 @@ public sealed class Hud : MonoBehaviour
         finger.style.top = Length.Percent(top);
     }
 
-    /// <summary>What the rails of the open combo are worth so far. Counts up while riding one; nothing is banked until the landing.</summary>
-    private void ShowGrind(int points)
-    {
-        if (points == shownGrind || holdLeft > 0) return;
-        Pop("pop-grind", null, points);
-        shownGrind = points;
-        holdLeft = 0;
-    }
-
     private void NewRun(Simulation sim)
     {
         shownRun = sim;
@@ -170,7 +220,11 @@ public sealed class Hud : MonoBehaviour
         goalRows.Clear();
         if (runner.Challenge != null)
             foreach (Goal goal in runner.Challenge.Rules.Goals) goalRows.Add(GoalRow(goal, 0));
-        popupLeft = holdLeft = 0;
+        bonusLeft = comboLeft = 0;
+        perfect = false;
+        sign.Hide();
+        waiting = counting = 0;
+        landed = null;
         shownMultiplier = sim.Multiplier;
     }
 
@@ -178,28 +232,41 @@ public sealed class Hud : MonoBehaviour
     {
         switch (e.Type)
         {
-            // Coming down on a ramp near its lip lands and launches in one step: how the landing went matters more.
-            case EventType.Launch when e.Quality == HitQuality.Perfect && !shownRun.Events.Exists(IsLanding): Pop("pop-perfect", "good"); break;
-            case EventType.Trick: Pop(Name(e.Trick), null); Bump(popup, ref unbumpPopup); break; // a second trick in a row is seen to be a new one
-            case EventType.Land when e.Score > 0: Pop("pop-clean", "good", e.Score); break;
-            case EventType.Line: Pop("pop-line", "good", e.Score); break;
-            case EventType.Sloppy: Pop("pop-sloppy", "bad"); break;
-            case EventType.Bail: Pop("pop-bail", "bad"); break;
-            case EventType.Crash: Pop("pop-crash", "bad"); break;
+            case EventType.Launch: perfect = e.Quality == HitQuality.Perfect; break;
+            case EventType.Trick: Bump(combo, ref unbumpCombo); break; // one more trick is done
+            case EventType.Land when e.Score > 0:
+                Pay(); // the one before, if it still waits
+                landed = e;
+                waiting += e.Score;
+                Land("pop-clean", "+" + e.Score, "good");
+                break;
+            case EventType.Line:
+                lineBonus.text = "+" + e.Score;
+                bonusLeft = bonusSeconds;
+                BumpCoin();
+                break;
+            case EventType.Sloppy: Land("pop-sloppy", sign.Points, "bad"); break;
+            case EventType.Bail: Land("pop-bail", sign.Points, "bad"); BreakHeart(); break;
+            case EventType.Crash: BreakHeart(); break;
         }
     }
 
-    private static bool IsLanding(GameEvent e) =>
-        e.Type == EventType.Sloppy || e.Type == EventType.Bail || (e.Type == EventType.Land && e.Score > 0);
-
-    private void Pop(string key, string tone, params object[] values)
+    /// <summary>The heart that was just lost falls out of its place in two halves.</summary>
+    private void BreakHeart()
     {
-        popup.Say(key, values);
-        popup.EnableInClassList("good", tone == "good");
-        popup.EnableInClassList("bad", tone == "bad");
-        popup.AddToClassList("show");
-        popupLeft = popupSeconds;
-        holdLeft = 0.4f;
+        if (shownRun.Hearts >= hearts.childCount) return; // this run costs none
+        var halves = new VisualElement { pickingMode = PickingMode.Ignore };
+        halves.AddToClassList("heart-break");
+        hearts[shownRun.Hearts].Add(halves);
+        halves.schedule.Execute(() => halves.AddToClassList("fall")).ExecuteLater(20); // a transition needs a frame before it
+        halves.schedule.Execute(halves.RemoveFromHierarchy).ExecuteLater(900);
+    }
+
+    private void Land(string word, string points, string tone)
+    {
+        sign.Show(word, points, tone);
+        Bump(combo, ref unbumpCombo);
+        comboLeft = landedSeconds;
     }
 
     private static string Name(Trick trick) => trick switch

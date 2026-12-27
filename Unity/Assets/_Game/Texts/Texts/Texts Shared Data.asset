@@ -317,24 +317,14 @@ MonoBehaviour:
     m_Flags: 0
     m_Metadata:
       m_Items: []
-  - m_Id: 1928065083
-    m_Key: pop-perfect
-    m_Flags: 0
-    m_Metadata:
-      m_Items: []
   - m_Id: 1928065084
     m_Key: pop-clean
-    m_Flags: 1
-    m_Metadata:
-      m_Items: []
-  - m_Id: 1928065085
-    m_Key: pop-line
-    m_Flags: 1
+    m_Flags: 0
     m_Metadata:
       m_Items: []
   - m_Id: 1928065086
     m_Key: pop-grind
-    m_Flags: 1
+    m_Flags: 0
     m_Metadata:
       m_Items: []
   - m_Id: 1928065087
@@ -344,11 +334,6 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 1928065088
     m_Key: pop-bail
-    m_Flags: 0
-    m_Metadata:
-      m_Items: []
-  - m_Id: 1928065089
-    m_Key: pop-crash
     m_Flags: 0
     m_Metadata:
       m_Items: []

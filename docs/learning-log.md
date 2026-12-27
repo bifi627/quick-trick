@@ -138,3 +138,5 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Trail, ribbon | A strip of triangles through the last places of something that moves, wider at the front and see-through at the end. | A canvas line through the last mouse positions |
 | Second material on a model | The same model is drawn once more with another shader over the first, for light or a colour that comes and goes. Costs one more draw per part while it is there. | A `::after` overlay with its own animation |
 | Hit stop | The picture stands still for a few hundredths of a second at a hit, so the hit feels heavy. Ours is 0.07 s, then slow motion. | A deliberate pause in an animation timeline before the next keyframe |
+| 9-slice | A picture cut into nine parts: the corners keep their size, the edges and the middle stretch. One wooden board fits a short and a long number. | `border-image-slice` |
+| Font asset, SDF | Unity draws text from a picture of every letter that stores the distance to its edge, so it stays sharp at any size and can have an outline. It is made from the font file. | A web font, rendered by the graphics chip |

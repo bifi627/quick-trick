@@ -683,7 +683,7 @@ public sealed class MenuTests
         Assert.That(run.AirElapsed / run.AirTotal, Is.InRange(0.25, 0.3));
         Assert.That(ui.Q<Label>("prompt-line").text, Is.EqualTo("Swipe left to Spin"));
         Assert.That(ui.Q("goals").worldBound.Overlaps(ui.Q("numbers").worldBound), Is.False, "two goals are the widest text there");
-        Assert.That(ui.Q("goals").worldBound.Overlaps(ui.Q("popup").worldBound), Is.False);
+        Assert.That(ui.Q("goals").worldBound.Overlaps(ui.Q("combo").worldBound), Is.False);
         yield return FingerMoves(new Vector2(-1f, 0f));
         yield return Touch(1, TouchPhase.Began, At(0.5f, 0.5f));
         yield return Touch(1, TouchPhase.Moved, At(0.7f, 0.5f)); // and stays down
@@ -804,13 +804,13 @@ public sealed class MenuTests
         yield return Press("quests");
         yield return Press("challenge-multiplier");
         Simulation run = runner.Sim;
-        yield return Jump("x1 becomes x2", early: true, 0.1f, "CLEAN +100\nx2");
-        yield return Jump("x2 becomes x3", early: true, 0.1f, "CLEAN +200\nx3");
-        yield return Jump("Do it anyway: back to x1", early: true, -0.1f, "BAIL\nx1");
+        yield return Jump("x1 becomes x2", early: true, 0.1f, "CLEAN +100");
+        yield return Jump("x2 becomes x3", early: true, 0.1f, "CLEAN +200");
+        yield return Jump("Do it anyway: back to x1", early: true, -0.1f, "BAIL");
         Assert.That(run.Hearts, Is.EqualTo(3));
-        yield return Jump("x1 becomes x2", early: false, 0.1f, "CLEAN +100\nx2");
-        yield return Jump("x2 becomes x3", early: false, 0.1f, "CLEAN +200\nx3");
-        yield return Jump("A bail takes you back to x1", early: true, 0.1f, "CLEAN +300\nx4");
+        yield return Jump("x1 becomes x2", early: false, 0.1f, "CLEAN +100");
+        yield return Jump("x2 becomes x3", early: false, 0.1f, "CLEAN +200");
+        yield return Jump("A bail takes you back to x1", early: true, 0.1f, "CLEAN +300");
         yield return ToTheNextRamp();
         while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null, "nothing new at x4"); yield return null; }
 
@@ -832,7 +832,9 @@ public sealed class MenuTests
             yield return Swipe(1, new Vector2(0f, swipe));
             while (run.State == RiderState.Air) { Assert.That(runner.Prompt, Is.Null, "once in a jump"); yield return null; }
             yield return null;
-            Assert.That(ui.Q<Label>("popup").text, Is.EqualTo(word));
+            Assert.That($"{ui.Q<Label>(className: "sign-word").text} {ui.Q<Label>(className: "sign-points").text}", Does.StartWith(word));
+            Label star = ui.Q<Label>("multiplier");
+            Assert.That((star.text, star.ClassListContains("taught"), star.ClassListContains("bump")), Is.EqualTo(($"x{run.Multiplier}", true, true)), "the star shows what has changed");
         }
     }
 
@@ -866,7 +868,7 @@ public sealed class MenuTests
         yield return RideToTheEnd();
         yield return Press("retry");
         Assert.That((runner.Challenge?.Id, Displayed("hearts")), Is.EqualTo(("multiplier", false)));
-        Assert.That(ui.Q("goals").worldBound.Overlaps(ui.Q("numbers").worldBound) || ui.Q("goals").worldBound.Overlaps(ui.Q("popup").worldBound), Is.False);
+        Assert.That(ui.Q("goals").worldBound.Overlaps(ui.Q("numbers").worldBound) || ui.Q("goals").worldBound.Overlaps(ui.Q("combo").worldBound), Is.False);
         yield return RideToTheEnd();
         Assert.That(Displayed("quest-done"), Is.False);
         yield return Press("retry");
@@ -1196,13 +1198,14 @@ public sealed class MenuTests
     /// <summary>What a player sees of an element: its images as [file name] and its texts, in order. Empty if it is hidden.</summary>
     private string Look(string name) => Look(ui.Q(name));
 
+    /// <summary>Texts and pictures as the player sees them, without the board behind each goal.</summary>
     private static string Look(VisualElement element) => string.Join(" ", Parts(element));
 
     private static IEnumerable<string> Parts(VisualElement element)
     {
         if (element.resolvedStyle.display == DisplayStyle.None) yield break;
         if (element is TextElement { text: { Length: > 0 } text }) yield return text;
-        if (element.resolvedStyle.backgroundImage.texture is Texture2D image) yield return $"[{image.name}]";
+        if (element.resolvedStyle.backgroundImage.texture is Texture2D image && image.name != "Goal") yield return $"[{image.name}]";
         foreach (string part in element.Children().SelectMany(Parts)) yield return part;
     }
 
