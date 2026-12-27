@@ -325,11 +325,12 @@ public sealed class LeaderboardTests
         yield return Press(ui.Q("retry"));
         Assert.That(runner.Sim, Is.Not.SameAs(first), "retry works without a connection");
 
+        runner.Paused = true; // the second run must not end: that sends what is waiting, too
         online = true;
         float start = Time.unscaledTime;
         while (uploads.Count == 0 && Time.unscaledTime < start + 35f) yield return null; // by itself, within the retry time
+        Assert.That(uploads, Is.Not.Empty, "sent by itself within the retry time");
         yield return null;
-        // The second run may be over by now and among them.
         Replay sent = uploads.Select(u => Sent(u.Body)).Single(r => r.Setup.TicketId == "t1");
         var (end, record) = sent.Play();
         Assert.That(end.State, Is.EqualTo(RiderState.Over));

@@ -1039,6 +1039,7 @@ public sealed class MenuTests
         yield return Touch(2, TouchPhase.Ended, At(0.8f, 0.6f));
         yield return null;
         Holds("other touches");
+        for (float until = Time.unscaledTime + 1f; ui.Q("finger").worldBound.x == finger && Time.unscaledTime < until;) yield return null; // it may be turning
         Assert.That(ui.Q("finger").worldBound.x, Is.Not.EqualTo(finger), "the finger moves while time stands still");
 
         yield return Press("pause");
