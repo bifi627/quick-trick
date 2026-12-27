@@ -11,10 +11,21 @@ using UnityEngine.TestRunner;
 /// </summary>
 public sealed class FullSpeed : ITestRunCallback
 {
-    public void RunStarted(ITest tests) => SceneManager.sceneLoaded += Lift; // comes after the Awake in which GameRunner sets the limit
-    public void RunFinished(ITestResult result) => SceneManager.sceneLoaded -= Lift;
+    public void RunStarted(ITest tests)
+    {
+        SceneManager.sceneLoaded += Lift; // comes after the Awake in which GameRunner sets the limit
+        Application.quitting += Stop;     // Play Mode ends, also when the run is cancelled: RunFinished does not come then
+    }
+
+    public void RunFinished(ITestResult result) => Stop();
     public void TestStarted(ITest test) { }
     public void TestFinished(ITestResult result) { }
+
+    private static void Stop()
+    {
+        SceneManager.sceneLoaded -= Lift;
+        Application.quitting -= Stop;
+    }
 
     private static void Lift(Scene scene, LoadSceneMode mode) => Application.targetFrameRate = -1;
 }
