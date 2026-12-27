@@ -329,6 +329,7 @@ public sealed class LeaderboardTests
         online = true;
         float start = Time.unscaledTime;
         while (uploads.Count == 0 && Time.unscaledTime < start + 35f) yield return null; // by itself, within the retry time
+        Assert.That(uploads, Is.Not.Empty, "sent by itself within the retry time");
         yield return null;
         Replay sent = uploads.Select(u => Sent(u.Body)).Single(r => r.Setup.TicketId == "t1");
         var (end, record) = sent.Play();
