@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
-/// <summary>Plays the real scene through a jump that ends in a bail and checks camera, snow, landing tone and slow motion. Then the powder of a landing.</summary>
+/// <summary>Plays the real scene through a jump that ends in a bail and checks camera, snow, landing tone and slow motion. Then the powder of a landing and the pieces of a crash.</summary>
 public sealed class FeelTests
 {
     [TearDown]
@@ -30,6 +30,8 @@ public sealed class FeelTests
         Assert.That(snow.particleCount, Is.GreaterThan(0), "the board sprays snow");
         runner.Sim.QueueTrick(Trick.Flip);
         runner.Sim.QueueTrick(Trick.Flip); // two flips never fit the first ramp
+        Transform powder = GameObject.Find("Powder").transform;
+        powder.position = Vector3.up * 2f; // as if the last landing had been on a ramp
         float widest = 0f;
         while (runner.Sim.State == RiderState.Air)
         {
@@ -42,7 +44,12 @@ public sealed class FeelTests
         }
         Assert.That(widest, Is.GreaterThan(view + 3f), "the view widens in the air");
         Assert.That(sound.CueVolume, Is.Zero, "the tone ends at touchdown");
-        Assert.That(Time.timeScale, Is.LessThan(0.5f), "a bail slows time");
+        Assert.That(Time.timeScale, Is.Zero, "a bail freezes the picture");
+        Assert.That(powder.GetComponent<ParticleSystem>().particleCount, Is.GreaterThan(0));
+        Assert.That(powder.position.y, Is.LessThan(0.1f), "the powder rises where the rider fell");
+        Assert.That(GameObject.Find("Splinters").GetComponent<ParticleSystem>().particleCount, Is.Zero, "nothing was hit that could break");
+        while (Time.timeScale == 0f) yield return new WaitForEndOfFrame();
+        Assert.That(Time.timeScale, Is.LessThan(0.5f), "then slows time");
 
         float slowed = 0f;
         while (Time.timeScale < 1f && slowed < 5f)
@@ -51,6 +58,39 @@ public sealed class FeelTests
             slowed += Time.unscaledDeltaTime;
         }
         Assert.That(Time.timeScale, Is.EqualTo(1f), "and lets it go again");
+    }
+
+    [UnityTest]
+    public IEnumerator A_crash_breaks_off_pieces_that_come_to_rest_on_the_snow_and_vanish([Values(ObjectType.Tree, ObjectType.Rock, ObjectType.Barrier)] ObjectType what)
+    {
+        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        Time.captureDeltaTime = 1f / 60f;
+        runner = Object.FindAnyObjectByType<GameRunner>();
+        var splinters = GameObject.Find("Splinters").GetComponent<ParticleSystem>();
+        runner.StartTrial(new FixedTrack(new TrackObject(what, 0, 20, 0.2)), new GameConfig(), null, 0, 0);
+        Transform powder = GameObject.Find("Powder").transform;
+        powder.position = Vector3.up * 2f; // as if the last landing had been on a ramp
+        while (!runner.Sim.Events.Any(e => e.Type == Game.Core.EventType.Crash))
+        {
+            Assert.That(splinters.particleCount, Is.Zero);
+            yield return new WaitForEndOfFrame();
+        }
+        Assert.That(splinters.particleCount, Is.GreaterThan(15));
+        Assert.That(powder.position.y, Is.LessThan(0.1f), "the powder rises where the rider crashed");
+        yield return Seconds(1f);
+        var pieces = new ParticleSystem.Particle[splinters.particleCount];
+        splinters.GetParticles(pieces);
+        Assert.That(pieces, Is.Not.Empty);
+        Assert.That(pieces.Average(p => p.position.y), Is.InRange(0f, 0.3f), "most of them lie on the snow");
+        Assert.That(pieces.Min(p => p.position.y), Is.GreaterThan(-0.05f), "and none falls through");
+        yield return Seconds(1f);
+        Assert.That(splinters.particleCount, Is.Zero);
+    }
+
+    /// <summary>Of the game, which freezes and slows after a hit.</summary>
+    private static IEnumerator Seconds(float left)
+    {
+        for (; left > 0f; left -= Time.deltaTime) yield return new WaitForEndOfFrame();
     }
 
     [UnityTest]
