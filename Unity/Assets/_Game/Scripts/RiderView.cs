@@ -162,7 +162,7 @@ public sealed class RiderView : MonoBehaviour
         float follow = 1f - Mathf.Exp(-poseSpeed * Time.deltaTime);
         if (sim.CurrentTrick is Trick trick)
         {
-            float progress = (float)sim.TrickProgress;
+            float progress = Mathf.Max(0f, (float)(sim.TrickProgress - runner.Behind / runner.Config.Def(trick).Duration)); // as drawn, like the body's turn
             if (progress < shownProgress) before = pose;
             shownProgress = progress;
             pose = During(trick, progress);

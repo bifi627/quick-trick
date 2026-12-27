@@ -40,7 +40,7 @@ public sealed class RiderPoseTests
         yield return PlayTo(trick, 0.15);
         float way = trick == Trick.SpinRight ? 1f : -1f;
         Assert.That(Ahead() * way, Is.LessThan(-20f), "wound up against the spin");
-        Assert.That(Turned() * way, Is.InRange(5f, 50f), "turns slowly at first"); // evenly it would be 54
+        Assert.That(Turned() * way, Is.InRange(5f, 40f), "turns slowly at first"); // evenly it would be about 49
         while (runner.Sim.TrickProgress < 0.5) yield return new WaitForEndOfFrame();
         Assert.That(Ahead() * way, Is.GreaterThan(35f), "the shoulders lead");
         Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.LessThan(0.5f), "arms at the chest");
@@ -48,6 +48,24 @@ public sealed class RiderPoseTests
         Assert.That(Mathf.Abs(Ahead()), Is.LessThan(10f));
         Assert.That(Mathf.Abs(Turned()), Is.LessThan(20f), "nearly round before the end"); // evenly up to 25
         Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.GreaterThan(0.9f), "arms open");
+    }
+
+    [UnityTest]
+    public IEnumerator The_shoulders_move_smoothly_when_the_frames_do_not_fall_on_the_steps_of_the_rules()
+    {
+        yield return PlayTo(Trick.SpinRight, 0.05);
+        Time.captureDeltaTime = 1f / 90f; // the rules take 1, 1 and 2 steps in turn
+        while (runner.Sim.TrickProgress < 0.18) yield return new WaitForEndOfFrame();
+        float last = Ahead(), lastBy = 0f;
+        while (runner.Sim.TrickProgress < 0.29)
+        {
+            yield return new WaitForEndOfFrame();
+            float by = Ahead() - last;
+            if (lastBy > 0f) Assert.That(by / lastBy, Is.InRange(0.65f, 1.5f), "from frame to frame");
+            last += by;
+            lastBy = by;
+        }
+        Assert.That(lastBy, Is.GreaterThan(1f), "they did move");
     }
 
     [UnityTest]

@@ -53,6 +53,8 @@ public sealed class GameRunner : MonoBehaviour
     public float BoardPitch { get; private set; }
     /// <summary>Degrees the path of the jump goes up (or down, negative). Goes to 0 just before the landing, and is 0 on the ground.</summary>
     public float JumpPitch { get; private set; }
+    /// <summary>How many seconds the picture is behind the rules, which move in steps. Less than one step.</summary>
+    public float Behind { get; private set; }
     /// <summary>The numbers of this run. To read only: the rules work on their own copy.</summary>
     public GameConfig Config { get; private set; }
     public float SlopeHalfWidth => slopeHalfWidth;
@@ -303,6 +305,7 @@ public sealed class GameRunner : MonoBehaviour
         rider.position = Vector3.Lerp(previous, current, alpha);
         body.localRotation = Quaternion.Slerp(previousPose, currentPose, alpha);
         BoardPitch = Mathf.Lerp(previousPitch, currentPitch, alpha);
+        Behind = (1f - alpha) * (float)Simulation.FixedStepSeconds;
     }
 
     /// <summary>Freezes the run if the rider has reached the place of the challenge's next prompt.</summary>
