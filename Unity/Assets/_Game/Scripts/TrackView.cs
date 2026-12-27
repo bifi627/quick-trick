@@ -9,6 +9,7 @@ using UnityEngine;
 public sealed class TrackView : MonoBehaviour
 {
     [SerializeField] private GameRunner runner;
+    [SerializeField] private CoinView coins;
     [Tooltip("Small, medium, large: as GameConfig has them.")]
     [SerializeField] private Renderer[] ramps;
     [Tooltip("Variants, shown in turn.")]
@@ -16,6 +17,9 @@ public sealed class TrackView : MonoBehaviour
     [SerializeField] private Renderer coin, barrier, railBeam, railNose, railPost, finishGate;
     [Tooltip("Snow at the foot of a rock, a tree or a rail's post. One metre in radius and height, scaled here.")]
     [SerializeField] private Renderer heap;
+
+    [Tooltip("Degrees a coin turns in a second, and how much further each is turned than one a metre before it.")]
+    [SerializeField] private float coinSpin = 120f, coinTwist = 12f;
 
     [Tooltip("Metres behind the rider up to which a passed object stays visible. More than the camera's distance.")]
     [SerializeField] private float keepBehind = 12f;
@@ -71,12 +75,24 @@ public sealed class TrackView : MonoBehaviour
         {
             if (alive.Contains(o)) continue;
             // The rules drop an object a few metres behind the rider, where the camera still sees it.
-            // Keep it until it is behind the camera. A collected coin goes at once.
-            bool passed = sameRun && o.Type != ObjectType.Coin && o.Z < riderZ && o.Z + o.Length > riderZ - keepBehind;
+            // Keep it until it is behind the camera. A coin that goes earlier was collected.
+            bool passed = sameRun && !Collected(o) && o.Z < riderZ && o.Z + o.Length > riderZ - keepBehind;
             if (!passed) gone.Add(o);
         }
         foreach (TrackObject o in gone)
         {
+            if (sameRun && Collected(o))
+            {
+                var (home, flying) = shown[o][0];
+                shown.Remove(o);
+                coins.Fly(flying, () =>
+                {
+                    flying.enabled = false;
+                    flying.transform.SetParent(transform, false);
+                    home.Push(flying);
+                });
+                continue;
+            }
             // Hidden through the renderer, not SetActive: switching objects on and off stalls the editor for whole frames.
             foreach (var (pool, piece) in shown[o])
             {
@@ -85,7 +101,12 @@ public sealed class TrackView : MonoBehaviour
             }
             shown.Remove(o);
         }
+        foreach (var (o, pieces) in shown)
+            if (o.Type == ObjectType.Coin) pieces[0].Piece.transform.rotation = Quaternion.Euler(0f, Time.time * coinSpin + (float)o.Z * coinTwist, 0f);
     }
+
+    /// <summary>Of an object the rules have dropped.</summary>
+    private bool Collected(TrackObject o) => o.Type == ObjectType.Coin && o.Z >= runner.Sim.Distance - runner.Config.DespawnBehind;
 
     private List<(Stack<Renderer>, Renderer)> Show(TrackObject o)
     {

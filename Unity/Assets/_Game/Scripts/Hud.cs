@@ -74,6 +74,13 @@ public sealed class Hud : MonoBehaviour
         if (popupLeft <= 0) popup.RemoveFromClassList("show");
     }
 
+    /// <summary>A coin has arrived.</summary>
+    public void BumpScore()
+    {
+        score.AddToClassList("bump");
+        score.schedule.Execute(() => score.RemoveFromClassList("bump")).StartingIn(90);
+    }
+
     /// <summary>A goal with its progress: a plain count beside the icon of its kind, any other as a sentence.</summary>
     public static VisualElement GoalRow(Goal goal, int count)
     {

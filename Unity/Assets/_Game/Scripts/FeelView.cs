@@ -14,7 +14,7 @@ public sealed class FeelView : MonoBehaviour
     [SerializeField] private Transform rider;
     [SerializeField] private CinemachineCamera cam;
     [SerializeField] private CinemachineFollow follow;
-    [SerializeField] private ParticleSystem snow;
+    [SerializeField] private ParticleSystem snow, rings;
     [SerializeField] private GroundView ground;
     [SerializeField] private SpeedFeel speed;
 
@@ -81,6 +81,7 @@ public sealed class FeelView : MonoBehaviour
                 // Time stands still from here on, so nothing would ease back to the middle.
                 lean = zoom = 0f;
                 cam.CancelDamping();
+                rings.Clear();
                 snow.Clear(); // or the last run's flakes would hang in the air
             }
         }
@@ -131,7 +132,7 @@ public sealed class FeelView : MonoBehaviour
             case EventType.Pop: Burst(8, 1.5f, sparkColor); break;
             case EventType.Land: Burst(e.Score > 0 ? 24 : 12, 3f, ground.Look.spray); Vibration.Play(12); break;
             case EventType.Sloppy: Burst(16, 2.5f, ground.Look.spray); shake = 0.35f; Vibration.Play(25); break;
-            case EventType.Coin: Burst(4, 1.5f, coinColor); break;
+            case EventType.Coin: Burst(6, 2f, coinColor); Ring(0.8f, coinColor, 1.7f, 0.3f); break;
             case EventType.Bail:
             case EventType.Crash: Burst(30, 4f, hitColor); shake = 1f; slowLeft = slowSeconds; Vibration.Play(70); break;
         }
@@ -145,6 +146,16 @@ public sealed class FeelView : MonoBehaviour
             Emit(new Vector3(around.x, Random.Range(0.3f, 1f) * speed, around.y), color);
         }
     }
+
+    /// <summary>A ring around the rider that grows to this many metres. It goes along with them.</summary>
+    private void Ring(float height, Color color, float metres, float seconds) => rings.Emit(new ParticleSystem.EmitParams
+    {
+        position = rider.position + Vector3.up * height,
+        velocity = Vector3.forward * (float)runner.Sim.Speed,
+        startColor = color,
+        startSize = metres,
+        startLifetime = seconds,
+    }, 1);
 
     /// <summary>One flake at the board. It keeps most of the rider's speed, or it would be out of the picture at once.</summary>
     private void Emit(Vector3 velocity, Color color, float longer = 1f)

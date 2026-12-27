@@ -2556,6 +2556,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 702f19cc53ec45d49b18c8f6fe12dbc2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: QuickTrick.Playground::Playground
+  lump: {fileID: 4994520458095918210, guid: 939dd8004be3149488701b6a6854d8af, type: 3}
+  lumps: {fileID: 2100000, guid: abffb61d5dcedcb4291a9e889d5723cd, type: 2}
+  puffs: {fileID: 2100000, guid: 0e3e413be1d5f4e4984c2f2ad81bedd7, type: 2}
 --- !u!114 &750132399
 MonoBehaviour:
   m_ObjectHideFlags: 0

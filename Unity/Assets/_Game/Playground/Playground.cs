@@ -107,6 +107,10 @@ public sealed class Playground : MonoBehaviour
     private VisualElement lookPanel, ridePanel;
     private Button mode, compare;
     private int[] chosen; // the value of each option, while the game as it is is shown
+    [Header("Flying bits")]
+    [SerializeField] private Mesh lump;
+    [SerializeField] private Material lumps, puffs;
+
     private Slider place, sight;
     private Action<float> showSight;
     private GroundView ground;
@@ -342,6 +346,8 @@ public sealed class Playground : MonoBehaviour
         Add("Resolution", new[] { 0.6f, 0.8f, 1f }, () => quality.renderScale, v => quality.renderScale = v, v => $"{v * 100f:0} %");
         Add("Wider when fast", new[] { 0f, 1f }, () => speedFeel.strength.view, v => speedFeel.strength.view = v, v => v == 0f ? "off" : $"{v * 100f:0} %");
 
+        options.Add(new Option { Label = "Flying bits", Values = new[] { "squares", "lumps", "puffs" }, Set = ShowBits });
+
         effects.Clear();
         effects.AddRange(FindAnyObjectByType<Volume>().profile.components); // the profile is a copy, as with the quality above
         foreach (VolumeComponent effect in effects)
@@ -351,6 +357,35 @@ public sealed class Playground : MonoBehaviour
                 // Without any effect the camera skips the extra step, which costs time even if it changes nothing.
                 cam.GetUniversalAdditionalCameraData().renderPostProcessing = effects.Any(e => e.active);
             });
+    }
+
+    private Material squares;
+
+    /// <summary>What snow, sparks and coins throw around: flat squares as the game has them, small lumps with light on them, or soft clouds.</summary>
+    private void ShowBits(int kind)
+    {
+        ParticleSystem bits = GameObject.Find("/Snow").GetComponent<ParticleSystem>();
+        var look = bits.GetComponent<ParticleSystemRenderer>();
+        if (!squares) squares = look.sharedMaterial;
+        look.renderMode = kind == 1 ? ParticleSystemRenderMode.Mesh : ParticleSystemRenderMode.Billboard;
+        look.mesh = kind == 1 ? lump : null;
+        look.alignment = kind == 1 ? ParticleSystemRenderSpace.World : ParticleSystemRenderSpace.View;
+        look.sharedMaterial = kind == 0 ? squares : kind == 1 ? lumps : puffs;
+
+        var size = bits.sizeOverLifetime;
+        size.enabled = kind > 0;
+        size.size = kind == 1
+            ? new ParticleSystem.MinMaxCurve(1.6f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.5f, 0.9f), new Keyframe(1f, 0f)))
+            : new ParticleSystem.MinMaxCurve(5f, AnimationCurve.EaseInOut(0f, 0.4f, 1f, 1f));
+        var colour = bits.colorOverLifetime;
+        colour.enabled = kind == 2;
+        var fade = new Gradient();
+        fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f) }, new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.9f, 0.5f), new GradientAlphaKey(0f, 1f) });
+        colour.color = fade;
+        var turn = bits.rotationOverLifetime;
+        turn.enabled = kind == 1;
+        turn.separateAxes = true;
+        turn.x = turn.y = turn.z = new ParticleSystem.MinMaxCurve(-6f, 6f);
     }
 
     public void Ride(bool riding)
