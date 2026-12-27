@@ -35,6 +35,22 @@ public sealed class RiderPoseTests
     }
 
     [UnityTest]
+    public IEnumerator The_spin_winds_up_pulls_the_arms_in_and_opens_for_the_landing([Values(Trick.SpinLeft, Trick.SpinRight)] Trick trick)
+    {
+        yield return PlayTo(trick, 0.15);
+        float way = trick == Trick.SpinRight ? 1f : -1f;
+        Assert.That(Ahead() * way, Is.LessThan(-20f), "wound up against the spin");
+        Assert.That(Turned() * way, Is.InRange(5f, 50f), "turns slowly at first"); // evenly it would be 54
+        while (runner.Sim.TrickProgress < 0.5) yield return new WaitForEndOfFrame();
+        Assert.That(Ahead() * way, Is.GreaterThan(35f), "the shoulders lead");
+        Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.LessThan(0.5f), "arms at the chest");
+        while (runner.Sim.TrickProgress < 0.93) yield return new WaitForEndOfFrame();
+        Assert.That(Mathf.Abs(Ahead()), Is.LessThan(10f));
+        Assert.That(Mathf.Abs(Turned()), Is.LessThan(20f), "nearly round before the end"); // evenly up to 25
+        Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.GreaterThan(0.9f), "arms open");
+    }
+
+    [UnityTest]
     public IEnumerator The_grab_holds_the_board_with_the_nose_up_however_long_it_takes([Values(0.15, 0.3, 0.6)] double seconds)
     {
         yield return PlayTo(Trick.Grab, 0.5, seconds);
@@ -111,6 +127,12 @@ public sealed class RiderPoseTests
     }
 
     private float Height() => Vector3.Distance(head.position, board.position);
+
+    /// <summary>Degrees the shoulders are turned to the right of the board.</summary>
+    private float Ahead() => Mathf.DeltaAngle(0f, figure.Find("Hips/Torso").localEulerAngles.y);
+
+    /// <summary>Degrees the whole rider is turned to the right of the way they go.</summary>
+    private float Turned() => Mathf.DeltaAngle(0f, body.localEulerAngles.y);
 
     /// <summary>Degrees the board points up under the rider.</summary>
     private float NoseUp() => -Mathf.DeltaAngle(0f, board.localEulerAngles.x);

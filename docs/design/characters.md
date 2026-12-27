@@ -44,7 +44,7 @@ One fixed look per rider and nothing to choose. Approved by Dennis on the phone 
 
 1. Both fixed looks in the art test scene (#26). Done.
 2. The dressed man replaces the block figure in the game (#26). Done.
-3. Better movements, one trick at a time (#26). The grab is done: a tail grab. Spin, flip and the landings follow.
+3. Better movements, one trick at a time (#26). Done: the grab (a tail grab) and the spin (tight and upright, arms at the chest). The flip and the landings follow. Drafts that were not taken wait in #17 as tricks to unlock.
 4. Choosing between man and woman, with the look saved.
 5. Items, slots to choose from, and ways to earn them.
 6. The look on the leaderboard, in replays and on ghosts.
