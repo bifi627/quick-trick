@@ -101,7 +101,7 @@ class Model:
             for scale, up in ((1.02, 0.55), (0.86, 0.33), (0.5, 0.12)):  # round, as snow lies
                 grown = bmesh.ops.extrude_face_region(self.bm, geom=top)["geom"]
                 bmesh.ops.delete(self.bm, geom=top, context="FACES")
-                raised = [v for v in grown if isinstance(v, bmesh.types.BMVert)]
+                raised = sorted((v for v in grown if isinstance(v, bmesh.types.BMVert)), key=lambda v: tuple(v.co))  # or the sum differs a little each time
                 top = [f for f in grown if isinstance(f, bmesh.types.BMFace)]
                 middle = sum((v.co for v in raised), Vector()) / len(raised)
                 for v in raised:
@@ -119,8 +119,6 @@ class Model:
             i = f[self.colour]
             for loop in f.loops:
                 loop[uv].uv = ((i % CELLS + 0.5) / CELLS, (i // CELLS + 0.5) / CELLS)
-        snow = {NAMES.index("snow"), NAMES.index("snow_shade")}
-        soft = {e for e in bm.edges if all(f[self.colour] in snow for f in e.link_faces) and e.calc_face_angle(0) < 1.45}
         mesh = bpy.data.meshes.new(self.name)
         # The hull comes out in another order each run; sorted, an unchanged model is an unchanged file.
         for items, key in ((bm.verts, lambda v: tuple(v.co)), (bm.faces, lambda f: tuple(f.calc_center_median())),
@@ -136,7 +134,9 @@ class Model:
         if bm.calc_volume(signed=True) <= 0:
             problems.append("is inside out")
         limit = math.radians(smooth or 0)
-        sharp = [e not in soft and not (smooth and e.calc_face_angle() <= limit) for e in bm.edges]
+        snow = {NAMES.index("snow"), NAMES.index("snow_shade")}
+        soft = lambda e: e.calc_face_angle() < 1.45 and all(f[self.colour] in snow for f in e.link_faces)
+        sharp = [not soft(e) and not (smooth and e.calc_face_angle() <= limit) for e in bm.edges]  # after the sorting, which moves the edges
         bm.to_mesh(mesh)
         bm.free()
         mesh.materials.append(material)

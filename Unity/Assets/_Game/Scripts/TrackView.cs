@@ -14,7 +14,7 @@ public sealed class TrackView : MonoBehaviour
     [Tooltip("Variants, shown in turn.")]
     [SerializeField] private Renderer[] rocks, trees;
     [SerializeField] private Renderer coin, barrier, railBeam, railNose, railPost, finishGate;
-    [Tooltip("Snow at the foot of a rock or a tree. One metre in radius and height, scaled here.")]
+    [Tooltip("Snow at the foot of a rock, a tree or a rail's post. One metre in radius and height, scaled here.")]
     [SerializeField] private Renderer heap;
 
     [Tooltip("Metres behind the rider up to which a passed object stays visible. More than the camera's distance.")]
@@ -143,7 +143,10 @@ public sealed class TrackView : MonoBehaviour
                 beam.localScale = new Vector3(1f, 1f, Mathf.Sqrt(length * length + rise * rise));
                 beam.rotation = Quaternion.Euler(-Mathf.Atan2(rise, length) * Mathf.Rad2Deg, 0f, 0f);
                 for (float at = RailPostFirst; at < length; at += RailPostGap) // a little into the snow and into the beam
+                {
                     Put(railPost, new Vector3(x, -0.03f, z + at)).localScale = new Vector3(1f, RailTop(o, z + at) - RailThickness + 0.05f, 1f);
+                    Heap(new Vector3(x, 0f, z + at), 0.4f, 0.08f);
+                }
                 break;
         }
         return pieces;

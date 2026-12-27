@@ -88,6 +88,7 @@ public sealed class GroundTests
             Vector3 p = tree.position;
             Assert.That(Physics.Raycast(new Vector3(p.x, 50f, p.z), Vector3.down, out RaycastHit snow, 100f), $"snow under {tree.name} at {p}");
             Assert.That(p.y, Is.EqualTo(snow.point.y).Within(0.1f), $"{tree.name} at {p}. If the hills were changed: menu Quick Trick, Put the Forest on the Snow");
+            if (tree.name.StartsWith("snow_heap")) Assert.That(Vector3.Angle(tree.up, snow.normal), Is.LessThan(1f), $"{tree.name} at {p} lies on the slope");
         }
     }
 

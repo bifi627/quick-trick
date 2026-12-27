@@ -15,7 +15,7 @@ half3 SnowColour(float3 at, half3 normal, half2 slope, half open)
     normal = normalize(normal);
     normal = normalize(half3(normal.x - slope.x * normal.y, normal.y, normal.z - slope.y * normal.y));
 
-    Light sun = GetMainLight(TransformWorldToShadowCoord(at, false), true, false);
+    Light sun = GetMainLight(TransformWorldToShadowCoord(at, false), at, half4(1, 1, 1, 1), true, false); // the one that lets shadows fade out with distance
     half facing = saturate((dot(normal, sun.direction) + _Soft) / (1 + _Soft)); // light goes a little into snow, so its dark side is not dark
     half3 light = sun.color * (facing * sun.shadowAttenuation) + SampleSH(normal) * lerp(0.6, 1, open);
     half3 colour = lerp(_Crease.rgb, _Snow.rgb, open) * light;

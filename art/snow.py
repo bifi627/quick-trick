@@ -95,7 +95,7 @@ def snow_mesh(name, points, faces, normals, open_):
     mesh.normals_split_custom_set_from_vertices((normals / np.linalg.norm(normals, axis=-1, keepdims=True)).tolist())
     corner = np.zeros(len(mesh.loops), int)
     mesh.loops.foreach_get("vertex_index", corner)
-    o = open_[corner]
+    o = open_[corner]  # the export lightens these as it does colours; the strength was picked by eye with that
     mesh.color_attributes.new("Open", "BYTE_COLOR", "CORNER").data.foreach_set("color", np.stack([o, o, o, np.ones_like(o)], -1).reshape(-1))
     return bpy.data.objects.new(name, mesh)
 

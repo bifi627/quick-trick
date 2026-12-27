@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>Puts the trees and the heaps at their feet back on the snow. Run it when art/snow.py has changed the hills.</summary>
 public static class ForestOnSnow
@@ -12,6 +13,11 @@ public static class ForestOnSnow
     [MenuItem("Quick Trick/Put the Forest on the Snow")]
     public static void Run()
     {
+        if (SceneManager.GetSceneByPath(Playground).isLoaded)
+        {
+            Debug.LogError("Close Playground.unity first: this changes and saves it.");
+            return;
+        }
         GameObject beside = PrefabUtility.LoadPrefabContents(Prefab);
         MeshCollider[] snow = beside.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh.name == "snow_field").Select(m =>
         {
@@ -39,9 +45,12 @@ public static class ForestOnSnow
         {
             Vector3 p = one.position;
             var down = new Ray(new Vector3(p.x, 50f, p.z), Vector3.down);
-            float ground = snow.Max(s => s.Raycast(down, out RaycastHit hit, 100f) ? hit.point.y : float.MinValue);
-            if (ground == float.MinValue) Debug.LogError($"No snow under {one.name} at {p}");
-            else one.position = new Vector3(p.x, one.name.StartsWith("snow_heap") ? ground : ground - 0.06f, p.z); // a trunk goes a little into it
+            RaycastHit ground = default;
+            foreach (MeshCollider piece in snow)
+                if (piece.Raycast(down, out RaycastHit hit, 100f)) ground = hit;
+            if (!ground.collider) Debug.LogError($"No snow under {one.name} at {p}");
+            else if (!one.name.StartsWith("snow_heap")) one.position = ground.point + Vector3.down * 0.06f; // a trunk goes a little into it
+            else one.SetPositionAndRotation(ground.point, Quaternion.FromToRotation(Vector3.up, ground.normal) * Quaternion.Euler(0f, p.z * 137f % 360f, 0f));
         }
     }
 }
