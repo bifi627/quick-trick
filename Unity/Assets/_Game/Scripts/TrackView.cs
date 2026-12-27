@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Game.Core;
 using UnityEngine;
+using EventType = Game.Core.EventType;
 
 /// <summary>
 /// Shows the objects the rules currently hold, and those that come next up to the end of the fog, as copies of the models from art/props.py, reused when the object is gone. Also the finish gate of a map.
@@ -9,6 +10,7 @@ using UnityEngine;
 public sealed class TrackView : MonoBehaviour
 {
     [SerializeField] private GameRunner runner;
+    [SerializeField] private CoinView coins;
     [Tooltip("Small, medium, large: as GameConfig has them.")]
     [SerializeField] private Renderer[] ramps;
     [Tooltip("Variants, shown in turn.")]
@@ -16,6 +18,9 @@ public sealed class TrackView : MonoBehaviour
     [SerializeField] private Renderer coin, barrier, railBeam, railNose, railPost, finishGate;
     [Tooltip("Snow at the foot of a rock, a tree or a rail's post. One metre in radius and height, scaled here.")]
     [SerializeField] private Renderer heap;
+
+    [Tooltip("Degrees a coin turns in a second, and how much further each is turned than one a metre before it.")]
+    [SerializeField] private float coinSpin = 120f, coinTwist = 12f;
 
     [Tooltip("Metres behind the rider up to which a passed object stays visible. More than the camera's distance.")]
     [SerializeField] private float keepBehind = 12f;
@@ -65,14 +70,18 @@ public sealed class TrackView : MonoBehaviour
 
         bool sameRun = runner.Sim == shownRun;
         shownRun = runner.Sim;
+        if (sameRun)
+            foreach (GameEvent e in runner.Sim.Events)
+                if (e.Type == EventType.Coin && shown.Remove(e.Taken, out var pieces)) Fly(pieces[0]);
+
         gone.Clear();
         double riderZ = runner.Sim.Distance;
         foreach (TrackObject o in shown.Keys)
         {
             if (alive.Contains(o)) continue;
             // The rules drop an object a few metres behind the rider, where the camera still sees it.
-            // Keep it until it is behind the camera. A collected coin goes at once.
-            bool passed = sameRun && o.Type != ObjectType.Coin && o.Z < riderZ && o.Z + o.Length > riderZ - keepBehind;
+            // Keep it until it is behind the camera.
+            bool passed = sameRun && o.Z < riderZ && o.Z + o.Length > riderZ - keepBehind;
             if (!passed) gone.Add(o);
         }
         foreach (TrackObject o in gone)
@@ -85,7 +94,16 @@ public sealed class TrackView : MonoBehaviour
             }
             shown.Remove(o);
         }
+        foreach (var (o, pieces) in shown)
+            if (o.Type == ObjectType.Coin) pieces[0].Piece.transform.rotation = Quaternion.Euler(0f, Time.time * coinSpin + (float)o.Z * coinTwist, 0f);
     }
+
+    private void Fly((Stack<Renderer> Pool, Renderer Piece) coin) => coins.Fly(coin.Piece, () =>
+    {
+        coin.Piece.enabled = false;
+        coin.Piece.transform.SetParent(transform, false);
+        coin.Pool.Push(coin.Piece);
+    });
 
     private List<(Stack<Renderer>, Renderer)> Show(TrackObject o)
     {

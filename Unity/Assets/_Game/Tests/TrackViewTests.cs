@@ -5,12 +5,16 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 /// <summary>Checks that the models stand where the rules have the objects, as large as the rules count them.</summary>
 public sealed class TrackViewTests
 {
     private readonly GameConfig config = new GameConfig();
     private GameRunner runner;
+
+    [TearDown]
+    public void RestoreTime() => Time.captureDeltaTime = 0f;
 
     /// <summary>The box around everything on the track that is visible now and made from models with this beginning of the name.</summary>
     public static Bounds Drawn(string model)
@@ -44,6 +48,62 @@ public sealed class TrackViewTests
     }
 
     [UnityTest]
+    public IEnumerator A_missed_coin_stays_when_a_crash_throws_the_rider_back_to_it()
+    {
+        // The rules drop the coin 4 m behind the rider, just before the crash; the way back brings it within those 4 m again.
+        yield return Play(new TrackObject(ObjectType.Coin, 0.6, 20, config.CoinHalf), new TrackObject(ObjectType.Rock, 0, 20 + config.DespawnBehind + 0.3, 0.2));
+        Time.captureDeltaTime = 1f / 60f;
+        bool dropped = false, back = false;
+        while (runner.Sim.Distance < 28)
+        {
+            dropped |= runner.Sim.Objects.All(o => o.Type != ObjectType.Coin);
+            back |= dropped && runner.Sim.Distance < 20 + config.DespawnBehind;
+            if (dropped) Assert.That(Visible("coin"), Has.Length.EqualTo(1), "it stays on the track");
+            Assert.That(Camera.main.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.name.StartsWith("coin")), Is.Empty, "nobody collected it");
+            yield return new WaitForEndOfFrame();
+        }
+        Assert.That(back, "the crash threw the rider back to the dropped coin");
+    }
+
+    [UnityTest]
+    public IEnumerator A_collected_coin_flies_to_the_score_and_a_missed_one_stays_on_the_track()
+    {
+        yield return Play(new TrackObject(ObjectType.Coin, 0, 20, config.CoinHalf), new TrackObject(ObjectType.Coin, 0.6, 20, config.CoinHalf));
+        Time.captureDeltaTime = 1f / 60f;
+        Label score = Object.FindAnyObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement.Q<Label>("score");
+        Camera cam = Camera.main;
+        Renderer[] Flying() => cam.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.name.StartsWith("coin")).ToArray();
+        Quaternion before = Visible("coin")[0].transform.rotation;
+        while (!runner.Sim.Events.Any(e => e.Type == Game.Core.EventType.Coin)) { Assert.That(Flying(), Is.Empty); yield return null; }
+        yield return new WaitForEndOfFrame();
+        Assert.That(Quaternion.Angle(before, Visible("coin").Single().transform.rotation), Is.GreaterThan(5f), "the other one turns on the track");
+        ParticleSystem diamonds = GameObject.Find("/Diamonds").GetComponent<ParticleSystem>();
+        Assert.That(diamonds.particleCount, Is.EqualTo(8), "diamonds burst from the collected one");
+        Vector2 last = Vector2.zero;
+        int frames = 0;
+        bool bumped = false;
+        for (; Flying().Length > 0; frames++)
+        {
+            last = cam.WorldToViewportPoint(Flying().Single().transform.position);
+            Assert.That(last.x, Is.InRange(0f, 1f));
+            if (last.y > 0.6f && last.y < 0.8f) Assert.That(Mathf.Abs(last.x - 0.5f), Is.GreaterThan(0.12f), "beside the track ahead");
+            yield return new WaitForEndOfFrame();
+            bumped |= score.ClassListContains("bump");
+        }
+        Assert.That(frames, Is.InRange(20, 40), "about half a second");
+        Rect box = score.worldBound, all = score.panel.visualTree.worldBound;
+        Assert.That(1f - last.y, Is.InRange(box.yMin / all.height - 0.03f, box.yMax / all.height + 0.03f), "at the height of the score");
+        Assert.That(last.x, Is.EqualTo(0.5f).Within(0.08f));
+        Assert.That(bumped);
+        Assert.That(diamonds.particleCount, Is.Zero, "and are gone by then");
+        Assert.That(runner.Sim.Distance, Is.GreaterThan(20 + config.DespawnBehind), "the rules have dropped the other one");
+        Assert.That(Visible("coin").Single().transform.position.x, Is.EqualTo(0.6f * runner.SlopeHalfWidth).Within(0.01f), "but it stays where it is");
+        while (runner.Sim.Distance < 33) yield return null;
+        yield return new WaitForEndOfFrame();
+        Assert.That(Visible("coin").Concat(Flying()), Is.Empty, "until it is behind the camera");
+    }
+
+    [UnityTest]
     public IEnumerator Obstacles_and_coins_are_as_wide_as_the_rules_count_them()
     {
         foreach (float x in new[] { -0.6f, 0.45f })
@@ -61,7 +121,7 @@ public sealed class TrackViewTests
             Assert.That(Drawn("rock_").size.x, Is.EqualTo(2f * (float)config.RockHalf * runner.SlopeHalfWidth).Within(0.01f));
             Assert.That(Visible("snow_heap").Length, Is.EqualTo(1), "snow at the foot of the rock, and none at the coin");
             Assert.That(Drawn("snow_heap").max.y, Is.LessThan(0.2f), "too low to be taken for a part of it");
-            Assert.That(Drawn("coin").size.x, Is.EqualTo(2f * (float)config.CoinHalf * runner.SlopeHalfWidth).Within(0.01f));
+            Assert.That(Visible("coin").Single().localBounds.size.x, Is.EqualTo(2f * (float)config.CoinHalf * runner.SlopeHalfWidth).Within(0.01f), "of the model, because it turns");
         }
 
         // Of a tree only the trunk counts, so it is the trunk that has the width.

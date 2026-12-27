@@ -18,6 +18,7 @@ public sealed class ModelsImporter : AssetPostprocessor
         importer.animationType = assetPath.StartsWith(Folder + "Riders/") ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
         importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
         importer.importAnimation = importer.importCameras = importer.importLights = importer.importBlendShapes = false;
+        importer.isReadable = assetPath.EndsWith("/bit.fbx"); // a particle system draws nothing with a mesh it cannot read
         // All models but the snow, what is far away and the riders' bodies share one material, so the phone draws them without switching. A new body needs its skin assigned by hand.
         importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Palette"), AssetDatabase.LoadAssetAtPath<Material>(Folder + "Palette.mat"));
         importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Snow"), AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Materials/Field.mat"));

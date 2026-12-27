@@ -6,7 +6,8 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #hearts { position: absolute; top: 150px; left: 48px; flex-direction: row; }
 .heart { width: 56px; height: 56px; margin-right: 16px; border-radius: 28px; background-color: rgb(230, 60, 80); }
 .heart.lost { background-color: rgba(255, 255, 255, 0.25); }
-#score { position: absolute; top: 120px; left: 0; right: 0; font-size: 80px; -unity-text-align: upper-center; -unity-text-outline-width: 4px; -unity-text-outline-color: rgb(20, 28, 42); }
+#score { position: absolute; top: 120px; left: 0; right: 0; font-size: 80px; -unity-text-align: upper-center; -unity-text-outline-width: 4px; -unity-text-outline-color: rgb(20, 28, 42); transition: scale 0.09s, color 0.09s; }
+#score.bump { scale: 1.2 1.2; color: rgb(255, 210, 70); }
 /* Below the numbers, because a line can be as wide as the way to them. */
 #goals { position: absolute; top: 530px; left: 50%; translate: -50% 0; padding: 12px 20px; border-radius: 24px; background-color: rgba(20, 28, 42, 0.4); }
 #goals Label { font-size: 56px; max-width: 1000px; white-space: normal; }

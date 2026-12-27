@@ -19,6 +19,7 @@ public sealed class Hud : MonoBehaviour
     private VisualElement hearts, goals, goalRows, prompt, finger;
     private Simulation shownRun;
     private float popupLeft;
+    private IVisualElementScheduledItem unbump;
     private int shownGrind;
     private int shownMultiplier;
     private float holdLeft; // seconds the current word is safe from the grind count
@@ -72,6 +73,14 @@ public sealed class Hud : MonoBehaviour
         popupLeft -= Time.deltaTime;
         holdLeft -= Time.deltaTime;
         if (popupLeft <= 0) popup.RemoveFromClassList("show");
+    }
+
+    /// <summary>A coin has arrived.</summary>
+    public void BumpScore()
+    {
+        score.AddToClassList("bump");
+        unbump ??= score.schedule.Execute(() => score.RemoveFromClassList("bump"));
+        unbump.ExecuteLater(90); // one pulse per coin; when they come faster than that it stays large, and does not flicker
     }
 
     /// <summary>A goal with its progress: a plain count beside the icon of its kind, any other as a sentence.</summary>

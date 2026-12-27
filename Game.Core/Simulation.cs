@@ -273,7 +273,7 @@ namespace Game.Core
         private void Collect(TrackObject coin)
         {
             Score += cfg.CoinPoints * Multiplier;
-            Events.Add(new GameEvent(EventType.Coin));
+            Events.Add(new GameEvent(EventType.Coin, taken: coin));
             if (coin.Line == 0) return;
             lineGot.TryGetValue(coin.Line, out int got);
             lineGot[coin.Line] = ++got; // a broken line stays far below any LineSize

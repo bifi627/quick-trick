@@ -343,6 +343,17 @@ def coin(material):
     return m.finish(material, (2 * r, None, r), 300, below=r)
 
 
+def bit(material):
+    """What flies when something is hit or snow is thrown up: a lump of 20 sides, one metre across. The game makes it small and gives it its colour. Origin: its middle."""
+    m, g = Model("bit"), (1 + math.sqrt(5)) / 2
+    corners = [(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g), (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)]
+    r = 0.5 / math.hypot(1, g)
+    m.shape([(x * r, y * r, z * r) for x, y, z in corners],
+            [(side, "white") for side in [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+                                          (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]])
+    return m.finish(material, (None, None, None), 20, below=0.5)
+
+
 def barrier(material):
     """One metre of it; the game puts as many side by side as the rules' width needs, each stretched a little. Origin: middle, on the snow."""
     m, low, high, y = Model("barrier"), 0.28, 1.0, 0.07
@@ -444,7 +455,7 @@ def build_all():
         tree(material, "tree_b", 2, 3.8, 3, 0.9),
         tree(material, "tree_c", 3, 4.7, 4, 0.75),
         rail_beam(material), rail_post(material), rail_nose(material),
-        coin(material), barrier(material), finish_gate(material),
+        coin(material), bit(material), barrier(material), finish_gate(material),
         pole(material), snowboard(material),
     ]}
 
