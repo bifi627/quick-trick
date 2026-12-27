@@ -30,6 +30,8 @@ public sealed class FeelTests
         Assert.That(snow.particleCount, Is.GreaterThan(0), "the board sprays snow");
         runner.Sim.QueueTrick(Trick.Flip);
         runner.Sim.QueueTrick(Trick.Flip); // two flips never fit the first ramp
+        Transform powder = GameObject.Find("Powder").transform;
+        powder.position = Vector3.up * 2f; // as if the last landing had been on a ramp
         float widest = 0f;
         while (runner.Sim.State == RiderState.Air)
         {
@@ -43,7 +45,8 @@ public sealed class FeelTests
         Assert.That(widest, Is.GreaterThan(view + 3f), "the view widens in the air");
         Assert.That(sound.CueVolume, Is.Zero, "the tone ends at touchdown");
         Assert.That(Time.timeScale, Is.Zero, "a bail freezes the picture");
-        Assert.That(GameObject.Find("Powder").GetComponent<ParticleSystem>().particleCount, Is.GreaterThan(0));
+        Assert.That(powder.GetComponent<ParticleSystem>().particleCount, Is.GreaterThan(0));
+        Assert.That(powder.position.y, Is.LessThan(0.1f), "the powder rises where the rider fell");
         Assert.That(GameObject.Find("Splinters").GetComponent<ParticleSystem>().particleCount, Is.Zero, "nothing was hit that could break");
         while (Time.timeScale == 0f) yield return new WaitForEndOfFrame();
         Assert.That(Time.timeScale, Is.LessThan(0.5f), "then slows time");
@@ -65,12 +68,15 @@ public sealed class FeelTests
         runner = Object.FindAnyObjectByType<GameRunner>();
         var splinters = GameObject.Find("Splinters").GetComponent<ParticleSystem>();
         runner.StartTrial(new FixedTrack(new TrackObject(what, 0, 20, 0.2)), new GameConfig(), null, 0, 0);
+        Transform powder = GameObject.Find("Powder").transform;
+        powder.position = Vector3.up * 2f; // as if the last landing had been on a ramp
         while (!runner.Sim.Events.Any(e => e.Type == Game.Core.EventType.Crash))
         {
             Assert.That(splinters.particleCount, Is.Zero);
             yield return new WaitForEndOfFrame();
         }
         Assert.That(splinters.particleCount, Is.GreaterThan(15));
+        Assert.That(powder.position.y, Is.LessThan(0.1f), "the powder rises where the rider crashed");
         yield return Seconds(1f);
         var pieces = new ParticleSystem.Particle[splinters.particleCount];
         splinters.GetParticles(pieces);

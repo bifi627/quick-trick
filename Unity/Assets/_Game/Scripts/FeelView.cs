@@ -89,8 +89,8 @@ public sealed class FeelView : MonoBehaviour
                 snow.Clear(); // or the last run's flakes would hang in the air
             }
         }
-        bool landed = sim.Events.Exists(e => e.Type == EventType.Land || e.Type == EventType.Sloppy);
-        powder.transform.position = new Vector3(rider.position.x, landed ? rider.position.y : powder.transform.position.y, rider.position.z); // it stays down when the next jump starts at once
+        bool raised = sim.Events.Exists(e => e.Type == EventType.Land || e.Type == EventType.Sloppy || e.Type == EventType.Bail || e.Type == EventType.Crash);
+        powder.transform.position = new Vector3(rider.position.x, raised ? rider.position.y : powder.transform.position.y, rider.position.z); // it stays down when the next jump starts at once
         foreach (GameEvent e in sim.Events) React(e);
         if (sim.State == RiderState.Air) airtime = sim.AirElapsed; // after the events: a landing on a ramp starts the next jump at once
 
@@ -194,11 +194,12 @@ public sealed class FeelView : MonoBehaviour
                 Pieces(12, 0.6f, new Vector3(0.06f, 0.06f, 0.4f), bark);
                 Pieces(12, 1.6f, new Vector3(0.18f, 0.05f, 0.26f), pine);
                 for (int i = 0; i < 70; i++) // the snow on its branches comes down
-                    Crumb(rider.position + new Vector3(Random.Range(-1f, 1f), Random.Range(1.6f, 3.4f), Random.Range(0.3f, 1.8f)), new Vector3(Random.Range(-0.6f, 0.6f), 0f, Random.Range(-1.2f, 0f)), Snow, 1.5f, 1.5f);
+                    Crumb(rider.position + new Vector3(Random.Range(-1f, 1f), Random.Range(1.6f, 3.4f), Random.Range(0.3f, 1.8f)), new Vector3(Random.Range(-0.6f, 0.6f), 0f, Random.Range(-1.2f, 0f)), Snow, 2.2f, 1.5f);
                 break;
             case ObjectType.Rock: Pieces(22, 0.4f, Vector3.one * 0.15f, new Color32(86, 97, 122, 255), new Color32(59, 68, 90, 255)); break;
             case ObjectType.Rail: Burst(60, 4f, sparkColor); break;
-            default: Pieces(24, 0.6f, new Vector3(0.09f, 0.05f, 0.42f), red, Color.white, wood); break; // a barrier, or the side of a ramp
+            case ObjectType.Ramp: Pieces(24, 0.4f, new Vector3(0.09f, 0.05f, 0.42f), wood, bark); break; // its side
+            default: Pieces(24, 0.6f, new Vector3(0.09f, 0.05f, 0.42f), red, Color.white, wood); break; // a barrier
         }
     }
 
