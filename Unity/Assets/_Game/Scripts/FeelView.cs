@@ -4,7 +4,7 @@ using UnityEngine;
 using EventType = Game.Core.EventType;
 
 /// <summary>
-/// Makes the run felt: camera lean, zoom and shake, slow motion after a hit, snow particles, vibration.
+/// Makes the run felt: camera lean, zoom and shake, a short freeze and slow motion after a hit, snow, powder and splinters, vibration.
 /// Amounts are the prototype's, translated to 3D. Also moves the camera close to the rider on the menu pages and back out for a run.
 /// Cosmetic only: the rules never see any of it.
 /// </summary>
@@ -15,8 +15,10 @@ public sealed class FeelView : MonoBehaviour
     [SerializeField] private CinemachineCamera cam;
     [SerializeField] private CinemachineFollow follow;
     [SerializeField] private ParticleSystem snow;
-    [Tooltip("The soft puffs of a landing. They move along with the rider.")]
+    [Tooltip("The soft puffs of a landing or a fall. They move along with the rider.")]
     [SerializeField] private ParticleSystem powder;
+    [Tooltip("What breaks off an obstacle. The pieces fall and lie on the snow for a moment.")]
+    [SerializeField] private ParticleSystem splinters;
     [SerializeField] private GroundView ground;
     [SerializeField] private SpeedFeel speed;
 
@@ -41,11 +43,11 @@ public sealed class FeelView : MonoBehaviour
     public float menuSeconds = 1f;
 
     [Header("Slow motion after a bail or crash")]
-    [SerializeField] private float slowSeconds = 0.25f;
+    [Tooltip("Seconds the picture stands still at the hit, and seconds of slow motion after it.")]
+    [SerializeField] private float freezeSeconds = 0.07f, slowSeconds = 0.25f;
     [SerializeField, Range(0.05f, 1f)] private float slowScale = 0.3f;
 
     [Header("Particles")]
-    [SerializeField] private Color hitColor = new Color(0.23f, 0.29f, 0.35f);
     [SerializeField] private Color sparkColor = new Color(1f, 0.6f, 0.1f);
     [Tooltip("Particles per second while grinding a rail.")]
     [SerializeField] private float sparks = 270f;
@@ -78,6 +80,7 @@ public sealed class FeelView : MonoBehaviour
             lastX = sim.X;
             shake = slowLeft = 0f;
             powder.Clear();
+            splinters.Clear();
             if (runner.Waiting)
             {
                 // Time stands still from here on, so nothing would ease back to the middle.
@@ -95,7 +98,7 @@ public sealed class FeelView : MonoBehaviour
         float real = Time.unscaledDeltaTime;
         slowLeft -= real;
         shake = Mathf.Max(0f, shake - real * 3f);
-        Time.timeScale = runner.Paused ? 0f : slowLeft > 0f ? slowScale : 1f;
+        Time.timeScale = runner.Paused ? 0f : slowLeft > slowSeconds ? 0f : slowLeft > 0f ? slowScale : 1f;
 
         float dt = Time.deltaTime;
         float sideSpeed = dt > 0f ? (float)(sim.X - lastX) / dt : 0f; // slope half-widths per second
@@ -134,11 +137,22 @@ public sealed class FeelView : MonoBehaviour
             case EventType.Launch: Burst(24, 1.5f, Snow); break;
             case EventType.Grind: Burst(30, 2f, sparkColor); shake = 0.25f; Vibration.Play(20); break;
             case EventType.Pop: Burst(24, 1.5f, sparkColor); break;
-            case EventType.Land: Powder(); Vibration.Play(12); break;
-            case EventType.Sloppy: Powder(); shake = 0.35f; Vibration.Play(25); break;
-            case EventType.Bail:
-            case EventType.Crash: Burst(90, 4f, hitColor); shake = 1f; slowLeft = slowSeconds; Vibration.Play(70); break;
+            case EventType.Land: Powder(Impact); Vibration.Play(12); break;
+            case EventType.Sloppy: Powder(Impact); shake = 0.35f; Vibration.Play(25); break;
+            case EventType.Bail: Powder(1.4f); Hit(); break;
+            case EventType.Crash:
+                Powder(1.4f, 1.5f);
+                Break(e.What);
+                Hit();
+                break;
         }
+    }
+
+    private void Hit()
+    {
+        shake = 1f;
+        slowLeft = freezeSeconds + slowSeconds;
+        Vibration.Play(70);
     }
 
     private Color Snow => Color.Lerp(ground.Look.spray, Color.white, 0.6f); // the crumbs have light and shade of their own
@@ -152,15 +166,17 @@ public sealed class FeelView : MonoBehaviour
         }
     }
 
-    /// <summary>A landing: a messy cloud around and behind the board, larger after more time in the air. A larger one is wider, not higher, or it would hide the rider.</summary>
-    private void Powder()
+    /// <summary>How hard a landing is: 1 after a good jump from a medium ramp, most after one from a large ramp.</summary>
+    private float Impact => Mathf.Clamp((float)airtime / 1.4f, 0.5f, 1.8f);
+
+    /// <summary>A messy cloud around and behind the board, or that many metres further ahead. A larger one is wider, not higher, or it would hide the rider.</summary>
+    private void Powder(float size, float ahead = 0f)
     {
-        float size = Mathf.Clamp((float)airtime / 1.4f, 0.5f, 1.8f); // 1 after a good jump from a medium ramp, most after one from a large ramp
-        for (int i = 0; i < 28 * size; i++)
+        for (int i = 0; i < 14 * size; i++)
             powder.Emit(new ParticleSystem.EmitParams
             {
                 // Place and speed are measured from the rider.
-                position = new Vector3(Random.Range(-0.7f, 0.7f), 0.15f, Random.Range(-1.2f, 0.3f)),
+                position = new Vector3(Random.Range(-0.7f, 0.7f), 0.15f, ahead + Random.Range(-1.2f, 0.3f)),
                 velocity = new Vector3(Random.Range(-5f, 5f) * size, Random.Range(0.3f, 2f), Random.Range(-3.5f, 0.5f)),
                 startColor = new Color(Random.value, 0f, 0f, 0.85f), // red: which shape, see Powder.shader
                 startSize = Random.Range(0.7f, 1.5f) * (0.7f + 0.3f * size),
@@ -168,17 +184,52 @@ public sealed class FeelView : MonoBehaviour
             }, 1);
     }
 
+    /// <summary>What a crash breaks off: pieces in the colours of the models (art/props.py).</summary>
+    private void Break(ObjectType what)
+    {
+        Color bark = new Color32(116, 80, 58, 255), pine = new Color32(31, 122, 92, 255), wood = new Color32(168, 117, 74, 255), red = new Color32(234, 59, 82, 255);
+        switch (what)
+        {
+            case ObjectType.Tree:
+                Pieces(12, 0.6f, new Vector3(0.06f, 0.06f, 0.4f), bark);
+                Pieces(12, 1.6f, new Vector3(0.18f, 0.05f, 0.26f), pine);
+                for (int i = 0; i < 70; i++) // the snow on its branches comes down
+                    Crumb(rider.position + new Vector3(Random.Range(-1f, 1f), Random.Range(1.6f, 3.4f), Random.Range(0.3f, 1.8f)), new Vector3(Random.Range(-0.6f, 0.6f), 0f, Random.Range(-1.2f, 0f)), Snow, 1.5f, 1.5f);
+                break;
+            case ObjectType.Rock: Pieces(22, 0.4f, Vector3.one * 0.15f, new Color32(86, 97, 122, 255), new Color32(59, 68, 90, 255)); break;
+            case ObjectType.Rail: Burst(60, 4f, sparkColor); break;
+            default: Pieces(24, 0.6f, new Vector3(0.09f, 0.05f, 0.42f), red, Color.white, wood); break; // a barrier, or the side of a ramp
+        }
+    }
+
+    private void Pieces(int count, float height, Vector3 size, params Color[] colours)
+    {
+        for (int i = 0; i < count; i++)
+            splinters.Emit(new ParticleSystem.EmitParams
+            {
+                position = rider.position + new Vector3(0f, height, TrackView.BoardNose) + Random.insideUnitSphere * 0.35f,
+                velocity = new Vector3(Random.Range(-4.5f, 4.5f), Random.Range(1.5f, 5.5f), Random.Range(-3f, 2.5f)),
+                rotation3D = new Vector3(Random.Range(0f, 360f), Random.Range(0f, 360f), Random.Range(0f, 360f)),
+                startSize3D = size * Random.Range(0.6f, 1.3f),
+                startColor = colours[i % colours.Length],
+                startLifetime = Random.Range(1.1f, 1.6f),
+            }, 1);
+    }
+
     /// <summary>One crumb at the board. It keeps most of the rider's speed, or it would be out of the picture at once.</summary>
     private void Emit(Vector3 velocity, Color color, float longer = 1f)
     {
         velocity.z += (float)runner.Sim.Speed * 0.8f;
+        Crumb(rider.position + new Vector3(Random.Range(-0.2f, 0.2f), 0.05f, Random.Range(-0.6f, 0.2f)), velocity, color, longer);
+    }
+
+    private void Crumb(Vector3 at, Vector3 velocity, Color color, float longer, float larger = 1f) =>
         snow.Emit(new ParticleSystem.EmitParams
         {
-            position = rider.position + new Vector3(Random.Range(-0.2f, 0.2f), 0.05f, Random.Range(-0.6f, 0.2f)),
+            position = at,
             velocity = velocity,
             startColor = color,
-            startSize = Mathf.Lerp(0.05f, 0.24f, Mathf.Pow(Random.value, 2.5f)), // a few large ones among many crumbs
+            startSize = Mathf.Lerp(0.05f, 0.24f, Mathf.Pow(Random.value, 2.5f)) * larger, // a few large ones among many crumbs
             startLifetime = Random.Range(0.3f, 0.6f) * longer,
         }, 1);
-    }
 }
