@@ -337,7 +337,7 @@ public sealed class Playground : MonoBehaviour
             foreach (Light sun in suns) sun.shadows = v == 0f ? LightShadows.None : LightShadows.Soft;
             if (v > 0f) quality.mainLightShadowmapResolution = (int)v;
         }, v => v == 0f ? "off" : $"{v}");
-        Add("Shadows up to", new[] { 50f, 100f, 150f }, () => quality.shadowDistance, v => quality.shadowDistance = v, v => $"{v} m");
+        Add("Shadows up to", new[] { 50f, 100f, 200f, 320f }, () => quality.shadowDistance, v => quality.shadowDistance = v, v => $"{v} m");
         Add("Smooth edges", new[] { 1f, 2f, 4f }, () => quality.msaaSampleCount, v => quality.msaaSampleCount = (int)v, v => v == 1f ? "off" : $"{v}x"); // samples per pixel at an edge
         Add("Resolution", new[] { 0.6f, 0.8f, 1f }, () => quality.renderScale, v => quality.renderScale = v, v => $"{v * 100f:0} %");
         Add("Wider when fast", new[] { 0f, 1f }, () => speedFeel.strength.view, v => speedFeel.strength.view = v, v => v == 0f ? "off" : $"{v * 100f:0} %");

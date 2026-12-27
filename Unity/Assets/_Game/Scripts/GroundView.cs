@@ -23,7 +23,7 @@ public sealed class GroundView : MonoBehaviour
     [Tooltip("Mountains and clouds. They go along with the rider.")]
     [SerializeField] private Transform far;
     [Tooltip("Metres from the camera at which the fog has hidden everything.")]
-    [SerializeField, Range(100f, 300f)] private float sight = 210f;
+    [SerializeField, Range(100f, 300f)] private float sight = 180f;
     [SerializeField] private CinemachineCamera cam;
 
     private const float Stretch = 200f;     // metres of one Beside.prefab

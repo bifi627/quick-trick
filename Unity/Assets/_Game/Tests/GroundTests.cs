@@ -3,6 +3,8 @@ using System.Linq;
 using Game.Core;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -106,6 +108,8 @@ public sealed class GroundTests
         }
         Assert.That(appeared, Is.GreaterThan(20));
         Assert.That(cam.farClipPlane, Is.GreaterThan(RenderSettings.fogEndDistance), "and the camera draws that far");
+        var quality = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+        Assert.That(Mathf.Min(quality.shadowDistance, cam.farClipPlane) * (1f - quality.cascadeBorder), Is.GreaterThan(RenderSettings.fogEndDistance - 1f), "shadows are full until there");
     }
 
     [UnityTest]

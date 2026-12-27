@@ -1,6 +1,7 @@
 using System;
 using Game.Core;
 using UnityEngine;
+using UnityEngine.Rendering;
 using EventType = Game.Core.EventType;
 using Random = UnityEngine.Random;
 
@@ -58,7 +59,8 @@ public sealed class SpeedFeel : MonoBehaviour
     private void Awake()
     {
         poles = new GameObject("Poles").transform;
-        for (int i = 0; i < PolesPerSide * 2; i++) Instantiate(pole, poles);
+        for (int i = 0; i < PolesPerSide * 2; i++)
+            Instantiate(pole, poles).shadowCastingMode = ShadowCastingMode.Off; // a line thinner than a pixel from 30 m on: it came and went in dashes
     }
 
     // LateUpdate: after GameRunner.Update has stepped the rules this frame.
