@@ -205,6 +205,18 @@ public sealed class RiderPoseTests
     }
 
     [UnityTest]
+    public IEnumerator A_quest_that_ends_in_the_middle_of_a_fall_lets_the_rider_get_up()
+    {
+        yield return LandWith(Trick.Flip, 0.5);
+        yield return LandWith(Trick.Flip, 0.5, finishAt: runner.Sim.Distance + 5);
+        while (runner.Sim.State != RiderState.Over) yield return new WaitForEndOfFrame();
+        Assert.That(FeetOffTheBoard(), Is.GreaterThan(0.3f), "still falling at the end");
+        yield return Wait(1.2f);
+        Assert.That(figure.up.y, Is.GreaterThan(0.99f));
+        Assert.That(FeetOffTheBoard(), Is.LessThan(0.01f));
+    }
+
+    [UnityTest]
     public IEnumerator A_ramp_in_the_middle_of_a_fall_puts_the_rider_back_on_the_board_without_a_snap()
     {
         yield return LandWith(Trick.Flip, 0.5);
@@ -234,9 +246,9 @@ public sealed class RiderPoseTests
     }
 
     /// <summary>One jump with one trick, which the landing cuts at the given share. Returns with the first frame on the ground drawn.</summary>
-    private IEnumerator LandWith(Trick trick, double share, System.Action inTheAir = null, int hearts = 3, double air = 1.4, params TrackObject[] more)
+    private IEnumerator LandWith(Trick trick, double share, System.Action inTheAir = null, int hearts = 3, double air = 1.4, double finishAt = double.PositiveInfinity, params TrackObject[] more)
     {
-        yield return Play(more.Prepend(new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: air)).ToArray(), hearts);
+        yield return Play(more.Prepend(new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: air)).ToArray(), hearts, finishAt);
         while (runner.Sim.State != RiderState.Air) yield return new WaitForEndOfFrame();
         while (runner.Sim.AirTotal - runner.Sim.AirElapsed > share * runner.Config.Def(trick).Duration) yield return new WaitForEndOfFrame();
         runner.Sim.QueueTrick(trick);
@@ -247,10 +259,10 @@ public sealed class RiderPoseTests
         }
     }
 
-    private IEnumerator Play(TrackObject[] track, int hearts = 3)
+    private IEnumerator Play(TrackObject[] track, int hearts = 3, double finishAt = double.PositiveInfinity)
     {
         yield return Load();
-        runner.StartTrial(new FixedTrack(track), new GameConfig { Hearts = hearts }, new RunRules(), 0, 0);
+        runner.StartTrial(new FixedTrack(track), new GameConfig { Hearts = hearts }, new RunRules(finishAt), 0, 0);
     }
 
     /// <summary>Metres from the board to where the feet stand.</summary>

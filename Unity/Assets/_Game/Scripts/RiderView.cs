@@ -241,7 +241,7 @@ public sealed class RiderView : MonoBehaviour
     }
 
     private bool Falling => reaction == Reaction.Bail || reaction == Reaction.Crash;
-    private bool StaysDown => shownRun.State == RiderState.Over;
+    private bool StaysDown => shownRun.State == RiderState.Over && shownRun.Hearts <= 0; // not when a quest ends in a fall
 
     /// <summary>0 before the first of two moments and 1 after the second, with a soft start and end.</summary>
     private static float Ease(float t, float from, float to) => Mathf.SmoothStep(0f, 1f, (t - from) / (to - from));
