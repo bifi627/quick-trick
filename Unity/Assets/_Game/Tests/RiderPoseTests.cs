@@ -137,6 +137,19 @@ public sealed class RiderPoseTests
     }
 
     [UnityTest]
+    public IEnumerator The_board_comes_off_from_where_it_was_whichever_step_of_a_frame_the_landing_is([Values(1.4, 1.41, 1.42, 1.43)] double air)
+    {
+        Vector3 Seen() => body.parent.InverseTransformPoint(board.position);
+        Vector3 before = Vector3.zero;
+        yield return LandWith(Trick.Flip, 0.5, () =>
+        {
+            if (runner.Sim.State == RiderState.Air) before = Seen();
+        }, air: air);
+        Assert.That(before.y, Is.GreaterThan(1f), "overhead");
+        Assert.That(Vector3.Distance(before, Seen()), Is.LessThan(0.3f), "no snap at touchdown");
+    }
+
+    [UnityTest]
     public IEnumerator A_clean_landing_is_taken_deep_and_ridden_out_low_with_the_arms_out()
     {
         yield return LandWith(Trick.SpinRight, 1.02);
@@ -221,9 +234,9 @@ public sealed class RiderPoseTests
     }
 
     /// <summary>One jump with one trick, which the landing cuts at the given share. Returns with the first frame on the ground drawn.</summary>
-    private IEnumerator LandWith(Trick trick, double share, System.Action inTheAir = null, int hearts = 3, params TrackObject[] more)
+    private IEnumerator LandWith(Trick trick, double share, System.Action inTheAir = null, int hearts = 3, double air = 1.4, params TrackObject[] more)
     {
-        yield return Play(more.Prepend(new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: 1.4)).ToArray(), hearts);
+        yield return Play(more.Prepend(new TrackObject(ObjectType.Ramp, 0, 20, 0.19, air: air)).ToArray(), hearts);
         while (runner.Sim.State != RiderState.Air) yield return new WaitForEndOfFrame();
         while (runner.Sim.AirTotal - runner.Sim.AirElapsed > share * runner.Config.Def(trick).Duration) yield return new WaitForEndOfFrame();
         runner.Sim.QueueTrick(trick);

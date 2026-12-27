@@ -150,8 +150,8 @@ public sealed class RiderView : MonoBehaviour
     private Vector3 lastPosition;
     private Quaternion shownTurn;   // body and figure together, as last drawn
     private Quaternion cutTurn;     // the turn a landing cut short
-    private Vector3 cutBoardAt;     // where the board was then, seen from the rider
-    private Quaternion cutBoardTurn;
+    private Vector3 shownBoardAt, cutBoardAt; // the same for the board, seen from the rider
+    private Quaternion shownBoardTurn, cutBoardTurn;
     private float loose;            // how much the board is on its own way: 1 in a fall, 0 under the feet
     private float drop;             // metres the figure is down in the snow, or up in the jump back onto the board
 
@@ -210,6 +210,8 @@ public sealed class RiderView : MonoBehaviour
         rider.rotation = Quaternion.Euler(tilt.x, 0f, 0f) * Quaternion.Euler(0f, tilt.y, tilt.z) * Quaternion.Euler(0f, faceDegrees * Facing, 0f);
         StayOutOfTheSnow(sim);
         PlaceBoard();
+        shownBoardAt = rider.InverseTransformPoint(Board.position);
+        shownBoardTurn = Quaternion.Inverse(rider.rotation) * Board.rotation;
 
         if (sim.Invulnerable <= 0) wasHit = false;
         bool hide = wasHit && !Falling && sim.State == RiderState.Ground
@@ -234,8 +236,8 @@ public sealed class RiderView : MonoBehaviour
         }
         reactionTime = 0f;
         cutTurn = shownTurn;
-        cutBoardAt = rider.InverseTransformPoint(Board.position);
-        cutBoardTurn = Quaternion.Inverse(rider.rotation) * Board.rotation;
+        cutBoardAt = shownBoardAt;
+        cutBoardTurn = shownBoardTurn;
     }
 
     private bool Falling => reaction == Reaction.Bail || reaction == Reaction.Crash;
