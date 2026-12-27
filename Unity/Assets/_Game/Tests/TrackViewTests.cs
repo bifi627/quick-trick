@@ -59,6 +59,8 @@ public sealed class TrackViewTests
         while (!runner.Sim.Events.Any(e => e.Type == Game.Core.EventType.Coin)) { Assert.That(Flying(), Is.Empty); yield return null; }
         yield return new WaitForEndOfFrame();
         Assert.That(Quaternion.Angle(before, Visible("coin").Single().transform.rotation), Is.GreaterThan(5f), "the other one turns on the track");
+        ParticleSystem diamonds = GameObject.Find("/Diamonds").GetComponent<ParticleSystem>();
+        Assert.That(diamonds.particleCount, Is.EqualTo(8), "diamonds burst from the collected one");
         Vector2 last = Vector2.zero;
         int frames = 0;
         bool bumped = false;
@@ -75,6 +77,7 @@ public sealed class TrackViewTests
         Assert.That(1f - last.y, Is.InRange(box.yMin / all.height - 0.03f, box.yMax / all.height + 0.03f), "at the height of the score");
         Assert.That(last.x, Is.EqualTo(0.5f).Within(0.08f));
         Assert.That(bumped);
+        Assert.That(diamonds.particleCount, Is.Zero, "and are gone by then");
         Assert.That(runner.Sim.Distance, Is.GreaterThan(20 + config.DespawnBehind), "the rules have dropped the other one");
         Assert.That(Visible("coin").Single().transform.position.x, Is.EqualTo(0.6f * runner.SlopeHalfWidth).Within(0.01f), "but it stays where it is");
         while (runner.Sim.Distance < 33) yield return null;
