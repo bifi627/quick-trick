@@ -17,7 +17,8 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #pause { position: absolute; top: 110px; right: 36px; background-image: url("Pause.png"); } /* where the menu pages have their cog */
 #numbers { position: absolute; top: 258px; right: 48px; min-width: 220px; padding: 12px 24px; border-radius: 24px; background-color: rgba(20, 28, 42, 0.4); }
 #numbers Label { font-size: 48px; -unity-text-align: middle-right; }
-#numbers #multiplier { font-size: 64px; color: rgb(255, 210, 70); }
+#numbers #multiplier { transition: scale 0.09s; }
+#numbers #multiplier.bump { scale: 1.5 1.5; }
 /* Hud sets how high it is. */
 #steer-line { position: absolute; left: 0; right: 0; height: 16px; translate: 0 50%; flex-direction: row; justify-content: space-between; }
 .steer-mark { width: 72px; background-color: rgb(20, 28, 42); border-width: 3px; border-color: white; } /* two colours: shows on snow and beside it */
@@ -36,6 +37,7 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 /* Stands before snow, sky and trees alike, so it brings its own dark edge. */
 #popup { position: absolute; top: 768px; left: 0; right: 0; font-size: 96px; -unity-text-align: middle-center; -unity-text-outline-width: 6px; -unity-text-outline-color: rgb(20, 28, 42); opacity: 0; scale: 0.8 0.8; transition: opacity 0.12s, scale 0.12s; }
 #popup.show { opacity: 1; scale: 1 1; }
+#popup.show.bump { scale: 1.3 1.3; }
 #popup.good { color: rgb(120, 240, 140); }
 #popup.bad { color: rgb(255, 110, 100); }
 

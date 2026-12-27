@@ -19,7 +19,7 @@ public sealed class Hud : MonoBehaviour
     private VisualElement hearts, goals, goalRows, prompt, finger;
     private Simulation shownRun;
     private float popupLeft;
-    private IVisualElementScheduledItem unbump;
+    private IVisualElementScheduledItem unbumpScore, unbumpMultiplier, unbumpPopup;
     private int shownGrind;
     private int shownMultiplier;
     private float holdLeft; // seconds the current word is safe from the grind count
@@ -50,6 +50,9 @@ public sealed class Hud : MonoBehaviour
         // Assigning the same text again costs nothing: UI Toolkit only redraws on a change.
         score.text = ((long)sim.Score).ToString();
         multiplier.text = "x" + sim.Multiplier;
+        multiplier.style.fontSize = 56 + 8 * sim.Multiplier;
+        multiplier.style.color = TrickView.Steps[Mathf.Min(sim.Multiplier, TrickView.Steps.Length) - 1];
+        if (sim.Multiplier > shownMultiplier) Bump(multiplier, ref unbumpMultiplier);
         time.text = $"{(int)sim.Time / 60}:{(int)sim.Time % 60:00}";
         distance.Say("metres", (int)sim.Distance);
         for (int i = 0; i < hearts.childCount; i++) hearts[i].EnableInClassList("lost", i >= sim.Hearts);
@@ -78,9 +81,15 @@ public sealed class Hud : MonoBehaviour
     /// <summary>A coin has arrived.</summary>
     public void BumpScore()
     {
-        score.AddToClassList("bump");
-        unbump ??= score.schedule.Execute(() => score.RemoveFromClassList("bump"));
-        unbump.ExecuteLater(90); // one pulse per coin; when they come faster than that it stays large, and does not flicker
+        Bump(score, ref unbumpScore);
+    }
+
+    /// <summary>One pulse. When they come faster than that it stays large, and does not flicker.</summary>
+    private static void Bump(Label label, ref IVisualElementScheduledItem end)
+    {
+        label.AddToClassList("bump");
+        end ??= label.schedule.Execute(() => label.RemoveFromClassList("bump"));
+        end.ExecuteLater(90);
     }
 
     /// <summary>A goal with its progress: a plain count beside the icon of its kind, any other as a sentence.</summary>
@@ -171,7 +180,7 @@ public sealed class Hud : MonoBehaviour
         {
             // Coming down on a ramp near its lip lands and launches in one step: how the landing went matters more.
             case EventType.Launch when e.Quality == HitQuality.Perfect && !shownRun.Events.Exists(IsLanding): Pop("pop-perfect", "good"); break;
-            case EventType.Trick: Pop(Name(e.Trick), null); break;
+            case EventType.Trick: Pop(Name(e.Trick), null); Bump(popup, ref unbumpPopup); break; // a second trick in a row is seen to be a new one
             case EventType.Land when e.Score > 0: Pop("pop-clean", "good", e.Score); break;
             case EventType.Line: Pop("pop-line", "good", e.Score); break;
             case EventType.Sloppy: Pop("pop-sloppy", "bad"); break;
