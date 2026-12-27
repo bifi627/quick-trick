@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
-/// <summary>Plays the real scene through a jump that ends in a bail and checks camera, snow, landing tone and slow motion. Then the powder of a clean and a sloppy landing.</summary>
+/// <summary>Plays the real scene through a jump that ends in a bail and checks camera, snow, landing tone and slow motion. Then the powder of a landing.</summary>
 public sealed class FeelTests
 {
     [TearDown]
@@ -54,21 +54,14 @@ public sealed class FeelTests
     }
 
     [UnityTest]
-    public IEnumerator Powder_flies_in_a_ring_from_a_clean_landing_and_in_a_cloud_from_a_sloppy_one_and_further_after_more_air()
+    public IEnumerator Every_landing_throws_powder_behind_the_rider_and_more_of_it_after_more_air()
     {
-        var clean = new Vector3[2][];
-        for (int i = 0; i < 2; i++)
-        {
-            yield return Land(i == 0 ? 0.9 : 1.9, late: false);
-            clean[i] = puffs;
-            Assert.That(puffs.Min(p => new Vector2(p.x, p.z).magnitude), Is.GreaterThan(0.6f), "a ring: the rider in its middle stays visible");
-            Assert.That(puffs.Average(p => p.x), Is.Zero.Within(0.1f), "and even");
-        }
-        Assert.That(clean[1].Max(p => p.x), Is.GreaterThan(1.3f * clean[0].Max(p => p.x)), "more air, larger ring");
-
+        yield return Land(0.9, late: false);
+        int small = puffs.Length;
+        yield return Land(1.9, late: false);
+        Assert.That(puffs.Length, Is.GreaterThan(1.5f * small));
         yield return Land(1.4, late: true);
-        Assert.That(puffs.Min(p => new Vector2(p.x, p.z).magnitude), Is.LessThan(0.6f), "a cloud, not a ring");
-        Assert.That(puffs.Average(p => p.z), Is.LessThan(-0.3f), "behind the rider, not over the track ahead");
+        yield return Land(0.9, late: false, trick: false);
 
         yield return Land(0.9, late: false);
         yield return Land(0.9, late: false, nextRamp: landedAt + 6);
@@ -83,8 +76,8 @@ public sealed class FeelTests
     private Vector3[] puffs; // measured from the rider
     private double landedAt;
 
-    /// <summary>One jump with a spin, clean or just too late, and the powder a moment after the landing.</summary>
-    private IEnumerator Land(double air, bool late, double nextRamp = 1000)
+    /// <summary>One jump with a spin, clean or just too late, or without a trick, and the powder a moment after the landing.</summary>
+    private IEnumerator Land(double air, bool late, double nextRamp = 1000, bool trick = true)
     {
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         Time.captureDeltaTime = 1f / 60f;
@@ -96,7 +89,7 @@ public sealed class FeelTests
         while (runner.Sim.State != RiderState.Air) yield return new WaitForEndOfFrame();
         double wait = late ? runner.Sim.AirTotal - config.Def(Trick.SpinRight).Duration * 0.85 : 0;
         while (runner.Sim.AirElapsed < wait) yield return new WaitForEndOfFrame();
-        runner.Sim.QueueTrick(Trick.SpinRight);
+        if (trick) runner.Sim.QueueTrick(Trick.SpinRight);
         while (runner.Sim.State == RiderState.Air)
         {
             Assert.That(powder.particleCount, Is.Zero, "nothing before the landing");
@@ -109,5 +102,6 @@ public sealed class FeelTests
         powder.GetParticles(all);
         puffs = all.Select(p => p.position).ToArray();
         Assert.That(puffs, Is.Not.Empty);
+        Assert.That(puffs.Average(p => p.z), Is.LessThan(0f), "behind the rider, not over the track ahead");
     }
 }

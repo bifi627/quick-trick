@@ -134,12 +134,8 @@ public sealed class FeelView : MonoBehaviour
             case EventType.Launch: Burst(24, 1.5f, Snow); break;
             case EventType.Grind: Burst(30, 2f, sparkColor); shake = 0.25f; Vibration.Play(20); break;
             case EventType.Pop: Burst(24, 1.5f, sparkColor); break;
-            case EventType.Land:
-                if (e.Score > 0) Crown(Impact);
-                else Burst(Mathf.RoundToInt(36 * Impact), 3f * Impact, Snow);
-                Vibration.Play(12);
-                break;
-            case EventType.Sloppy: Cloud(Impact); shake = 0.35f; Vibration.Play(25); break;
+            case EventType.Land: Powder(); Vibration.Play(12); break;
+            case EventType.Sloppy: Powder(); shake = 0.35f; Vibration.Play(25); break;
             case EventType.Bail:
             case EventType.Crash: Burst(90, 4f, hitColor); shake = 1f; slowLeft = slowSeconds; Vibration.Play(70); break;
         }
@@ -156,41 +152,21 @@ public sealed class FeelView : MonoBehaviour
         }
     }
 
-    /// <summary>How hard a landing is: 1 after a good jump from a medium ramp, most after one from a large ramp.</summary>
-    private float Impact => Mathf.Clamp((float)airtime / 1.4f, 0.5f, 1.8f);
-
-    /// <summary>A clean landing: powder in an even ring that runs outwards.</summary>
-    private void Crown(float size)
+    /// <summary>A landing: a messy cloud around and behind the board, larger after more time in the air. A larger one is wider, not higher, or it would hide the rider.</summary>
+    private void Powder()
     {
-        const int Puffs = 40;
-        for (int i = 0; i < Puffs; i++)
-        {
-            float turn = i * 2f * Mathf.PI / Puffs;
-            Vector3 way = new Vector3(Mathf.Sin(turn), 0f, Mathf.Cos(turn));
-            float ahead = Mathf.Max(0f, way.z); // smaller there, because the player looks that way
-            Puff(way * 0.5f, way * (7f * size) + Vector3.up * Random.Range(0.5f, 1.1f) * size, Random.Range(0.9f, 1.3f) * (0.4f + 0.6f * size) * (1f - 0.4f * ahead), Random.Range(0.4f, 0.5f), 0.9f - 0.3f * ahead);
-        }
-    }
-
-    /// <summary>A sloppy landing: a messy cloud around and behind the board. A larger one is wider, not higher, or it would hide the rider.</summary>
-    private void Cloud(float size)
-    {
+        float size = Mathf.Clamp((float)airtime / 1.4f, 0.5f, 1.8f); // 1 after a good jump from a medium ramp, most after one from a large ramp
         for (int i = 0; i < 28 * size; i++)
-            Puff(new Vector3(Random.Range(-0.7f, 0.7f), 0f, Random.Range(-1.2f, 0.3f)),
-                new Vector3(Random.Range(-5f, 5f) * size, Random.Range(0.3f, 2f), Random.Range(-3.5f, 0.5f)),
-                Random.Range(0.7f, 1.5f) * (0.7f + 0.3f * size), Random.Range(0.4f, 0.8f), 0.85f);
+            powder.Emit(new ParticleSystem.EmitParams
+            {
+                // Place and speed are measured from the rider.
+                position = new Vector3(Random.Range(-0.7f, 0.7f), 0.15f, Random.Range(-1.2f, 0.3f)),
+                velocity = new Vector3(Random.Range(-5f, 5f) * size, Random.Range(0.3f, 2f), Random.Range(-3.5f, 0.5f)),
+                startColor = new Color(Random.value, 0f, 0f, 0.85f), // red: which shape, see Powder.shader
+                startSize = Random.Range(0.7f, 1.5f) * (0.7f + 0.3f * size),
+                startLifetime = Random.Range(0.4f, 0.8f),
+            }, 1);
     }
-
-    /// <summary>One puff of powder. Place and speed are measured from the rider.</summary>
-    private void Puff(Vector3 at, Vector3 velocity, float size, float seconds, float strength) =>
-        powder.Emit(new ParticleSystem.EmitParams
-        {
-            position = at + Vector3.up * 0.15f,
-            velocity = velocity,
-            startColor = new Color(Random.value, 0f, 0f, strength), // red: which shape, see Powder.shader
-            startSize = size,
-            startLifetime = seconds,
-        }, 1);
 
     /// <summary>One crumb at the board. It keeps most of the rider's speed, or it would be out of the picture at once.</summary>
     private void Emit(Vector3 velocity, Color color, float longer = 1f)
