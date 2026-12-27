@@ -488,19 +488,19 @@ public sealed class GameRunner : MonoBehaviour
 
     /// <summary>
     /// The body's turn for the running trick: a lean and a part turn and back for Grab, a full turn for Spin and Flip.
-    /// A Spin starts slowly, whips round and slows down again for the landing.
+    /// Both start slowly, are fastest in the middle and slow down again for the landing, the Spin more than the Flip.
     /// </summary>
     private Quaternion Pose()
     {
         if (Sim.CurrentTrick is not Trick trick) return Quaternion.identity;
         float p = (float)Sim.TrickProgress;
-        float whip = 360f * Mathf.Lerp(p, Mathf.SmoothStep(0f, 1f, p), 0.8f);
+        float Turn(float ease) => 360f * Mathf.Lerp(p, Mathf.SmoothStep(0f, 1f, p), ease);
         switch (trick)
         {
             case Trick.Grab: return Quaternion.Euler(0f, Mathf.Sin(p * Mathf.PI) * grabTurn, Mathf.Sin(p * Mathf.PI) * grabLean);
-            case Trick.SpinLeft: return Quaternion.Euler(0f, -whip, 0f);
-            case Trick.SpinRight: return Quaternion.Euler(0f, whip, 0f);
-            default: return Quaternion.Euler(-360f * p, 0f, 0f);
+            case Trick.SpinLeft: return Quaternion.Euler(0f, -Turn(0.8f), 0f);
+            case Trick.SpinRight: return Quaternion.Euler(0f, Turn(0.8f), 0f);
+            default: return Quaternion.Euler(-Turn(0.4f), 0f, 0f);
         }
     }
 
