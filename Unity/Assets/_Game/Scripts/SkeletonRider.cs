@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Puts a figure with a skeleton into the poses of <see cref="RiderView"/>, which turns four joints: hips, torso and two arms. The bones follow them.
-/// The feet stand in the bindings, wherever the board is, and the knees bend to fit. A hand that holds the board does the same with the elbow. So the figure may have any size and proportions.
+/// The feet stand in the bindings, wherever the board is, and the knees bend to fit. In a fall they are off it. A hand that holds the board does the same with the elbow. So the figure may have any size and proportions.
 /// Sits on a parent of the model, under the figure of the rider: turned like the joints, at the height of the board's underside.
 /// </summary>
 [DefaultExecutionOrder(10)] // after RiderView has turned the joints
@@ -154,8 +154,8 @@ public sealed class SkeletonRider : MonoBehaviour
     private void Place(Leg leg)
     {
         // The figure stands sideways on the board, a quarter turn from its nose.
-        Quaternion foot = Quaternion.Inverse(transform.rotation) * rider.Board.rotation * Quaternion.Euler(0f, 90f, 0f);
-        Vector3 ankle = Seen(rider.Board.position - transform.position) + foot * leg.Ankle;
+        Quaternion foot = Quaternion.Inverse(transform.rotation) * rider.Feet.rotation * Quaternion.Euler(0f, 90f, 0f);
+        Vector3 ankle = Seen(rider.Feet.position - transform.position) + foot * (leg.Ankle + (leg == front ? rider.Step : -rider.Step));
         Vector3 hip = Seen(leg.Thigh.At.position - transform.position), way = ankle - hip;
         float bend = Bend(way.magnitude, leg.ThighLength, leg.ShinLength);
         Quaternion along = Quaternion.FromToRotation(Vector3.down, way);
