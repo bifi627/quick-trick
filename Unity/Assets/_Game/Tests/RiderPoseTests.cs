@@ -31,7 +31,7 @@ public sealed class RiderPoseTests
         Assert.That(Mathf.Abs(spinHands), Is.LessThan(0.3f), "spin: arms level");
         Assert.That(spinUp, Is.GreaterThan(0.9f), "spin: upright");
         Assert.That(flipUp, Is.LessThan(-0.5f), "flip: upside down half way through");
-        Assert.That(spinHeight, Is.GreaterThan(grabHeight + 0.3f).And.GreaterThan(flipHeight + 0.3f), "spin stands tall, the others are tucked");
+        Assert.That(Mathf.Min(spinHeight, flipHeight), Is.GreaterThan(grabHeight + 0.3f), "the grab is bent, the others are tall");
     }
 
     [UnityTest]
@@ -48,6 +48,22 @@ public sealed class RiderPoseTests
         Assert.That(Mathf.Abs(Ahead()), Is.LessThan(10f));
         Assert.That(Mathf.Abs(Turned()), Is.LessThan(20f), "nearly round before the end"); // evenly up to 25
         Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.GreaterThan(0.9f), "arms open");
+    }
+
+    [UnityTest]
+    public IEnumerator The_flip_pushes_off_and_turns_over_stretched_with_the_arms_out()
+    {
+        yield return PlayTo(Trick.Flip, 0.12);
+        float pushed = Height();
+        Assert.That(Over(), Is.InRange(5f, 36f), "turns slowly at first"); // evenly it would be about 40
+        while (runner.Sim.TrickProgress < 0.5) yield return new WaitForEndOfFrame();
+        Assert.That(Over(), Is.GreaterThan(170f), "upside down half way");
+        float stretched = Height();
+        Assert.That(stretched, Is.GreaterThan(pushed + 0.2f), "long");
+        Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.GreaterThan(0.9f), "arms out");
+        while (runner.Sim.TrickProgress < 0.97) yield return new WaitForEndOfFrame();
+        Assert.That(Over(), Is.LessThan(8f), "on the feet again before the landing"); // evenly it would be about 10
+        Assert.That(Height(), Is.LessThan(stretched - 0.1f), "with bent knees");
     }
 
     [UnityTest]
@@ -151,6 +167,9 @@ public sealed class RiderPoseTests
 
     /// <summary>Degrees the whole rider is turned to the right of the way they go.</summary>
     private float Turned() => Mathf.DeltaAngle(0f, body.localEulerAngles.y);
+
+    /// <summary>Degrees the whole rider is turned away from standing upright on the way they go.</summary>
+    private float Over() => Quaternion.Angle(Quaternion.identity, body.localRotation);
 
     /// <summary>Degrees the board points up under the rider.</summary>
     private float NoseUp() => -Mathf.DeltaAngle(0f, board.localEulerAngles.x);

@@ -85,15 +85,18 @@ public sealed class RiderView : MonoBehaviour
     private static readonly Pose WindUp = new Pose(0.55f, 20f, 70f, 70f, 10f) { Twist = -35f };
     private static readonly Pose Spin = new Pose(0.1f, 5f, 20f, 20f, 25f) { Twist = 45f, Elbow = 90f };
     private static readonly Pose Open = new Pose(0.35f, 10f, 95f, 95f);
-    private static readonly Pose Flip = new Pose(1f, 75f, 10f, 10f, 70f);   // tucked into a ball
+    // A stretched flip: down to push off, then the whole body long with the arms out, then as after a spin.
+    private static readonly Pose PushOff = new Pose(0.7f, 30f, 25f, 25f);
+    private static readonly Pose Flip = new Pose(0f, -28f, 115f, 115f);
     private static readonly Pose Grind = new Pose(0.6f, 15f, 95f, 95f);      // low, arms out for balance
     private static readonly Pose Absorb = new Pose(0.9f, 35f, 70f, 70f);
     private static readonly Pose Cheer = new Pose(0.1f, 0f, 160f, 160f);
     private static readonly Pose Fall = new Pose(0.2f, -10f, 130f, 150f);
 
     // Shares of a trick: until its pose is reached, and from where the rider leaves it again, so that two in a row are two.
-    private const float FlipReached = 0.25f, GrabReached = 0.35f, GrabLetsGo = 0.75f;
+    private const float GrabReached = 0.35f, GrabLetsGo = 0.75f;
     private const float WoundUp = 0.15f, SpinFrom = 0.12f, SpinReached = 0.35f, SpinOpens = 0.7f;
+    private const float PushedOff = 0.12f, FlipReached = 0.35f, FlipEnds = 0.75f;
 
     private enum Reaction { None, Cheer, Wobble, Fall }
 
@@ -212,7 +215,7 @@ public sealed class RiderView : MonoBehaviour
         switch (trick)
         {
             case Trick.Grab: return Toward(Toward(before, Grab, 0f, GrabReached), Float, GrabLetsGo, 1f);
-            case Trick.Flip: return Toward(before, Flip, 0f, FlipReached);
+            case Trick.Flip: return Toward(Toward(Toward(before, PushOff, 0f, PushedOff), Flip, PushedOff, FlipReached), Open, FlipEnds, 1f);
         }
         Pose windUp = WindUp, spin = Spin;
         if (trick == Trick.SpinLeft)
