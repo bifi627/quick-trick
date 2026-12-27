@@ -31,23 +31,49 @@ public sealed class PlaygroundTests
         VisualElement root = playground.GetComponent<UIDocument>().rootVisualElement;
         Button Named(string label) => root.Query<Button>().Where(b => b.text.StartsWith(label + ": ")).First();
         Assert.That(Shown("Rider look"), Is.EqualTo(new[] { "man" }), "starts with what the game has");
-        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest", "forest" }), "on both stretches of scenery and the one behind the rider");
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest", "forest", "forest" }), "on all three stretches of scenery and the one behind the rider");
         Assert.That(Shown("Light and sky"), Is.EqualTo(new[] { "Day" }));
         Assert.That(Named("Smooth edges").text, Is.EqualTo("Smooth edges: 4x"), "read from the game's own settings");
 
         Press(Named("Forest"));
         Press(Named("Fog"));
-        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "some trees", "some trees", "some trees" }));
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "some trees", "some trees", "some trees", "some trees" }));
         playground.Compare();
-        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest", "forest" }), "the game as it is");
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest", "forest", "forest" }), "the game as it is");
         Assert.That(RenderSettings.fog);
         Press(Named("Light and sky"));
         playground.Compare();
-        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "some trees", "some trees", "some trees" }), "back to what was chosen");
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "some trees", "some trees", "some trees", "some trees" }), "back to what was chosen");
         Assert.That(Shown("Light and sky"), Is.EqualTo(new[] { "evening" }), "and to what was picked while the game was shown");
         Assert.That(RenderSettings.fog, Is.False);
+        Slider fog = root.Query<Slider>().Where(s => s.lowValue == 100f && s.highValue == 300f).First();
+        Assert.That(fog.value, Is.EqualTo(Object.FindAnyObjectByType<GroundView>().Sight), "the slider starts where the game has the fog");
+        Press(root.Query<Button>().Where(b => b.text == "Looks").First());
+        yield return null;
+        yield return null;
+        Assert.That(fog.Q("unity-drag-container").worldBound.width, Is.GreaterThan(root.worldBound.width * 0.7f), "wide enough for a finger");
+        float today = fog.value;
+        Button compare = root.Query<Button>().Where(b => b.text is "Show game" or "Show mine").First(); // pressed: from a button the slider hears of a change later
+        fog.value = 290f;
+        yield return null;
+        Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(290f));
+        Assert.That(runner.Sim.Objects.Max(o => o.Z) - runner.Sim.Distance, Is.GreaterThan(280f), "the track is filled that far here");
+        Press(compare);
+        yield return null;
+        Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(today), "the game as it is");
+        Press(compare);
+        yield return null;
+        Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(290f));
+        Press(compare);
+        fog.value = 150f; // picked while the game as it is is shown
+        yield return null;
+        Press(compare);
+        yield return null;
+        Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(150f));
         playground.ShowGame();
-        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest", "forest" }));
+        yield return null;
+        Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(today));
+        Assert.That(Shown("Forest"), Is.EqualTo(new[] { "forest", "forest", "forest", "forest" }));
 
         Button[] options = root.Query<Button>().Where(b => b.text.Contains(": ")).ToList().ToArray();
         Assert.That(options.Length, Is.GreaterThanOrEqualTo(Object.FindObjectsByType<Variants>().Length + 10));
@@ -310,7 +336,7 @@ public sealed class PlaygroundTests
         Assert.That(runner.Sim.Hearts, Is.EqualTo(3));
 
         playground.Go(130f, 25f); // a new ride: nothing about the crash can be asked after this
-        TrackObject barrier = runner.Sim.Objects.Single(o => o.Type == ObjectType.Barrier);
+        TrackObject barrier = runner.Sim.Objects.First(o => o.Type == ObjectType.Barrier); // the next lap has one too
         Assert.That(barrier.Half * 2 * runner.SlopeHalfWidth, Is.EqualTo(3.6).Within(0.01), "metres: the four pieces are one barrier");
     }
 

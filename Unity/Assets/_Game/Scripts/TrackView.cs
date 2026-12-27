@@ -3,7 +3,7 @@ using Game.Core;
 using UnityEngine;
 
 /// <summary>
-/// Shows the objects the rules currently hold as copies of the models from art/props.py, reused when the object is gone. Also the finish gate of a map.
+/// Shows the objects the rules currently hold, and those that come next up to the end of the fog, as copies of the models from art/props.py, reused when the object is gone. Also the finish gate of a map.
 /// The models have the sizes of GameConfig; what the rules vary (a ramp's air, a barrier's width, a rail's length) is stretched or put together here.
 /// </summary>
 public sealed class TrackView : MonoBehaviour
@@ -34,12 +34,11 @@ public sealed class TrackView : MonoBehaviour
     private readonly Dictionary<TrackObject, List<(Stack<Renderer> Pool, Renderer Piece)>> shown = new Dictionary<TrackObject, List<(Stack<Renderer>, Renderer)>>();
     private readonly Dictionary<Renderer, Stack<Renderer>> pools = new Dictionary<Renderer, Stack<Renderer>>(); // per model
     private readonly HashSet<TrackObject> alive = new HashSet<TrackObject>();
+    private readonly List<TrackObject> inSight = new List<TrackObject>();
     private readonly List<TrackObject> gone = new List<TrackObject>();
     private Renderer finish;
     private Simulation shownRun;
     private int placed; // rocks and trees so far, so neighbours look different
-
-    private const float FinishAhead = 170f; // metres before the finish line at which it appears, about where the drawn slope ends
 
     private void Awake()
     {
@@ -51,12 +50,14 @@ public sealed class TrackView : MonoBehaviour
     private void LateUpdate()
     {
         double finishAt = runner.Challenge?.Rules.FinishAt ?? double.PositiveInfinity; // infinite on a generated track too
-        bool near = finishAt - runner.Sim.Distance < FinishAhead;
-        finish.enabled = near; // not SetActive, as below
-        if (near) finish.transform.position = new Vector3(0f, 0f, (float)finishAt);
+        finish.enabled = !double.IsInfinity(finishAt); // not SetActive, as below
+        if (finish.enabled) finish.transform.position = new Vector3(0f, 0f, (float)finishAt);
 
         alive.Clear();
-        foreach (TrackObject o in runner.Sim.Objects)
+        inSight.Clear();
+        inSight.AddRange(runner.Sim.Objects);
+        runner.Sim.Peek(RenderSettings.fogEndDistance, inSight); // counted from the rider, so a little further than the camera sees
+        foreach (TrackObject o in inSight)
         {
             alive.Add(o);
             if (!shown.ContainsKey(o)) shown[o] = Show(o);

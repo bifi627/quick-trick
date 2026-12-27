@@ -1,10 +1,12 @@
 using System;
 using Game.Core;
+using Unity.Cinemachine;
 using UnityEngine;
 using EventType = Game.Core.EventType;
 
 /// <summary>
-/// Draws the ground and what the rider leaves on it: the board's track, and marks from landings and falls. Also keeps the scenery beside the track around the rider.
+/// Draws the ground and what the rider leaves on it: the board's track, and marks from landings and falls. Also keeps the scenery around the rider,
+/// and knows how far one can see.
 /// Its sizes come from a <see cref="TerrainLook"/>, how it takes the light from the materials of the ground and the marks (Snow.shader, SnowMark.shader).
 /// Cosmetic only: the rules never see any of it.
 /// </summary>
@@ -15,17 +17,36 @@ public sealed class GroundView : MonoBehaviour
     [SerializeField] private TerrainLook look;
     [Tooltip("Shows the track and the marks. Stays at the world's origin.")]
     [SerializeField] private MeshFilter marks;
-    [SerializeField] private float length = 200f, behind = 20f;
-    [Tooltip("What stands beside the track: Beside.prefab twice, one after the other.")]
+    [SerializeField] private float length = 340f, behind = 20f;
+    [Tooltip("What stands beside the track: Beside.prefab three times, one after the other.")]
     [SerializeField] private Transform beside;
+    [Tooltip("Mountains and clouds. They go along with the rider.")]
+    [SerializeField] private Transform far;
+    [Tooltip("Metres from the camera at which the fog has hidden everything.")]
+    [SerializeField, Range(100f, 300f)] private float sight = 180f;
+    [SerializeField] private CinemachineCamera cam;
 
     private const float Stretch = 200f;     // metres of one Beside.prefab
+    private const float Clear = 1f / 6f;    // share of the sight that has no fog
     private const int Quads = 160;          // the oldest is reused; they last far longer than the camera sees them
     private const float Piece = 0.3f;       // metres of track per quad
     private const float Above = 0.01f;      // metres over the ground, so the two do not flicker
     private const float FallSeconds = 0.2f; // from the hit until the rider lies on the ground (RiderView)
 
     public TerrainLook Look => look;
+
+    /// <summary>Metres from the camera at which the fog has hidden everything. Behind that only Far.shader and the sky are drawn, so nothing is seen to appear.</summary>
+    public float Sight
+    {
+        get => sight;
+        set
+        {
+            sight = value;
+            RenderSettings.fogStartDistance = sight * Clear;
+            RenderSettings.fogEndDistance = sight;
+            cam.Lens.FarClipPlane = Camera.main.farClipPlane = sight + 5f;
+        }
+    }
 
     private readonly Vector3[] corners = new Vector3[Quads * 4];
     private readonly Vector2[] uvs = new Vector2[Quads * 4];
@@ -39,6 +60,7 @@ public sealed class GroundView : MonoBehaviour
 
     private void Awake()
     {
+        Sight = sight;
         float width = runner.SlopeHalfWidth * 2f;
         transform.localScale = new Vector3(width / 10f, 1f, length / 10f); // Unity's plane is 10 m across
 
@@ -70,7 +92,8 @@ public sealed class GroundView : MonoBehaviour
 
         // The ground moves along; its waves stay where they are, because the shader takes them from the place in the world.
         transform.position = new Vector3(0f, 0f, rider.position.z + length / 2f - behind);
-        // The scenery jumps by a whole stretch, once the camera has left the first of the two.
+        far.position = Vector3.forward * rider.position.z;
+        // The scenery jumps by a whole stretch, once the camera has left the first one.
         Vector3 at = Vector3.forward * (Mathf.Floor((rider.position.z - behind) / Stretch) * Stretch);
         if (beside.position != at) beside.position = at;
 

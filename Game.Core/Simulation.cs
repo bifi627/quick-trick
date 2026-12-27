@@ -96,6 +96,8 @@ namespace Game.Core
 
         /// <summary>Everything currently on the track near the rider.</summary>
         public IReadOnlyList<TrackObject> Objects => objects;
+        /// <summary>Appends what comes after <see cref="Objects"/>, up to so many metres ahead of the rider. For the view: the rules do not know these yet.</summary>
+        public void Peek(double metres, List<TrackObject> into) => track.Peek(Distance + metres, into);
 
         /// <summary>Filled by <see cref="Step"/>. The presentation layer reads it and clears it.</summary>
         public List<GameEvent> Events { get; } = new List<GameEvent>();

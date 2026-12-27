@@ -3,6 +3,8 @@ using System.Linq;
 using Game.Core;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -60,18 +62,54 @@ public sealed class GroundTests
         Transform rider = GameObject.Find("Rider").transform;
         Renderer[] all = GameObject.Find("Beside").GetComponentsInChildren<Renderer>(), banks = all.Where(r => r.name.StartsWith("snow_bank")).ToArray();
         Renderer[] standing = all.Where(r => r.name != "Field").ToArray();
+        float sight = Object.FindAnyObjectByType<GroundView>().Sight;
+        Transform far = GameObject.Find("Far").transform;
         runner.StartMetres = 3000f; // fast
         runner.StartRun(new FixedTrack());
         while (rider.position.z < 450f) // past the point where the scenery jumps ahead, twice
         {
             yield return new WaitForEndOfFrame();
+            Assert.That(far.position.z, Is.EqualTo(rider.position.z).Within(0.01f), "the mountains never come closer");
             foreach (float side in new[] { -1f, 1f })
-                for (float ahead = -8f; ahead <= 150f; ahead += 7f) // from the camera to the end of the fog
+                for (float ahead = -8f; ahead <= sight; ahead += 7f) // from the camera to the end of the fog
                     Assert.That(banks.Any(b => b.bounds.center.x * side > 0f && b.bounds.min.z <= rider.position.z + ahead && rider.position.z + ahead <= b.bounds.max.z + 0.01f),
                         $"a bank at {side} {ahead} m from the rider at {rider.position.z} m");
         }
         float edge = runner.SlopeHalfWidth - 0.01f;
         foreach (Renderer one in standing) Assert.That(one.bounds.min.x > edge || one.bounds.max.x < -edge, $"{one.name} at {one.transform.position}");
+    }
+
+    [UnityTest]
+    public IEnumerator Nothing_on_the_track_appears_before_the_fog_has_let_it_through()
+    {
+        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        Time.captureDeltaTime = 1f / 30f;
+        var runner = Object.FindAnyObjectByType<GameRunner>();
+        Camera cam = Camera.main;
+        Transform track = Object.FindAnyObjectByType<TrackView>().transform;
+        runner.StartMetres = 3000f; // as fast as it gets, so the most metres a frame
+        runner.StartRun(new RowTrack(new SeededRandom(5), runner.Config));
+        yield return new WaitForEndOfFrame();
+        var known = new System.Collections.Generic.Dictionary<Renderer, float>();
+        int appeared = 0;
+        for (int i = 0; i < 200; i++)
+        {
+            foreach (Renderer one in track.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.name != "Finish"))
+            {
+                float at = one.transform.position.z;
+                if (i > 0 && (!known.TryGetValue(one, out float before) || at > before + 1f)) // a copy is used again further on
+                {
+                    appeared++;
+                    Assert.That(at - cam.transform.position.z, Is.GreaterThan(RenderSettings.fogEndDistance), one.name);
+                }
+                known[one] = at;
+            }
+            yield return new WaitForEndOfFrame();
+        }
+        Assert.That(appeared, Is.GreaterThan(20));
+        Assert.That(cam.farClipPlane, Is.GreaterThan(RenderSettings.fogEndDistance), "and the camera draws that far");
+        var quality = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+        Assert.That(Mathf.Min(quality.shadowDistance, cam.farClipPlane) * (1f - quality.cascadeBorder), Is.GreaterThan(RenderSettings.fogEndDistance - 1f), "shadows are full until there");
     }
 
     [UnityTest]

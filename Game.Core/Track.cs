@@ -11,6 +11,12 @@ namespace Game.Core
         /// May hand out objects a little further on, so that a coin line always arrives whole.
         /// </summary>
         void Extend(double upTo, List<TrackObject> objects);
+
+        /// <summary>
+        /// Appends the objects that <see cref="Extend"/> will hand out next, up to there: the same ones, which it still hands out later.
+        /// Only for the eye. However far somebody looks, the run stays the same.
+        /// </summary>
+        void Peek(double upTo, List<TrackObject> objects);
     }
 
     /// <summary>A track given as a list. One instance per run: it remembers how far it has been handed out.</summary>
@@ -29,6 +35,11 @@ namespace Game.Core
         {
             while (next < objects.Length && objects[next].Z <= upTo) into.Add(objects[next++]);
         }
+
+        public void Peek(double upTo, List<TrackObject> into)
+        {
+            for (int i = next; i < objects.Length && objects[i].Z <= upTo; i++) into.Add(objects[i]);
+        }
     }
 
     /// <summary>
@@ -45,6 +56,7 @@ namespace Game.Core
         private readonly IRandom random;
         private readonly GameConfig cfg;
         private double nextRow = 30;
+        private readonly Queue<(double Z, List<TrackObject> Objects)> peeked = new Queue<(double, List<TrackObject>)>(); // rows laid out but not handed out yet
         private int rows;
         private int lines;
         private double coinsUntil; // where the last coin line ends
@@ -58,9 +70,27 @@ namespace Game.Core
 
         public void Extend(double upTo, List<TrackObject> into)
         {
+            LayOut(upTo);
+            while (peeked.Count > 0 && peeked.Peek().Z - CoinLead <= upTo) into.AddRange(peeked.Dequeue().Objects);
+        }
+
+        public void Peek(double upTo, List<TrackObject> into)
+        {
+            LayOut(upTo);
+            foreach (var row in peeked)
+            {
+                if (row.Z - CoinLead > upTo) return;
+                into.AddRange(row.Objects);
+            }
+        }
+
+        private void LayOut(double upTo)
+        {
             while (nextRow - CoinLead <= upTo)
             {
-                double length = Row(nextRow, into);
+                var row = new List<TrackObject>();
+                peeked.Enqueue((nextRow, row));
+                double length = Row(nextRow, row);
                 double gap = Between(cfg.RowGapMin, cfg.RowGapMax) * Math.Sqrt(cfg.CruiseAt(nextRow) / cfg.BaseSpeed);
                 nextRow += Math.Max(gap, length);
             }
