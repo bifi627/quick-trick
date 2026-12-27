@@ -58,10 +58,12 @@ public sealed class RiderPoseTests
         Assert.That(Over(), Is.InRange(5f, 36f), "turns slowly at first"); // evenly it would be about 40
         while (runner.Sim.TrickProgress < 0.5) yield return new WaitForEndOfFrame();
         Assert.That(Over(), Is.GreaterThan(170f), "upside down half way");
-        Assert.That(Height(), Is.GreaterThan(pushed + 0.2f), "long");
+        float stretched = Height();
+        Assert.That(stretched, Is.GreaterThan(pushed + 0.2f), "long");
         Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.GreaterThan(0.9f), "arms out");
         while (runner.Sim.TrickProgress < 0.97) yield return new WaitForEndOfFrame();
-        Assert.That(Over(), Is.LessThan(12f), "on the feet again before the landing");
+        Assert.That(Over(), Is.LessThan(8f), "on the feet again before the landing"); // evenly it would be about 10
+        Assert.That(Height(), Is.LessThan(stretched - 0.1f), "with bent knees");
     }
 
     [UnityTest]
