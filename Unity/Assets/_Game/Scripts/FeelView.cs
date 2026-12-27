@@ -15,6 +15,8 @@ public sealed class FeelView : MonoBehaviour
     [SerializeField] private CinemachineCamera cam;
     [SerializeField] private CinemachineFollow follow;
     [SerializeField] private ParticleSystem snow;
+    [Tooltip("The soft puffs of a landing. They move along with the rider.")]
+    [SerializeField] private ParticleSystem powder;
     [SerializeField] private GroundView ground;
     [SerializeField] private SpeedFeel speed;
 
@@ -55,7 +57,7 @@ public sealed class FeelView : MonoBehaviour
     private Quaternion angle;
     private float close = 1f; // 0: the run's view, 1: close to the rider on the menu pages
     private float fov, lean, zoom, shake, slowLeft, sprayDue;
-    private double lastX;
+    private double lastX, airtime; // of the jump that runs or has just ended
 
     private void Awake()
     {
@@ -75,6 +77,7 @@ public sealed class FeelView : MonoBehaviour
             shownRun = sim;
             lastX = sim.X;
             shake = slowLeft = 0f;
+            powder.Clear();
             if (runner.Waiting)
             {
                 // Time stands still from here on, so nothing would ease back to the middle.
@@ -83,7 +86,9 @@ public sealed class FeelView : MonoBehaviour
                 snow.Clear(); // or the last run's flakes would hang in the air
             }
         }
+        powder.transform.position = rider.position;
         foreach (GameEvent e in sim.Events) React(e);
+        if (sim.State == RiderState.Air) airtime = sim.AirElapsed; // after the events: a landing on a ramp starts the next jump at once
 
         // Slow motion and shake run on real time, or slow motion would stretch itself.
         float real = Time.unscaledDeltaTime;
@@ -128,8 +133,12 @@ public sealed class FeelView : MonoBehaviour
             case EventType.Launch: Burst(24, 1.5f, Snow); break;
             case EventType.Grind: Burst(30, 2f, sparkColor); shake = 0.25f; Vibration.Play(20); break;
             case EventType.Pop: Burst(24, 1.5f, sparkColor); break;
-            case EventType.Land: Burst(e.Score > 0 ? 72 : 36, 3f, Snow); Vibration.Play(12); break;
-            case EventType.Sloppy: Burst(48, 2.5f, Snow); shake = 0.35f; Vibration.Play(25); break;
+            case EventType.Land:
+                if (e.Score > 0) Crown(Impact);
+                else Burst(Mathf.RoundToInt(36 * Impact), 3f * Impact, Snow);
+                Vibration.Play(12);
+                break;
+            case EventType.Sloppy: Cloud(Impact); shake = 0.35f; Vibration.Play(25); break;
             case EventType.Bail:
             case EventType.Crash: Burst(90, 4f, hitColor); shake = 1f; slowLeft = slowSeconds; Vibration.Play(70); break;
         }
@@ -145,6 +154,42 @@ public sealed class FeelView : MonoBehaviour
             Emit(new Vector3(around.x, Random.Range(0.3f, 1f) * speed, around.y), color);
         }
     }
+
+    /// <summary>How hard a landing is: 1 after a jump from a medium ramp, more after more time in the air.</summary>
+    private float Impact => Mathf.Clamp((float)airtime / 1.2f, 0.5f, 1.7f);
+
+    /// <summary>A clean landing: powder in an even ring that runs outwards.</summary>
+    private void Crown(float size)
+    {
+        const int Puffs = 40;
+        for (int i = 0; i < Puffs; i++)
+        {
+            float turn = i * 2f * Mathf.PI / Puffs;
+            Vector3 way = new Vector3(Mathf.Sin(turn), 0f, Mathf.Cos(turn));
+            float ahead = Mathf.Max(0f, way.z); // smaller there, because the player looks that way
+            Puff(way * 0.5f, way * (7f * size) + Vector3.up * Random.Range(0.5f, 1.1f) * size, Random.Range(0.9f, 1.3f) * (0.4f + 0.6f * size) * (1f - 0.4f * ahead), Random.Range(0.4f, 0.5f), 0.9f - 0.3f * ahead);
+        }
+    }
+
+    /// <summary>A sloppy landing: a messy cloud around and behind the board. A larger one is wider, not higher, or it would hide the rider.</summary>
+    private void Cloud(float size)
+    {
+        for (int i = 0; i < 28 * size; i++)
+            Puff(new Vector3(Random.Range(-0.7f, 0.7f), 0f, Random.Range(-1.2f, 0.3f)),
+                new Vector3(Random.Range(-5f, 5f) * size, Random.Range(0.3f, 2f), Random.Range(-3.5f, 0.5f)),
+                Random.Range(0.7f, 1.5f) * (0.7f + 0.3f * size), Random.Range(0.4f, 0.8f), 0.85f);
+    }
+
+    /// <summary>One puff of powder. Place and speed are measured from the rider.</summary>
+    private void Puff(Vector3 at, Vector3 velocity, float size, float seconds, float strength) =>
+        powder.Emit(new ParticleSystem.EmitParams
+        {
+            position = at + Vector3.up * 0.15f,
+            velocity = velocity,
+            startColor = new Color(Random.value, 0f, 0f, strength), // red: which shape, see Powder.shader
+            startSize = size,
+            startLifetime = seconds,
+        }, 1);
 
     /// <summary>One crumb at the board. It keeps most of the rider's speed, or it would be out of the picture at once.</summary>
     private void Emit(Vector3 velocity, Color color, float longer = 1f)
