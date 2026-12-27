@@ -15,6 +15,8 @@ public sealed class FeelView : MonoBehaviour
     [SerializeField] private CinemachineCamera cam;
     [SerializeField] private CinemachineFollow follow;
     [SerializeField] private ParticleSystem snow;
+    [Tooltip("The soft puffs of a landing. They move along with the rider.")]
+    [SerializeField] private ParticleSystem powder;
     [SerializeField] private GroundView ground;
     [SerializeField] private SpeedFeel speed;
 
@@ -55,7 +57,7 @@ public sealed class FeelView : MonoBehaviour
     private Quaternion angle;
     private float close = 1f; // 0: the run's view, 1: close to the rider on the menu pages
     private float fov, lean, zoom, shake, slowLeft, sprayDue;
-    private double lastX;
+    private double lastX, airtime; // of the jump that runs or has just ended
 
     private void Awake()
     {
@@ -75,6 +77,7 @@ public sealed class FeelView : MonoBehaviour
             shownRun = sim;
             lastX = sim.X;
             shake = slowLeft = 0f;
+            powder.Clear();
             if (runner.Waiting)
             {
                 // Time stands still from here on, so nothing would ease back to the middle.
@@ -83,7 +86,10 @@ public sealed class FeelView : MonoBehaviour
                 snow.Clear(); // or the last run's flakes would hang in the air
             }
         }
+        bool landed = sim.Events.Exists(e => e.Type == EventType.Land || e.Type == EventType.Sloppy);
+        powder.transform.position = new Vector3(rider.position.x, landed ? rider.position.y : powder.transform.position.y, rider.position.z); // it stays down when the next jump starts at once
         foreach (GameEvent e in sim.Events) React(e);
+        if (sim.State == RiderState.Air) airtime = sim.AirElapsed; // after the events: a landing on a ramp starts the next jump at once
 
         // Slow motion and shake run on real time, or slow motion would stretch itself.
         float real = Time.unscaledDeltaTime;
@@ -128,8 +134,8 @@ public sealed class FeelView : MonoBehaviour
             case EventType.Launch: Burst(24, 1.5f, Snow); break;
             case EventType.Grind: Burst(30, 2f, sparkColor); shake = 0.25f; Vibration.Play(20); break;
             case EventType.Pop: Burst(24, 1.5f, sparkColor); break;
-            case EventType.Land: Burst(e.Score > 0 ? 72 : 36, 3f, Snow); Vibration.Play(12); break;
-            case EventType.Sloppy: Burst(48, 2.5f, Snow); shake = 0.35f; Vibration.Play(25); break;
+            case EventType.Land: Powder(); Vibration.Play(12); break;
+            case EventType.Sloppy: Powder(); shake = 0.35f; Vibration.Play(25); break;
             case EventType.Bail:
             case EventType.Crash: Burst(90, 4f, hitColor); shake = 1f; slowLeft = slowSeconds; Vibration.Play(70); break;
         }
@@ -144,6 +150,22 @@ public sealed class FeelView : MonoBehaviour
             Vector2 around = Random.insideUnitCircle * speed;
             Emit(new Vector3(around.x, Random.Range(0.3f, 1f) * speed, around.y), color);
         }
+    }
+
+    /// <summary>A landing: a messy cloud around and behind the board, larger after more time in the air. A larger one is wider, not higher, or it would hide the rider.</summary>
+    private void Powder()
+    {
+        float size = Mathf.Clamp((float)airtime / 1.4f, 0.5f, 1.8f); // 1 after a good jump from a medium ramp, most after one from a large ramp
+        for (int i = 0; i < 28 * size; i++)
+            powder.Emit(new ParticleSystem.EmitParams
+            {
+                // Place and speed are measured from the rider.
+                position = new Vector3(Random.Range(-0.7f, 0.7f), 0.15f, Random.Range(-1.2f, 0.3f)),
+                velocity = new Vector3(Random.Range(-5f, 5f) * size, Random.Range(0.3f, 2f), Random.Range(-3.5f, 0.5f)),
+                startColor = new Color(Random.value, 0f, 0f, 0.85f), // red: which shape, see Powder.shader
+                startSize = Random.Range(0.7f, 1.5f) * (0.7f + 0.3f * size),
+                startLifetime = Random.Range(0.4f, 0.8f),
+            }, 1);
     }
 
     /// <summary>One crumb at the board. It keeps most of the rider's speed, or it would be out of the picture at once.</summary>
