@@ -40,8 +40,8 @@ Shader "Quick Trick/Far"
                 Pixel pixel;
                 float3 at = TransformObjectToWorld(corner.position.xyz);
                 pixel.onScreen = TransformWorldToHClip(at);
-                // As if ten times as far away: behind everything else and past the end of what the camera draws, but in front of the sky.
-                float depth = 0.1 * _ProjectionParams.y;
+                // As if fifty times as far away: behind everything that the fog still shows, but in front of the sky.
+                float depth = 0.02 * _ProjectionParams.y;
                 #if UNITY_REVERSED_Z
                 pixel.onScreen.z = depth;
                 #else

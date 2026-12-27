@@ -59,6 +59,12 @@ public sealed class PlaygroundTests
         playground.Compare();
         yield return null;
         Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(290f));
+        playground.Compare();
+        fog.value = 150f; // picked while the game as it is is shown
+        yield return null;
+        playground.Compare();
+        yield return null;
+        Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(150f));
         playground.ShowGame();
         yield return null;
         Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(today));

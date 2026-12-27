@@ -209,7 +209,11 @@ public sealed class Playground : MonoBehaviour
             });
             looks.Add(option.Button);
         }
-        sight = Slide(looks, "Fog hides all at", SightFrom, SightTo, ground.Sight, v => ground.Sight = v, "0 'm'");
+        sight = Slide(looks, "Fog hides all at", SightFrom, SightTo, ground.Sight, v =>
+        {
+            ground.Sight = v;
+            if (chosen != null) chosenSight = v; // picked while the game as it is is shown
+        }, "0 'm'");
         looks.Add(new Button(ShowGame) { text = "RESET" });
         looks.Query<Button>().ForEach(button => button.style.width = Length.Percent(48));
         ShowGame();
@@ -273,12 +277,12 @@ public sealed class Playground : MonoBehaviour
     {
         int[] mine = chosen;
         int[] now = options.Select(option => option.Shown).ToArray();
-        float sightNow = sight.value;
+        float mySight = mine == null ? sight.value : chosenSight;
         ShowGame();
+        chosenSight = mySight;
         if (mine == null)
         {
             chosen = now;
-            chosenSight = sightNow;
             compare.text = "Show mine";
         }
         else
