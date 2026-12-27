@@ -5,7 +5,8 @@ using EventType = Game.Core.EventType;
 
 /// <summary>
 /// Draws the ground and what the rider leaves on it: the board's track, and marks from landings and falls. Also keeps the scenery beside the track around the rider.
-/// What it looks like comes from a <see cref="TerrainLook"/>. Cosmetic only: the rules never see any of it.
+/// Its sizes come from a <see cref="TerrainLook"/>, how it takes the light from the materials of the ground and the marks (Snow.shader, SnowMark.shader).
+/// Cosmetic only: the rules never see any of it.
 /// </summary>
 public sealed class GroundView : MonoBehaviour
 {
@@ -39,9 +40,6 @@ public sealed class GroundView : MonoBehaviour
     private void Awake()
     {
         float width = runner.SlopeHalfWidth * 2f;
-        Material material = GetComponent<Renderer>().material;
-        material.mainTexture = GroundTexture();
-        material.mainTextureScale = new Vector2(width, length) / look.lineSpacing;
         transform.localScale = new Vector3(width / 10f, 1f, length / 10f); // Unity's plane is 10 m across
 
         var up = new Vector3[corners.Length];
@@ -56,7 +54,6 @@ public sealed class GroundView : MonoBehaviour
         mesh.uv = uvs;
         mesh.triangles = triangles;
         marks.sharedMesh = mesh;
-        marks.GetComponent<Renderer>().material.mainTexture = MarkTexture();
     }
 
     // LateUpdate: after GameRunner.Update has stepped the rules and placed the rider.
@@ -71,9 +68,8 @@ public sealed class GroundView : MonoBehaviour
             markSize = Vector2.zero;
         }
 
-        // The ground jumps ahead by whole lines, so the pattern looks fixed to the world.
-        float z = Mathf.Floor(rider.position.z / look.lineSpacing) * look.lineSpacing;
-        transform.position = new Vector3(0f, 0f, z + length / 2f - behind);
+        // The ground moves along; its waves stay where they are, because the shader takes them from the place in the world.
+        transform.position = new Vector3(0f, 0f, rider.position.z + length / 2f - behind);
         // The scenery jumps by a whole stretch, once the camera has left the first of the two.
         Vector3 at = Vector3.forward * (Mathf.Floor((rider.position.z - behind) / Stretch) * Stretch);
         if (beside.position != at) beside.position = at;
@@ -151,47 +147,5 @@ public sealed class GroundView : MonoBehaviour
             corners[v + i].x = Mathf.Clamp(corners[v + i].x, -runner.SlopeHalfWidth, runner.SlopeHalfWidth); // the ground ends there
             uvs[v + i] = new Vector2(u + i % 2 * 0.5f, i / 2);
         }
-    }
-
-    /// <summary>One line across the slope and eight grooves along it.</summary>
-    private Texture2D GroundTexture()
-    {
-        const int size = 128;
-        var texture = new Texture2D(size, size) { filterMode = FilterMode.Trilinear, anisoLevel = 8 };
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float groove = look.grooves * (0.5f - 0.5f * Mathf.Cos(x * 8f / size * 2f * Mathf.PI));
-                float line = Mathf.Clamp01(1.5f - Mathf.Abs(y - size / 2f) / 6f);
-                texture.SetPixel(x, y, Color.Lerp(look.ground, look.lines, Mathf.Max(groove, line)));
-            }
-        texture.Apply();
-        return texture;
-    }
-
-    /// <summary>Left half: the track seen from above. Right half: a dent. Both are pressed in the middle, with a rim around it.</summary>
-    private Texture2D MarkTexture()
-    {
-        const int size = 64;
-        var texture = new Texture2D(size * 2, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                var p = new Vector2(x + 0.5f, y + 0.5f) / (size / 2f) - Vector2.one;
-                float angle = Mathf.Atan2(p.y, p.x);
-                float uneven = 1.12f + 0.07f * Mathf.Sin(3f * angle) + 0.05f * Mathf.Sin(7f * angle + 1f);
-                texture.SetPixel(x, y, Pressed(Mathf.Abs(p.x)));
-                texture.SetPixel(size + x, y, Pressed(p.magnitude * uneven));
-            }
-        texture.Apply();
-        return texture;
-    }
-
-    /// <summary>The colour at this distance from the middle of a track or dent; 1 is its outer edge.</summary>
-    private Color Pressed(float distance)
-    {
-        Color color = Color.Lerp(look.pressed, look.rim, Mathf.InverseLerp(0.6f, 0.75f, distance));
-        color.a *= Mathf.InverseLerp(0.97f, 0.8f, distance);
-        return color;
     }
 }

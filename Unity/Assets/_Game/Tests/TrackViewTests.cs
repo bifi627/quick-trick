@@ -59,6 +59,8 @@ public sealed class TrackViewTests
         {
             yield return Play(new TrackObject(ObjectType.Rock, 0.5, 30, config.RockHalf), new TrackObject(ObjectType.Coin, 0, 25, config.CoinHalf));
             Assert.That(Drawn("rock_").size.x, Is.EqualTo(2f * (float)config.RockHalf * runner.SlopeHalfWidth).Within(0.01f));
+            Assert.That(Visible("snow_heap").Length, Is.EqualTo(1), "snow at the foot of the rock, and none at the coin");
+            Assert.That(Drawn("snow_heap").max.y, Is.LessThan(0.2f), "too low to be taken for a part of it");
             Assert.That(Drawn("coin").size.x, Is.EqualTo(2f * (float)config.CoinHalf * runner.SlopeHalfWidth).Within(0.01f));
         }
 

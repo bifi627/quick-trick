@@ -18,8 +18,9 @@ public sealed class ModelsImporter : AssetPostprocessor
         importer.animationType = assetPath.StartsWith(Folder + "Riders/") ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
         importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
         importer.importAnimation = importer.importCameras = importer.importLights = importer.importBlendShapes = false;
-        // All models but the riders' bodies share one material, so the phone draws them without switching. A new body needs its skin assigned by hand.
+        // All models but the snow and the riders' bodies share one material, so the phone draws them without switching. A new body needs its skin assigned by hand.
         importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Palette"), AssetDatabase.LoadAssetAtPath<Material>(Folder + "Palette.mat"));
+        importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Snow"), AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Materials/Field.mat"));
     }
 
     private void OnPreprocessTexture()
@@ -36,6 +37,12 @@ public sealed class ModelsImporter : AssetPostprocessor
         {
             importer.filterMode = FilterMode.Trilinear;
             importer.anisoLevel = 8;
+        }
+        if (System.IO.Path.GetFileName(assetPath).StartsWith("snow_")) // numbers for the snow shaders, not colours
+        {
+            importer.sRGBTexture = false;
+            importer.alphaIsTransparency = false;
+            if (assetPath.EndsWith("snow_mark.png")) importer.wrapMode = TextureWrapMode.Clamp;
         }
     }
 }
