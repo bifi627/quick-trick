@@ -399,6 +399,6 @@ public sealed class RiderView : MonoBehaviour
             loose = StaysDown ? 1f : 1f - Ease(t, Turned, 0.9f);
         }
         else loose = Mathf.MoveTowards(loose, 0f, Time.deltaTime / 0.12f); // a ramp came in the middle of a fall
-        Board.SetPositionAndRotation(Vector3.Lerp(Feet.position, Board.position, loose), Quaternion.Slerp(Feet.rotation, Board.rotation, loose));
+        Board.SetLocalPositionAndRotation(Vector3.Lerp(Feet.localPosition, Board.localPosition, loose), Quaternion.Slerp(Feet.localRotation, Board.localRotation, loose));
     }
 }
