@@ -25,6 +25,7 @@ public sealed class Playground : MonoBehaviour
     private const float Lap = 200f;
     // The way to a place that nobody sees: longer than any jump, and than a rail when slow.
     private const float RideInSeconds = 2.7f, RideInMetres = 25f;
+    private const float SightFrom = 100f, SightTo = 300f; // metres that the slider for the fog offers
 
     /// <summary>Metres per second.</summary>
     public float Speed { get; private set; } = 25f;
@@ -78,6 +79,8 @@ public sealed class Playground : MonoBehaviour
                 if (z > 0) into.Add(new TrackObject(o.Type, o.X, z, o.Half, o.Air, length: o.Length));
             }
         }
+
+        public void Peek(double upTo, List<TrackObject> into) { } // the rules already hold all that can be seen, see SpawnAhead in Go
     }
 
     /// <summary>A button of the menu: steps through its values.</summary>
@@ -104,7 +107,9 @@ public sealed class Playground : MonoBehaviour
     private VisualElement lookPanel, ridePanel;
     private Button mode, compare;
     private int[] chosen; // the value of each option, while the game as it is is shown
-    private Slider place;
+    private Slider place, sight;
+    private GroundView ground;
+    private float gameSight, chosenSight;
     private Label frames;
     private UniversalRenderPipelineAsset quality;
     private RenderPipelineAsset qualityBefore;
@@ -134,6 +139,8 @@ public sealed class Playground : MonoBehaviour
         }
         rider = FindAnyObjectByType<RiderView>().transform;
         speedFeel = FindAnyObjectByType<SpeedFeel>();
+        ground = FindAnyObjectByType<GroundView>();
+        gameSight = ground.Sight;
         cam = Camera.main;
         brain = cam.GetComponent<CinemachineBrain>();
 
@@ -202,6 +209,7 @@ public sealed class Playground : MonoBehaviour
             });
             looks.Add(option.Button);
         }
+        sight = Slide(looks, "Fog hides all at", SightFrom, SightTo, ground.Sight, v => ground.Sight = v, "0 'm'");
         looks.Add(new Button(ShowGame) { text = "RESET" });
         looks.Query<Button>().ForEach(button => button.style.width = Length.Percent(48));
         ShowGame();
@@ -244,7 +252,7 @@ public sealed class Playground : MonoBehaviour
         start = Mathf.Repeat(place - speed * steps * (float)Simulation.FixedStepSeconds, Lap);
         bool crashes = rules.Crashes;
         rules.Crashes = false; // or the way there could end at a rock
-        var config = new GameConfig { BaseSpeed = speed, MaxSpeed = speed, SpeedGain = 0, LateGain = 0, LevelInterval = double.MaxValue, DespawnBehind = 60 }; // what was passed is still there for the look back
+        var config = new GameConfig { BaseSpeed = speed, MaxSpeed = speed, SpeedGain = 0, LateGain = 0, LevelInterval = double.MaxValue, SpawnAhead = SightTo + 10, DespawnBehind = 60 }; // what was passed is still there for the look back
         runner.StartTrial(new Loop(Track(config, runner.SlopeHalfWidth), start), config, rules, x, steps);
         rules.Crashes = crashes;
     }
@@ -255,6 +263,7 @@ public sealed class Playground : MonoBehaviour
     public void ShowGame()
     {
         foreach (Option option in options) option.Show(option.Today);
+        sight.value = gameSight;
         chosen = null;
         compare.text = "Show game";
     }
@@ -264,13 +273,19 @@ public sealed class Playground : MonoBehaviour
     {
         int[] mine = chosen;
         int[] now = options.Select(option => option.Shown).ToArray();
+        float sightNow = sight.value;
         ShowGame();
         if (mine == null)
         {
             chosen = now;
+            chosenSight = sightNow;
             compare.text = "Show mine";
         }
-        else for (int i = 0; i < mine.Length; i++) options[i].Show(mine[i]);
+        else
+        {
+            for (int i = 0; i < mine.Length; i++) options[i].Show(mine[i]);
+            sight.value = chosenSight;
+        }
     }
 
     /// <summary>The game ends its slope a little behind the rider, where only the camera of this test looks.</summary>
@@ -311,7 +326,7 @@ public sealed class Playground : MonoBehaviour
             foreach (Light sun in suns) sun.shadows = v == 0f ? LightShadows.None : LightShadows.Soft;
             if (v > 0f) quality.mainLightShadowmapResolution = (int)v;
         }, v => v == 0f ? "off" : $"{v}");
-        Add("Shadows up to", new[] { 50f, 100f }, () => quality.shadowDistance, v => quality.shadowDistance = v, v => $"{v} m");
+        Add("Shadows up to", new[] { 50f, 100f, 150f }, () => quality.shadowDistance, v => quality.shadowDistance = v, v => $"{v} m");
         Add("Smooth edges", new[] { 1f, 2f, 4f }, () => quality.msaaSampleCount, v => quality.msaaSampleCount = (int)v, v => v == 1f ? "off" : $"{v}x"); // samples per pixel at an edge
         Add("Resolution", new[] { 0.6f, 0.8f, 1f }, () => quality.renderScale, v => quality.renderScale = v, v => $"{v * 100f:0} %");
         Add("Wider when fast", new[] { 0f, 1f }, () => speedFeel.strength.view, v => speedFeel.strength.view = v, v => v == 0f ? "off" : $"{v * 100f:0} %");

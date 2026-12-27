@@ -13,6 +13,7 @@ rm -f out/riders/* # or a piece that has a new name would come back under the ol
 build props.py
 build snow.py
 build outfits.py
+build far.py
 mkdir -p ../Unity/Assets/_Game/Models/Riders
 cp out/*.fbx out/palette.png out/snow_*.png ../Unity/Assets/_Game/Models/
 cp out/riders/*.fbx out/riders/*.png ../Unity/Assets/_Game/Models/Riders/

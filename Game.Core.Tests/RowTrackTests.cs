@@ -31,6 +31,35 @@ public class RowTrackTests
         Values(Build(7, 3000, 500)).Should().NotEqual(Values(Build(8, 3000, 500)));
     }
 
+    /// <summary>The view looks to the end of the fog. A ranked run is replayed on the server, where nobody looks.</summary>
+    [Test]
+    public void Looking_ahead_shows_what_will_come_and_changes_nothing_in_a_run()
+    {
+        foreach (uint seed in Seeds(20))
+        {
+            var config = new GameConfig { Hearts = 50 };
+            Simulation Start() => new(config, new RowTrack(new SeededRandom(seed), config));
+            Simulation looked = Start(), blind = Start();
+            var coming = new List<TrackObject>();
+            var seen = new HashSet<TrackObject>(looked.Objects);
+            int came = 0;
+            for (int i = 0; i < 120 * 60; i++)
+            {
+                coming.Clear();
+                looked.Peek(150 + i % 100, coming);
+                seen.UnionWith(coming);
+                foreach (Simulation sim in new[] { looked, blind }) sim.Step(((i / 100) % 3 - 1) * 0.004);
+                if (i % 120 != 0) continue;
+                coming.Max(o => o.Z).Should().BeGreaterThan(looked.Distance + 100);
+                looked.Objects.Should().OnlyHaveUniqueItems();
+                foreach (TrackObject o in looked.Objects) { seen.Should().Contain(o, "it was shown before the rules had it"); came++; }
+                looked.StateHash().Should().Be(blind.StateHash(), $"seed {seed}, step {i}");
+            }
+            came.Should().BePositive();
+            looked.StateHash().Should().Be(blind.StateHash(), $"seed {seed}");
+        }
+    }
+
     [Test]
     public void Every_run_opens_with_a_ramp_coins_a_rock_and_a_ramp()
     {

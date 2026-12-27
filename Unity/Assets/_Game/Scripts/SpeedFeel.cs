@@ -45,8 +45,8 @@ public sealed class SpeedFeel : MonoBehaviour
     [Tooltip("Streaks per second at Rush 1.")]
     [SerializeField] private float streakRate = 45f;
 
-    private const int PolesPerSide = 45;
-    private const float PolesBehind = 12f, PolesAhead = 170f; // metres; the ground is drawn a little further than that
+    private const int PolesPerSide = 80; // enough for twice as many as usual, as far as one can see
+    private const float PolesBehind = 12f; // metres
 
     /// <summary>0 at the start speed, 1 at the speed of 3,000 m, a little more during a kick. Eased, so it never jumps.</summary>
     public float Rush { get; private set; }
@@ -91,7 +91,7 @@ public sealed class SpeedFeel : MonoBehaviour
                 float x = (runner.SlopeHalfWidth + poleOutside) * (i % 2 == 0 ? -1f : 1f), z = i / 2 * spacing;
                 Transform one = poles.GetChild(i);
                 one.localPosition = new Vector3(x, poleUp, z);
-                one.GetComponent<Renderer>().enabled = laidOut > 0f && z < PolesBehind + PolesAhead;
+                one.GetComponent<Renderer>().enabled = laidOut > 0f;
             }
         }
         poles.position = new Vector3(0f, 0f, Mathf.Floor((rider.position.z - PolesBehind) / spacing) * spacing);

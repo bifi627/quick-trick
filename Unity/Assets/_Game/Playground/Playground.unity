@@ -1700,6 +1700,50 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 47ea8d1b0dfcae54eb82c20fa5f1d011, type: 3}
   m_Name: 
   m_EditorClassIdentifier: QuickTrick.Playground::Variants
+--- !u!1 &423414338
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 423414339}
+  - component: {fileID: 423414340}
+  m_Layer: 0
+  m_Name: Clouds
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &423414339
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 423414338}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 511425810}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &423414340
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 423414338}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47ea8d1b0dfcae54eb82c20fa5f1d011, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: QuickTrick.Playground::Variants
 --- !u!1001 &432962990
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1886,6 +1930,8 @@ Transform:
   - {fileID: 1030558667}
   - {fileID: 1634806563}
   - {fileID: 410453986}
+  - {fileID: 897911829}
+  - {fileID: 423414339}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &533416114
@@ -3055,6 +3101,50 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 4d853f370eab62641a58cb5b54df9528, type: 3}
   m_PrefabInstance: {fileID: 897599432}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &897911828
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 897911829}
+  - component: {fileID: 897911830}
+  m_Layer: 0
+  m_Name: Mountains
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &897911829
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 897911828}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 511425810}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &897911830
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 897911828}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47ea8d1b0dfcae54eb82c20fa5f1d011, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: QuickTrick.Playground::Variants
 --- !u!1001 &899926988
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4211,7 +4301,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1229930889}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.17072943, y: 0.5571711, z: -0.11831558, w: 0.8039983}
+  m_LocalRotation: {x: 0.17577213, y: 0.5844823, z: -0.13151938, w: 0.78114486}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -4231,10 +4321,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: QuickTrick.Playground::Mood
   sky: {fileID: 2100000, guid: 43909d6c6750eee45ab0f0588df7e340, type: 2}
-  fog: {r: 1, g: 0.8, b: 0.65999997, a: 1}
-  above: {r: 0.45, g: 0.44, b: 0.68, a: 1}
-  beside: {r: 0.52, g: 0.42, b: 0.56, a: 1}
-  below: {r: 0.42, g: 0.36, b: 0.48, a: 1}
+  fog: {r: 0.9843137, g: 0.8901961, b: 0.8235294, a: 1}
+  above: {r: 0.4862745, g: 0.5254902, b: 0.7372549, a: 1}
+  beside: {r: 0.47843137, g: 0.4627451, b: 0.65882355, a: 1}
+  below: {r: 0.41960785, g: 0.39215687, b: 0.53333336, a: 1}
 --- !u!108 &1229930892
 Light:
   m_ObjectHideFlags: 0
@@ -4245,8 +4335,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
-  m_Color: {r: 1, g: 0.7, b: 0.45, a: 1}
-  m_Intensity: 1.5
+  m_Color: {r: 1, g: 0.7882353, b: 0.5411765, a: 1}
+  m_Intensity: 1.15
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208

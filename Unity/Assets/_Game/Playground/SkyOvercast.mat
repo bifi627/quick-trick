@@ -25,8 +25,9 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _MiddleAt: 0.14
-    - _TopAt: 0.42
+    - _MiddleAt: 0.15
+    - _MistTo: 0
+    - _TopAt: 0.36
     m_Colors:
     - _Horizon: {r: 0.86, g: 0.89, b: 0.93, a: 1}
     - _Middle: {r: 0.76, g: 0.81, b: 0.87, a: 1}
