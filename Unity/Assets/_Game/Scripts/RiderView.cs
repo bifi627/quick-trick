@@ -4,6 +4,7 @@ using EventType = Game.Core.EventType;
 
 /// <summary>
 /// Poses the rider figure: one clear shape per trick, and a reaction to each landing and hit.
+/// A trick's pose follows the trick's progress and not the clock, so it fits whatever duration the rules give the trick.
 /// <see cref="GameRunner"/> places the rider and turns the body through the trick; this turns a few joints, which the skeleton follows
 /// (<see cref="SkeletonRider"/>), and carries the turn on when a landing cuts a trick short. It also tilts the whole rider with the ground and into turns.
 /// </summary>
@@ -17,7 +18,7 @@ public sealed class RiderView : MonoBehaviour
     [SerializeField] private Transform hips, torso, armFront, armBack;
 
     [Header("Timing")]
-    [Tooltip("How fast the limbs follow a new pose. Higher is snappier.")]
+    [Tooltip("How fast the limbs follow a new pose outside a trick. Higher is snappier.")]
     [SerializeField] private float poseSpeed = 18f;
     [SerializeField] private float cheerSeconds = 0.5f;
     [SerializeField] private float wobbleSeconds = 0.7f;
@@ -41,10 +42,14 @@ public sealed class RiderView : MonoBehaviour
     public const float FeetY = -0.83f;                            // feet below the figure's centre
     private const float LieDown = 0.62f;                          // how far the centre drops when lying
 
-    /// <summary>Crouch 0 to 1; the rest in degrees. An arm hangs at 0, points sideways at 90 and up at 180.</summary>
+    /// <summary>Crouch and Hold 0 to 1; the rest in degrees. An arm hangs at 0, points sideways at 90 and up at 180.</summary>
     private struct Pose
     {
         public float Crouch, Lean, ArmFront, ArmBack, Reach;
+        public float Side;       // the upper body toward the nose, or toward the tail below 0
+        public float Hold;       // 1: the back hand is on the board, wherever the arm would be
+        public Vector3 Board;    // how the board is turned under the rider. The feet stay on it
+        public Vector3 BoardAt;  // and how far it is moved, in metres
 
         public Pose(float crouch, float lean, float armFront, float armBack, float reach = 0f)
         {
@@ -53,22 +58,34 @@ public sealed class RiderView : MonoBehaviour
             ArmFront = armFront;
             ArmBack = armBack;
             Reach = reach; // both arms forward, toward the knees
+            Side = Hold = 0f;
+            Board = BoardAt = Vector3.zero;
         }
 
         public static Pose Lerp(Pose a, Pose b, float t) => new Pose(Mathf.Lerp(a.Crouch, b.Crouch, t), Mathf.Lerp(a.Lean, b.Lean, t),
-            Mathf.Lerp(a.ArmFront, b.ArmFront, t), Mathf.Lerp(a.ArmBack, b.ArmBack, t), Mathf.Lerp(a.Reach, b.Reach, t));
+            Mathf.Lerp(a.ArmFront, b.ArmFront, t), Mathf.Lerp(a.ArmBack, b.ArmBack, t), Mathf.Lerp(a.Reach, b.Reach, t))
+        {
+            Side = Mathf.Lerp(a.Side, b.Side, t),
+            Hold = Mathf.Lerp(a.Hold, b.Hold, t),
+            Board = Vector3.Lerp(a.Board, b.Board, t),
+            BoardAt = Vector3.Lerp(a.BoardAt, b.BoardAt, t),
+        };
     }
 
     private static readonly Pose Ride = new Pose(0.3f, 18f, 35f, 45f);
     private static readonly Pose Tuck = new Pose(0.85f, 50f, 20f, 25f, 25f); // against the wind, at full speed
     private static readonly Pose Float = new Pose(0.4f, 12f, 65f, 75f);
-    private static readonly Pose Grab = new Pose(1f, 60f, 10f, 150f, 60f);  // one hand on the board, the other up
+    // A tail grab: the nose shoots up, the back hand holds the edge behind the back foot, the other arm is up.
+    private static readonly Pose Grab = new Pose(1f, 45f, 160f, 20f) { Side = -55f, Hold = 1f, Board = new Vector3(-48f, 0f, 0f), BoardAt = new Vector3(0f, 0.38f, 0.34f) };
     private static readonly Pose Spin = new Pose(0f, 0f, 90f, 90f);         // tall, arms wide
     private static readonly Pose Flip = new Pose(1f, 75f, 10f, 10f, 70f);   // tucked into a ball
     private static readonly Pose Grind = new Pose(0.6f, 15f, 95f, 95f);      // low, arms out for balance
     private static readonly Pose Absorb = new Pose(0.9f, 35f, 70f, 70f);
     private static readonly Pose Cheer = new Pose(0.1f, 0f, 160f, 160f);
     private static readonly Pose Fall = new Pose(0.2f, -10f, 130f, 150f);
+
+    // Shares of a trick: until its pose is reached, and from where a grab lets go again, so that two in a row are two.
+    private const float Reached = 0.25f, GrabReached = 0.35f, GrabLetsGo = 0.75f;
 
     private enum Reaction { None, Cheer, Wobble, Fall }
 
@@ -78,13 +95,21 @@ public sealed class RiderView : MonoBehaviour
     /// <summary>The hips, with the torso and the arms below them: empty objects that this turns, for the skeleton to follow.</summary>
     public Transform Joints => hips;
 
+    /// <summary>The board, turned and moved under the rider.</summary>
+    public Transform Board { get; private set; }
+
+    /// <summary>How much the back hand is on the board, 0 to 1.</summary>
+    public float Hold => pose.Hold;
+
     /// <summary>How far the rider has turned: 0 is the track, 1 the camera.</summary>
     public float Facing => Mathf.SmoothStep(0f, 1f, facing);
 
     private Simulation shownRun;
     private bool hidden;            // blinking after a crash
     private Transform rider, body;
-    private Pose pose;
+    private Pose pose, before;      // before: when the trick began
+    private float shownProgress;    // of the running trick, 1 without one
+    private Vector3 boardRest;
     private float lift;             // in the air a crouch pulls the board up instead of the hips down
     private Reaction reaction;
     private float reactionTime;
@@ -99,6 +124,8 @@ public sealed class RiderView : MonoBehaviour
     {
         body = figure.parent;
         rider = body.parent;
+        Board = figure.Find("Board");
+        boardRest = Board.localPosition;
     }
 
     // LateUpdate: after GameRunner.Update has stepped the rules and turned the body.
@@ -112,6 +139,7 @@ public sealed class RiderView : MonoBehaviour
             // Only the art test starts anywhere but on the ground, and there time may stand still, so nothing would ease into the pose.
             pose = sim.State == RiderState.Ground ? Ride : Target(sim);
             lift = sim.State == RiderState.Air ? 1f : 0f;
+            shownProgress = 1f;
             wasHit = false;
             shownTurn = Quaternion.identity;
             tilt = new Vector3(-runner.JumpPitch, 0f, 0f);
@@ -121,7 +149,18 @@ public sealed class RiderView : MonoBehaviour
         foreach (GameEvent e in sim.Events) React(e);
 
         float follow = 1f - Mathf.Exp(-poseSpeed * Time.deltaTime);
-        pose = Pose.Lerp(pose, Target(sim), follow);
+        if (sim.CurrentTrick is Trick trick)
+        {
+            float progress = (float)sim.TrickProgress;
+            if (progress < shownProgress) before = pose;
+            shownProgress = progress;
+            pose = During(trick, progress);
+        }
+        else
+        {
+            shownProgress = 1f;
+            pose = Pose.Lerp(pose, Target(sim), follow);
+        }
         lift = Mathf.Lerp(lift, sim.State == RiderState.Air ? 1f : 0f, follow);
         PlaceJoints();
         Turn();
@@ -156,16 +195,16 @@ public sealed class RiderView : MonoBehaviour
         cutTurn = shownTurn;
     }
 
+    private Pose During(Trick trick, float progress)
+    {
+        if (trick != Trick.Grab) return Pose.Lerp(before, trick == Trick.Flip ? Flip : Spin, Mathf.SmoothStep(0f, 1f, progress / Reached));
+        Pose held = Pose.Lerp(before, Grab, Mathf.SmoothStep(0f, 1f, progress / GrabReached));
+        return Pose.Lerp(held, Float, Mathf.SmoothStep(0f, 1f, (progress - GrabLetsGo) / (1f - GrabLetsGo)));
+    }
+
     private Pose Target(Simulation sim)
     {
-        if (sim.State == RiderState.Air)
-            return sim.CurrentTrick switch
-            {
-                Trick.Grab => Grab,
-                Trick.Flip => Flip,
-                null => Float,
-                _ => Spin,
-            };
+        if (sim.State == RiderState.Air) return Float;
         if (sim.State == RiderState.Grind) return Grind;
         return reaction switch
         {
@@ -183,10 +222,12 @@ public sealed class RiderView : MonoBehaviour
     {
         float height = Mathf.Lerp(StandHeight, CrouchHeight, pose.Crouch);
         hips.localPosition = new Vector3(0f, FeetY + height, 0f);
-        torso.localRotation = Quaternion.Euler(pose.Lean, 0f, 0f);
+        torso.localRotation = Quaternion.Euler(0f, 0f, pose.Side) * Quaternion.Euler(pose.Lean, 0f, 0f);
         armFront.localRotation = Quaternion.Euler(-pose.Reach, 0f, -pose.ArmFront);
         armBack.localRotation = Quaternion.Euler(-pose.Reach, 0f, pose.ArmBack);
         figure.localPosition = new Vector3(0f, (StandHeight - height) * lift, 0f);
+        Board.localRotation = Quaternion.Euler(pose.Board);
+        Board.localPosition = boardRest + pose.BoardAt;
     }
 
     /// <summary>Lays the board on the ramp or rail under it, points it along a jump, and turns it the way the rider is drawn moving.</summary>
