@@ -447,8 +447,10 @@ public sealed class Playground : MonoBehaviour
         slider.RegisterValueChangedCallback(e => { set(e.newValue); Show(e.newValue); });
         Show(value);
         show = v => { slider.SetValueWithoutNotify(v); Show(v); };
-        panel.Add(text);
-        panel.Add(slider);
+        var line = new VisualElement { style = { width = Length.Percent(100) } }; // or a panel that wraps would make it as narrow as it can
+        line.Add(text);
+        line.Add(slider);
+        panel.Add(line);
         return slider;
     }
 }

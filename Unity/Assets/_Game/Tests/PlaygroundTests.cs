@@ -48,6 +48,10 @@ public sealed class PlaygroundTests
         Assert.That(RenderSettings.fog, Is.False);
         Slider fog = root.Query<Slider>().Where(s => s.lowValue == 100f && s.highValue == 300f).First();
         Assert.That(fog.value, Is.EqualTo(Object.FindAnyObjectByType<GroundView>().Sight), "the slider starts where the game has the fog");
+        Press(root.Query<Button>().Where(b => b.text == "Looks").First());
+        yield return null;
+        yield return null;
+        Assert.That(fog.Q("unity-drag-container").worldBound.width, Is.GreaterThan(root.worldBound.width * 0.7f), "wide enough for a finger");
         float today = fog.value;
         Button compare = root.Query<Button>().Where(b => b.text is "Show game" or "Show mine").First(); // pressed: from a button the slider hears of a change later
         fog.value = 290f;
