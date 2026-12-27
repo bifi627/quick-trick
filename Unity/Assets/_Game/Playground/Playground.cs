@@ -108,6 +108,7 @@ public sealed class Playground : MonoBehaviour
     private Button mode, compare;
     private int[] chosen; // the value of each option, while the game as it is is shown
     private Slider place, sight;
+    private Action<float> showSight;
     private GroundView ground;
     private float gameSight, chosenSight;
     private Label frames;
@@ -213,16 +214,16 @@ public sealed class Playground : MonoBehaviour
         {
             ground.Sight = v;
             if (chosen != null) chosenSight = v; // picked while the game as it is is shown
-        }, "0 'm'");
+        }, "0 'm'", out showSight);
         looks.Add(new Button(ShowGame) { text = "RESET" });
         looks.Query<Button>().ForEach(button => button.style.width = Length.Percent(48));
         ShowGame();
 
         ridePanel = new VisualElement();
-        Slide(ridePanel, "Speed", 5f, 60f, Speed, v => Go(Place, v), "0 'm/s'");
+        Slide(ridePanel, "Speed", 5f, 60f, Speed, v => Go(Place, v), "0 'm/s'", out _);
         lookPanel = new VisualElement();
-        place = Slide(lookPanel, "Place", 0f, Lap, 0f, MoveTo, "0 'm'");
-        Slide(lookPanel, "Distance", 1.5f, 60f, distance, v => distance = v, "0.0 'm'");
+        place = Slide(lookPanel, "Place", 0f, Lap, 0f, MoveTo, "0 'm'", out _);
+        Slide(lookPanel, "Distance", 1.5f, 60f, distance, v => distance = v, "0.0 'm'", out _);
         mode = new Button(() => Ride(!Riding));
         Button crashes = null;
         crashes = new Button(() =>
@@ -267,7 +268,7 @@ public sealed class Playground : MonoBehaviour
     public void ShowGame()
     {
         foreach (Option option in options) option.Show(option.Today);
-        sight.value = gameSight;
+        SetSight(gameSight);
         chosen = null;
         compare.text = "Show game";
     }
@@ -279,17 +280,23 @@ public sealed class Playground : MonoBehaviour
         int[] now = options.Select(option => option.Shown).ToArray();
         float mySight = mine == null ? sight.value : chosenSight;
         ShowGame();
-        chosenSight = mySight;
         if (mine == null)
         {
             chosen = now;
+            chosenSight = mySight;
             compare.text = "Show mine";
         }
         else
         {
             for (int i = 0; i < mine.Length; i++) options[i].Show(mine[i]);
-            sight.value = chosenSight;
+            SetSight(mySight);
         }
+    }
+
+    private void SetSight(float metres)
+    {
+        ground.Sight = metres;
+        showSight(metres);
     }
 
     /// <summary>The game ends its slope a little behind the rider, where only the camera of this test looks.</summary>
@@ -428,7 +435,8 @@ public sealed class Playground : MonoBehaviour
         return panel;
     }
 
-    private static Slider Slide(VisualElement panel, string label, float from, float to, float value, Action<float> set, string format)
+    /// <param name="show">Moves the slider from code without calling <paramref name="set"/>. After a tap on a button, a change of its value would only arrive later.</param>
+    private static Slider Slide(VisualElement panel, string label, float from, float to, float value, Action<float> set, string format, out Action<float> show)
     {
         var text = new Label();
         var slider = new Slider(from, to) { value = value, style = { height = 90 } };
@@ -438,6 +446,7 @@ public sealed class Playground : MonoBehaviour
         void Show(float v) => text.text = $"{label}: {v.ToString(format)}";
         slider.RegisterValueChangedCallback(e => { set(e.newValue); Show(e.newValue); });
         Show(value);
+        show = v => { slider.SetValueWithoutNotify(v); Show(v); };
         panel.Add(text);
         panel.Add(slider);
         return slider;

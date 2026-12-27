@@ -49,20 +49,21 @@ public sealed class PlaygroundTests
         Slider fog = root.Query<Slider>().Where(s => s.lowValue == 100f && s.highValue == 300f).First();
         Assert.That(fog.value, Is.EqualTo(Object.FindAnyObjectByType<GroundView>().Sight), "the slider starts where the game has the fog");
         float today = fog.value;
+        Button compare = root.Query<Button>().Where(b => b.text is "Show game" or "Show mine").First(); // pressed: from a button the slider hears of a change later
         fog.value = 290f;
         yield return null;
         Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(290f));
         Assert.That(runner.Sim.Objects.Max(o => o.Z) - runner.Sim.Distance, Is.GreaterThan(280f), "the track is filled that far here");
-        playground.Compare();
+        Press(compare);
         yield return null;
         Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(today), "the game as it is");
-        playground.Compare();
+        Press(compare);
         yield return null;
         Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(290f));
-        playground.Compare();
+        Press(compare);
         fog.value = 150f; // picked while the game as it is is shown
         yield return null;
-        playground.Compare();
+        Press(compare);
         yield return null;
         Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(150f));
         playground.ShowGame();
