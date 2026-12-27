@@ -14,6 +14,8 @@ public sealed class TrackView : MonoBehaviour
     [Tooltip("Variants, shown in turn.")]
     [SerializeField] private Renderer[] rocks, trees;
     [SerializeField] private Renderer coin, barrier, railBeam, railNose, railPost, finishGate;
+    [Tooltip("Snow at the foot of a rock or a tree. One metre in radius and height, scaled here.")]
+    [SerializeField] private Renderer heap;
 
     [Tooltip("Metres behind the rider up to which a passed object stays visible. More than the camera's distance.")]
     [SerializeField] private float keepBehind = 12f;
@@ -97,6 +99,12 @@ public sealed class TrackView : MonoBehaviour
             pieces.Add((pool, piece));
             return piece.transform;
         }
+        void Heap(Vector3 position, float radius, float height) // low and flat: the rules know nothing of it
+        {
+            Transform snow = Put(heap, position);
+            snow.localScale = new Vector3(radius, height, radius);
+            snow.Rotate(0f, placed * 137f, 0f);
+        }
 
         GameConfig config = runner.Config;
         float x = (float)o.X * runner.SlopeHalfWidth, z = (float)o.Z, width = 2f * (float)o.Half * runner.SlopeHalfWidth;
@@ -115,9 +123,12 @@ public sealed class TrackView : MonoBehaviour
             case ObjectType.Rock:
                 Transform rock = Put(rocks[placed++ % rocks.Length], new Vector3(x, 0f, z + BoardNose));
                 rock.position += Vector3.back * rock.GetComponent<Renderer>().localBounds.min.z;
+                Heap(rock.position, 0.6f, 0.14f);
                 break;
             case ObjectType.Tree: // the rules count only the trunk as a hit; the branches start above it
-                Put(trees[placed++ % trees.Length], new Vector3(x, 0f, z + BoardNose + width / 2f)).Rotate(0f, placed * 137f, 0f);
+                Transform tree = Put(trees[placed++ % trees.Length], new Vector3(x, 0f, z + BoardNose + width / 2f));
+                tree.Rotate(0f, placed * 137f, 0f);
+                Heap(tree.position, 0.65f, 0.2f);
                 break;
             case ObjectType.Barrier: // the model is one metre of it
                 int count = Mathf.Max(1, Mathf.RoundToInt(width));

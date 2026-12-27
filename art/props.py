@@ -25,11 +25,11 @@ SWEET = 0.25  # share of a ramp's width that gives full air; the arrows mark exa
 PALETTE = {
     "snow": "#f7fbff", "snow_shade": "#dbe9f8",
     "pine": "#1f7a5c", "pine_light": "#2b9169", "pine_dark": "#165a48", "bark": "#74503a",
-    "stone": "#7b8aa3", "stone_light": "#94a3ba", "stone_dark": "#5f6d86",
+    "rock": "#56617a", "rock_light": "#727e97", "stone_dark": "#5f6d86",
     "wood": "#a8754a", "wood_dark": "#7d5436", "white": "#ffffff",
     "teal": "#19b5b0", "orange": "#ff8126", "red": "#ea3b52",
     "violet": "#6a4be0", "yellow": "#ffc62e", "metal": "#4b5670",
-    "gold_dark": "#e08e12", "black": "#232a3a",
+    "gold_dark": "#e08e12", "black": "#232a3a", "rock_dark": "#3b445a",
 }
 NAMES = list(PALETTE)
 CELLS = 8
@@ -98,18 +98,20 @@ class Model:
             f[self.colour] = NAMES.index(colour_of(f.normal))
         if cap:
             top = [f for f in faces if f.normal.z > 0.55]
-            grown = bmesh.ops.extrude_face_region(self.bm, geom=top)["geom"]
-            bmesh.ops.delete(self.bm, geom=top, context="FACES")
-            raised = [v for v in grown if isinstance(v, bmesh.types.BMVert)]
-            middle = sum((v.co for v in raised), Vector()) / len(raised)
-            for v in raised:
-                v.co = middle + (v.co - middle) * 0.93 + Vector((0, 0, cap))
-                for f in v.link_faces:
-                    f[self.colour] = NAMES.index("snow")
+            for scale, up in ((1.02, 0.55), (0.86, 0.33), (0.5, 0.12)):  # round, as snow lies
+                grown = bmesh.ops.extrude_face_region(self.bm, geom=top)["geom"]
+                bmesh.ops.delete(self.bm, geom=top, context="FACES")
+                raised = [v for v in grown if isinstance(v, bmesh.types.BMVert)]
+                top = [f for f in grown if isinstance(f, bmesh.types.BMFace)]
+                middle = sum((v.co for v in raised), Vector()) / len(raised)
+                for v in raised:
+                    v.co = middle + (v.co - middle) * scale + Vector((0, 0, cap * up))
+                    for f in v.link_faces:
+                        f[self.colour] = NAMES.index("snow")
 
-    def finish(self, material, size, budget, below=0.0, smooth=None, normal=None):
-        """normal: gives the light's direction at a point, for a surface that is open and goes on in the next copy. size: what the rules expect, None where the look is free. below: metres it may reach into the snow.
-        smooth: blend the light across edges flatter than this many degrees; without it every face is a hard facet."""
+    def finish(self, material, size, budget, below=0.0, smooth=None):
+        """size: what the rules expect, None where the look is free. below: metres it may reach into the snow.
+        smooth: blend the light across edges flatter than this many degrees; without it every face but the snow is a hard facet."""
         bm = self.bm
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         uv = bm.loops.layers.uv.new("UVMap")
@@ -117,6 +119,8 @@ class Model:
             i = f[self.colour]
             for loop in f.loops:
                 loop[uv].uv = ((i % CELLS + 0.5) / CELLS, (i // CELLS + 0.5) / CELLS)
+        snow = {NAMES.index("snow"), NAMES.index("snow_shade")}
+        soft = {e for e in bm.edges if all(f[self.colour] in snow for f in e.link_faces) and e.calc_face_angle(0) < 1.45}
         mesh = bpy.data.meshes.new(self.name)
         # The hull comes out in another order each run; sorted, an unchanged model is an unchanged file.
         for items, key in ((bm.verts, lambda v: tuple(v.co)), (bm.faces, lambda f: tuple(f.calc_center_median())),
@@ -125,24 +129,20 @@ class Model:
             items.sort(key=place.get)
         bm.normal_update()
         problems = []
-        if not normal and any(not e.is_manifold for e in bm.edges):
+        if any(not e.is_manifold for e in bm.edges):
             problems.append("has holes or loose edges")
         if any(f.calc_area() < 1e-6 for f in bm.faces):
             problems.append("has faces without area")
-        if normal:
-            if any(f.normal.z <= 0 for f in bm.faces):
-                problems.append("has faces that look down")
-        elif bm.calc_volume(signed=True) <= 0:
+        if bm.calc_volume(signed=True) <= 0:
             problems.append("is inside out")
+        limit = math.radians(smooth or 0)
+        sharp = [e not in soft and not (smooth and e.calc_face_angle() <= limit) for e in bm.edges]
         bm.to_mesh(mesh)
         bm.free()
         mesh.materials.append(material)
-        if smooth:
+        if not all(sharp):
             mesh.shade_smooth()
-            mesh.set_sharp_from_angle(angle=math.radians(smooth))
-        if normal:
-            mesh.shade_smooth()
-            mesh.normals_split_custom_set_from_vertices([normal(v.co) for v in mesh.vertices])
+            mesh.attributes.new("sharp_edge", "BOOLEAN", "EDGE").data.foreach_set("value", sharp)
         obj = bpy.data.objects.new(self.name, mesh)
         mesh.calc_loop_triangles()
         tris = len(mesh.loop_triangles)
@@ -215,24 +215,24 @@ def ramp(material, name, air, half, colour):
     return m.finish(material, (None, None, h), 420, below=0.11)
 
 
-def rock(material, name, seed, stones):
-    """Origin: middle, on the snow. stones: (x, y, radius, height), scaled together to the rules' width."""
+def rock(material, name, seed, stones, height=0.75):
+    """Origin: middle, on the snow. stones: (x, y, radius, height), scaled together to the rules' width. Higher than wide and dark, to stand out from the snow."""
     rng = random.Random(seed)
     m = Model(name)
-    for x, y, r, height in stones:
+    for x, y, r, tall in stones:
         points = []
         for level, count, reach in ((-0.05, 9, 0.92), (0.2, 10, 1.0), (0.48, 10, 0.98), (0.75, 9, 0.78), (0.92, 6, 0.52), (1.0, 3, 0.25)):
             turn = rng.uniform(0, math.tau)
             for i in range(count):
                 a, k = turn + (i + rng.uniform(-.28, .28)) * math.tau / count, reach * rng.uniform(.88, 1.04)
-                points.append((x + r * k * math.cos(a), y + r * k * math.sin(a), height * (level + (rng.uniform(-.035, .035) if level > 0 else 0))))
-        m.hull(points, lambda n: "stone_light" if n.z > .3 else "stone_dark" if n.x + n.y > .5 or n.z < -.1 else "stone", cap=0.035)
+                points.append((x + r * k * math.cos(a), y + r * k * math.sin(a), tall * (level + (rng.uniform(-.035, .035) if level > 0 else 0))))
+        m.hull(points, lambda n: "rock_light" if n.z > .3 else "rock_dark" if n.x + n.y > .5 or n.z < -.1 else "rock", cap=0.1)
     width = 2 * 0.085 * SLOPE
     xs, zs = [v.co.x for v in m.bm.verts], [v.co.z for v in m.bm.verts]
     k, middle = width / (max(xs) - min(xs)), (max(xs) + min(xs)) / 2
     for v in m.bm.verts:
-        v.co = Vector(((v.co.x - middle) * k, v.co.y * k, v.co.z * width * 0.7 / max(zs)))
-    return m.finish(material, (width, None, width * 0.7), 240, below=0.06)
+        v.co = Vector(((v.co.x - middle) * k, v.co.y * k, v.co.z * height / max(zs)))
+    return m.finish(material, (width, None, height), 420, below=0.06)
 
 
 def tree(material, name, seed, height, layers, radius):
@@ -272,15 +272,22 @@ def tree(material, name, seed, height, layers, radius):
         for k in range(rings + 1):
             points += [on(i, edge[i] + (1 - edge[i]) * k / (rings + 1)) for i in range(n)]
         points += outer + [Vector((0, 0, low + step * 0.25))]
+        # The snow lies thick on it: over its edge, then round and up to the top.
+        thick, lip = 0.085 * r ** 0.5, len(points)
+        away = lambda i, k: Vector((outer[i].x - apex.x, outer[i].y - apex.y, 0)).normalized() * k
+        points += [on(i, edge[i] * 1.05) + away(i, thick * 0.8) + Vector((0, 0, thick * 0.35)) for i in range(n)]
+        points += [on(i, edge[i] * 0.8) + away(i, thick * 0.75) + Vector((0, 0, thick)) for i in range(n)]
+        points[0] = apex + Vector((0, 0, thick * (0.6 if layer < layers - 1 else 0)))
         at = lambda k, i: 1 + k * n + i % n
         faces = []
         for i in range(n):
-            faces.append(((0, at(0, i), at(0, i + 1)), "snow"))
+            a, b = lip + i, lip + (i + 1) % n
+            faces += [((at(0, i), at(0, i + 1), b, a), "snow"), ((a, b, b + n, a + n), "snow"), ((a + n, b + n, 0), "snow")]
             for k in range(rings + 1):
                 faces.append(((at(k, i), at(k + 1, i), at(k + 1, i + 1), at(k, i + 1)), "pine_light" if k == rings else "pine"))
             faces.append(((at(rings + 1, i), len(points) - 1, at(rings + 1, i + 1)), "pine_dark"))
         m.shape(points, faces)
-    return m.finish(material, (None, None, height), 1100, below=0.06, smooth=50)
+    return m.finish(material, (None, None, height), 1700, below=0.06, smooth=50)
 
 
 RAIL_WIDTH, RAIL_THICK = 2 * 0.07 * SLOPE, 0.12
@@ -387,30 +394,6 @@ def finish_gate(material):
     return m.finish(material, (None, 2, top + 0.3), 500, below=0.1)
 
 
-BANK_LENGTH, BANK_WIDTH = 8.0, 3.0
-
-
-def snow_bank(material):
-    """The edge of the track, 8 m of it. Origin: on the track's edge, at the front; it reaches 3 m outward along X.
-    Both ends have the same shape, so copies in a row have no seam. For the left side, turn it by 180 degrees."""
-    m = Model("snow_bank")
-
-    def height(x, y):
-        a, t = y / BANK_LENGTH * math.tau, max(0, min(1, x / BANK_WIDTH))
-        top = 0.55 * (1 + 0.2 * math.sin(a + 1) + 0.15 * math.sin(2 * a + 2.6 + x) + 0.08 * math.sin(5 * a + 2 * x))
-        return top * math.sin(math.pi * t ** 0.7) - 0.04
-
-    def normal(p):
-        d = 0.02
-        return Vector((height(p.x - d, p.y) - height(p.x + d, p.y), height(p.x, p.y - d) - height(p.x, p.y + d), 2 * d)).normalized()
-
-    xs = [0, 0.15, 0.4, 0.7, 1.0, 1.3, 1.7, 2.2, 3.0]
-    rows, n = 16, len(xs)
-    m.shape([(x, y * BANK_LENGTH / rows, height(x, y * BANK_LENGTH / rows)) for y in range(rows + 1) for x in xs],
-            [((y * n + i, y * n + i + 1, (y + 1) * n + i + 1, (y + 1) * n + i), "snow") for y in range(rows) for i in range(n - 1)])
-    return m.finish(material, (BANK_WIDTH, BANK_LENGTH, None), 260, below=0.05, normal=normal)
-
-
 def pole(material):
     """Marks the edge, stuck in the snow bank. Origin: on the snow."""
     m, sides, r = Model("pole"), 8, 0.05
@@ -462,7 +445,7 @@ def build_all():
         tree(material, "tree_c", 3, 4.7, 4, 0.75),
         rail_beam(material), rail_post(material), rail_nose(material),
         coin(material), barrier(material), finish_gate(material),
-        snow_bank(material), pole(material), snowboard(material),
+        pole(material), snowboard(material),
     ]}
 
 

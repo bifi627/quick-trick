@@ -74,6 +74,23 @@ public sealed class GroundTests
         foreach (Renderer one in standing) Assert.That(one.bounds.min.x > edge || one.bounds.max.x < -edge, $"{one.name} at {one.transform.position}");
     }
 
+    [UnityTest]
+    public IEnumerator The_forest_stands_on_the_hills()
+    {
+        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        Transform stretch = GameObject.Find("Beside").transform.GetChild(0);
+        foreach (MeshFilter field in stretch.GetComponentsInChildren<MeshFilter>().Where(m => m.name == "Field")) field.gameObject.AddComponent<MeshCollider>();
+        Physics.SyncTransforms();
+        Transform[] trees = stretch.Find("Forest/forest").Cast<Transform>().ToArray();
+        Assert.That(trees.Length, Is.GreaterThan(200));
+        foreach (Transform tree in trees)
+        {
+            Vector3 p = tree.position;
+            Assert.That(Physics.Raycast(new Vector3(p.x, 50f, p.z), Vector3.down, out RaycastHit snow, 100f), $"snow under {tree.name} at {p}");
+            Assert.That(p.y, Is.EqualTo(snow.point.y).Within(0.1f), $"{tree.name} at {p}. If the hills were changed: menu Quick Trick, Put the Forest on the Snow");
+        }
+    }
+
     /// <summary>The drawn quads as seen from above, x across and y along the slope.</summary>
     private static Rect[] Pieces(Mesh mesh, bool mark)
     {

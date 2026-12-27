@@ -7,8 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Palette
-    second: {fileID: 2100000, guid: ce6b21bf144870e4a84a88d6e2ecd44f, type: 2}
+      name: Snow
+    second: {fileID: 2100000, guid: c14ab5f8cb8147f4596ef6d6f49b5632, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

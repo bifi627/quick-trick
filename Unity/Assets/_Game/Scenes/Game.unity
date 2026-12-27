@@ -2917,6 +2917,7 @@ MonoBehaviour:
   railNose: {fileID: -7511558181221131132, guid: 534a0a421711065498a1eb4997a993f6, type: 3}
   railPost: {fileID: -7511558181221131132, guid: eff629ef26e30e545868ad0331822921, type: 3}
   finishGate: {fileID: -7511558181221131132, guid: 1470c63ad6511704197abcb5bddb9628, type: 3}
+  heap: {fileID: -7511558181221131132, guid: 3568253afb180e549b01aa08aa8b88ef, type: 3}
   keepBehind: 12
 --- !u!114 &1211405893
 MonoBehaviour:
