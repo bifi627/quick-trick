@@ -348,7 +348,9 @@ public sealed class PlaygroundTests
                 if (trick == Trick.Grab && side == "Right") continue; // that one holds the board
                 Assert.That(Vector3.Angle(Bone(side + "ForeArm") - Bone(side + "Arm"), -torso.Find(arm).up), Is.LessThan(1f), $"{name}: {side} arm");
             }
-            if (trick == Trick.Grab)
+            if (trick != Trick.Grab)
+                Assert.That((board.localPosition, board.localRotation), Is.EqualTo((new Vector3(0f, -0.9f, 0f), Quaternion.identity)), "only the grab moves the board");
+            else
                 Assert.That(Vector3.Distance(Bone("RightHandIndex1"), board.TransformPoint(SkeletonRider.HoldAt)), Is.LessThan(0.05f), name + " has a hand at the board");
         }
     }

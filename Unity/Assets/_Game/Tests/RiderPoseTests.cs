@@ -11,6 +11,7 @@ public sealed class RiderPoseTests
 {
     private const float FrameSeconds = 1f / 60f;
     private GameRunner runner;
+    private double queuedAt;
     private Transform body, figure, head, board, leftHand, rightHand, rightPalm;
 
     [TearDown]
@@ -37,10 +38,11 @@ public sealed class RiderPoseTests
     public IEnumerator The_grab_holds_the_board_with_the_nose_up_however_long_it_takes([Values(0.15, 0.3, 0.6)] double seconds)
     {
         yield return PlayTo(Trick.Grab, 0.5, seconds);
+        Assert.That(runner.Sim.Time - queuedAt, Is.EqualTo(seconds / 2).Within(FrameSeconds * 1.5f), "the grab really takes that long");
         Assert.That(Vector3.Distance(rightPalm.position, board.TransformPoint(SkeletonRider.HoldAt)), Is.LessThan(0.05f), "the hand is on the edge");
         Assert.That(NoseUp(), Is.GreaterThan(40f));
-        while (runner.Sim.TrickProgress is > 0 and < 0.95) yield return new WaitForEndOfFrame();
-        Assert.That(NoseUp(), Is.LessThan(20f), "level again for the landing");
+        while (runner.Sim.CurrentTrick != null) yield return new WaitForEndOfFrame();
+        Assert.That(NoseUp(), Is.LessThan(20f), "nearly level when it is over");
     }
 
     [UnityTest]
@@ -87,8 +89,13 @@ public sealed class RiderPoseTests
         Time.captureDeltaTime = FrameSeconds;
         runner = Object.FindAnyObjectByType<GameRunner>();
         Random.InitState(1); // the same track every time: with a ramp right after the fall, the rider would be in the air instead of blinking
-        runner.StartRun(); // instead of PLAY
-        if (seconds > 0) runner.Config.Def(trick).Duration = seconds;
+        if (seconds > 0)
+        {
+            var config = new GameConfig(); // before the run starts: it keeps a copy
+            config.Def(trick).Duration = seconds;
+            runner.StartTrial(new RunSetup { Seed = 1 }.CreateTrack(config), config, new RunRules(), 0, 0);
+        }
+        else runner.StartRun(); // instead of PLAY
         body = GameObject.Find("Rider").transform.Find("Body");
         figure = body.Find("Figure");
         board = figure.Find("Board");
@@ -99,6 +106,7 @@ public sealed class RiderPoseTests
         rightPalm = bones.Single(b => b.name == "RightHandIndex1");
         while (runner.Sim.State != RiderState.Air) yield return null;
         runner.Sim.QueueTrick(trick);
+        queuedAt = runner.Sim.Time;
         while (runner.Sim.TrickProgress < progress) yield return new WaitForEndOfFrame();
     }
 
