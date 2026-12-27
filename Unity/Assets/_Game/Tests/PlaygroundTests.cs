@@ -326,7 +326,7 @@ public sealed class PlaygroundTests
         }
         else for (int i = 0; i < 20; i++) yield return null;
         playground.Ride(false);
-        Transform figure = rider.Find("Body/Figure"), torso = figure.Find("Hips/Torso");
+        Transform figure = rider.Find("Body/Figure"), torso = figure.Find("Hips/Torso"), board = figure.Find("Board");
         Transform look = figure.Find("Rider look");
         Variants looks = Object.FindObjectsByType<Variants>().Single(v => v.name == "Rider look");
         Assert.That(look.childCount, Is.EqualTo(4), "the game's man and three more");
@@ -336,17 +336,22 @@ public sealed class PlaygroundTests
             yield return new WaitForEndOfFrame();
             string name = look.GetChild(i).name;
             Transform[] bones = look.GetChild(i).GetComponentsInChildren<Transform>();
-            Vector3 Bone(string bone) => figure.InverseTransformPoint(bones.First(b => b.name == bone).position); // the board lies along z, its underside at -0.9
+            Vector3 Bone(string bone) => bones.First(b => b.name == bone).position;
             foreach (var (side, along) in new[] { ("Left", 0.24f), ("Right", -0.24f) })
             {
-                Vector3 foot = Bone(side + "Foot");
+                Vector3 foot = board.InverseTransformPoint(Bone(side + "Foot")); // the board lies along z, also when the trick tilts it
                 Assert.That(foot.z, Is.EqualTo(along).Within(0.01f), $"{name}: {side} foot in its binding");
-                Assert.That(foot.y, Is.InRange(-0.82f, -0.68f), $"{name}: {side} ankle over the board");
+                Assert.That(foot.y, Is.InRange(0.08f, 0.22f), $"{name}: {side} ankle over the board");
             }
             foreach (var (side, arm) in new[] { ("Left", "ArmFront"), ("Right", "ArmBack") })
-                Assert.That(Vector3.Angle(figure.TransformDirection(Bone(side + "ForeArm") - Bone(side + "Arm")), -torso.Find(arm).up), Is.LessThan(1f), $"{name}: {side} arm");
-            if (trick == Trick.Grab)
-                Assert.That(Bone("LeftHandIndex3").y, Is.LessThan(-0.6f), name + " has a hand at the board");
+            {
+                if (trick == Trick.Grab && side == "Right") continue; // that one holds the board
+                Assert.That(Vector3.Angle(Bone(side + "ForeArm") - Bone(side + "Arm"), -torso.Find(arm).up), Is.LessThan(1f), $"{name}: {side} arm");
+            }
+            if (trick != Trick.Grab)
+                Assert.That((board.localPosition, board.localRotation), Is.EqualTo((new Vector3(0f, -0.9f, 0f), Quaternion.identity)), "only the grab moves the board");
+            else
+                Assert.That(Vector3.Distance(Bone("RightHandIndex1"), board.TransformPoint(SkeletonRider.HoldAt)), Is.LessThan(0.05f), name + " has a hand at the board");
         }
     }
 
