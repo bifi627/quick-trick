@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Game.Core;
 using UnityEngine;
+using EventType = Game.Core.EventType;
 
 /// <summary>
 /// Shows the objects the rules currently hold, and those that come next up to the end of the fog, as copies of the models from art/props.py, reused when the object is gone. Also the finish gate of a map.
@@ -69,30 +70,22 @@ public sealed class TrackView : MonoBehaviour
 
         bool sameRun = runner.Sim == shownRun;
         shownRun = runner.Sim;
+        if (sameRun)
+            foreach (GameEvent e in runner.Sim.Events)
+                if (e.Type == EventType.Coin && shown.Remove(e.Taken, out var pieces)) Fly(pieces[0]);
+
         gone.Clear();
         double riderZ = runner.Sim.Distance;
         foreach (TrackObject o in shown.Keys)
         {
             if (alive.Contains(o)) continue;
             // The rules drop an object a few metres behind the rider, where the camera still sees it.
-            // Keep it until it is behind the camera. A coin that goes earlier was collected.
-            bool passed = sameRun && !Collected(o) && o.Z < riderZ && o.Z + o.Length > riderZ - keepBehind;
+            // Keep it until it is behind the camera.
+            bool passed = sameRun && o.Z < riderZ && o.Z + o.Length > riderZ - keepBehind;
             if (!passed) gone.Add(o);
         }
         foreach (TrackObject o in gone)
         {
-            if (sameRun && Collected(o))
-            {
-                var (home, flying) = shown[o][0];
-                shown.Remove(o);
-                coins.Fly(flying, () =>
-                {
-                    flying.enabled = false;
-                    flying.transform.SetParent(transform, false);
-                    home.Push(flying);
-                });
-                continue;
-            }
             // Hidden through the renderer, not SetActive: switching objects on and off stalls the editor for whole frames.
             foreach (var (pool, piece) in shown[o])
             {
@@ -105,8 +98,12 @@ public sealed class TrackView : MonoBehaviour
             if (o.Type == ObjectType.Coin) pieces[0].Piece.transform.rotation = Quaternion.Euler(0f, Time.time * coinSpin + (float)o.Z * coinTwist, 0f);
     }
 
-    /// <summary>Of an object the rules have dropped.</summary>
-    private bool Collected(TrackObject o) => o.Type == ObjectType.Coin && o.Z >= runner.Sim.Distance - runner.Config.DespawnBehind;
+    private void Fly((Stack<Renderer> Pool, Renderer Piece) coin) => coins.Fly(coin.Piece, () =>
+    {
+        coin.Piece.enabled = false;
+        coin.Piece.transform.SetParent(transform, false);
+        coin.Pool.Push(coin.Piece);
+    });
 
     private List<(Stack<Renderer>, Renderer)> Show(TrackObject o)
     {

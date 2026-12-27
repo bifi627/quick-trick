@@ -72,9 +72,11 @@ namespace Game.Core
         public readonly double Short;
         /// <summary>Crash: what was hit.</summary>
         public readonly ObjectType What;
+        /// <summary>Coin: the one that was collected.</summary>
+        public readonly TrackObject? Taken;
 
         public GameEvent(EventType type, int score = 0, int count = 0, int multiplier = 0, Trick trick = default,
-            HitQuality quality = default, double air = 0, double @short = 0, ObjectType what = default, int tricks = 0)
+            HitQuality quality = default, double air = 0, double @short = 0, ObjectType what = default, int tricks = 0, TrackObject? taken = null)
         {
             Type = type;
             Score = score;
@@ -86,6 +88,7 @@ namespace Game.Core
             Short = @short;
             What = what;
             Tricks = tricks;
+            Taken = taken;
         }
     }
 }

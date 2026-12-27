@@ -48,6 +48,23 @@ public sealed class TrackViewTests
     }
 
     [UnityTest]
+    public IEnumerator A_missed_coin_stays_when_a_crash_throws_the_rider_back_to_it()
+    {
+        // The rules drop the coin 4 m behind the rider, just before the crash; the way back brings it within those 4 m again.
+        yield return Play(new TrackObject(ObjectType.Coin, 0.6, 20, config.CoinHalf), new TrackObject(ObjectType.Rock, 0, 20 + config.DespawnBehind + 0.3, 0.2));
+        Time.captureDeltaTime = 1f / 60f;
+        bool dropped = false, back = false;
+        while (runner.Sim.Distance < 28)
+        {
+            dropped |= runner.Sim.Objects.All(o => o.Type != ObjectType.Coin);
+            back |= dropped && runner.Sim.Distance < 20 + config.DespawnBehind;
+            Assert.That(Camera.main.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.name.StartsWith("coin")), Is.Empty, "nobody collected it");
+            yield return new WaitForEndOfFrame();
+        }
+        Assert.That(back, "the crash threw the rider back to the dropped coin");
+    }
+
+    [UnityTest]
     public IEnumerator A_collected_coin_flies_to_the_score_and_a_missed_one_stays_on_the_track()
     {
         yield return Play(new TrackObject(ObjectType.Coin, 0, 20, config.CoinHalf), new TrackObject(ObjectType.Coin, 0.6, 20, config.CoinHalf));
