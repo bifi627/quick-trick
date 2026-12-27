@@ -86,7 +86,8 @@ public sealed class FeelView : MonoBehaviour
                 snow.Clear(); // or the last run's flakes would hang in the air
             }
         }
-        powder.transform.position = rider.position;
+        bool landed = sim.Events.Exists(e => e.Type == EventType.Land || e.Type == EventType.Sloppy);
+        powder.transform.position = new Vector3(rider.position.x, landed ? rider.position.y : powder.transform.position.y, rider.position.z); // it stays down when the next jump starts at once
         foreach (GameEvent e in sim.Events) React(e);
         if (sim.State == RiderState.Air) airtime = sim.AirElapsed; // after the events: a landing on a ramp starts the next jump at once
 
@@ -155,8 +156,8 @@ public sealed class FeelView : MonoBehaviour
         }
     }
 
-    /// <summary>How hard a landing is: 1 after a jump from a medium ramp, more after more time in the air.</summary>
-    private float Impact => Mathf.Clamp((float)airtime / 1.2f, 0.5f, 1.7f);
+    /// <summary>How hard a landing is: 1 after a good jump from a medium ramp, most after one from a large ramp.</summary>
+    private float Impact => Mathf.Clamp((float)airtime / 1.4f, 0.5f, 1.8f);
 
     /// <summary>A clean landing: powder in an even ring that runs outwards.</summary>
     private void Crown(float size)

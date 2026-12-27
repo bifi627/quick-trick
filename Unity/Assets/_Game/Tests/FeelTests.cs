@@ -69,19 +69,30 @@ public sealed class FeelTests
         yield return Land(1.4, late: true);
         Assert.That(puffs.Min(p => new Vector2(p.x, p.z).magnitude), Is.LessThan(0.6f), "a cloud, not a ring");
         Assert.That(puffs.Average(p => p.z), Is.LessThan(-0.3f), "behind the rider, not over the track ahead");
+
+        yield return Land(0.9, late: false);
+        yield return Land(0.9, late: false, nextRamp: landedAt + 6);
+        while (runner.Sim.State != RiderState.Air || rider.position.y < 0.8f) yield return new WaitForEndOfFrame();
+        Assert.That(powder.particleCount, Is.GreaterThan(0));
+        Assert.That(powder.transform.position.y, Is.LessThan(0.1f), "the powder stays on the snow when the next jump starts at once");
     }
 
+    private GameRunner runner;
+    private ParticleSystem powder;
+    private Transform rider;
     private Vector3[] puffs; // measured from the rider
+    private double landedAt;
 
     /// <summary>One jump with a spin, clean or just too late, and the powder a moment after the landing.</summary>
-    private IEnumerator Land(double air, bool late)
+    private IEnumerator Land(double air, bool late, double nextRamp = 1000)
     {
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         Time.captureDeltaTime = 1f / 60f;
         var config = new GameConfig();
-        var runner = Object.FindAnyObjectByType<GameRunner>();
-        var powder = GameObject.Find("Powder").GetComponent<ParticleSystem>();
-        runner.StartTrial(new FixedTrack(new TrackObject(ObjectType.Ramp, 0, 20, 0.3, air)), config, null, 0, 0);
+        runner = Object.FindAnyObjectByType<GameRunner>();
+        rider = Object.FindAnyObjectByType<RiderView>().transform;
+        powder = GameObject.Find("Powder").GetComponent<ParticleSystem>();
+        runner.StartTrial(new FixedTrack(new TrackObject(ObjectType.Ramp, 0, 20, 0.3, air), new TrackObject(ObjectType.Ramp, 0, nextRamp, 0.3, 1.4)), config, null, 0, 0);
         while (runner.Sim.State != RiderState.Air) yield return new WaitForEndOfFrame();
         double wait = late ? runner.Sim.AirTotal - config.Def(Trick.SpinRight).Duration * 0.85 : 0;
         while (runner.Sim.AirElapsed < wait) yield return new WaitForEndOfFrame();
@@ -92,6 +103,7 @@ public sealed class FeelTests
             yield return new WaitForEndOfFrame();
         }
         Assert.That(runner.Sim.Events.Any(e => e.Type == (late ? Game.Core.EventType.Sloppy : Game.Core.EventType.Land)));
+        landedAt = runner.Sim.Distance;
         for (int i = 0; i < 8; i++) yield return new WaitForEndOfFrame();
         var all = new ParticleSystem.Particle[powder.particleCount];
         powder.GetParticles(all);
