@@ -316,9 +316,9 @@ MonoBehaviour:
   armFront: {fileID: 4038839612879338400}
   armBack: {fileID: 1638566918982486454}
   poseSpeed: 18
-  cheerSeconds: 0.5
+  surfSeconds: 0.75
   wobbleSeconds: 0.7
-  fallSeconds: 0.7
+  fallSeconds: 1
   blinksPerSecond: 7
   leanPerSpeed: 2.5
   maxLean: 25

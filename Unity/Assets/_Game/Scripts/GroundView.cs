@@ -23,7 +23,7 @@ public sealed class GroundView : MonoBehaviour
     private const int Quads = 160;          // the oldest is reused; they last far longer than the camera sees them
     private const float Piece = 0.3f;       // metres of track per quad
     private const float Above = 0.01f;      // metres over the ground, so the two do not flicker
-    private const float FallSeconds = 0.17f; // from the hit until the rider's back is on the ground (RiderView)
+    private const float FallSeconds = 0.2f; // from the hit until the rider lies on the ground (RiderView)
 
     public TerrainLook Look => look;
 
