@@ -80,7 +80,7 @@ public sealed class Hud : MonoBehaviour
     {
         score.AddToClassList("bump");
         unbump ??= score.schedule.Execute(() => score.RemoveFromClassList("bump"));
-        unbump.ExecuteLater(90); // starts over, so a line of coins keeps it large instead of making it flicker
+        unbump.ExecuteLater(90); // one pulse per coin; when they come faster than that it stays large, and does not flicker
     }
 
     /// <summary>A goal with its progress: a plain count beside the icon of its kind, any other as a sentence.</summary>

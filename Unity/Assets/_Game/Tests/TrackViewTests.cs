@@ -58,6 +58,7 @@ public sealed class TrackViewTests
         {
             dropped |= runner.Sim.Objects.All(o => o.Type != ObjectType.Coin);
             back |= dropped && runner.Sim.Distance < 20 + config.DespawnBehind;
+            if (dropped) Assert.That(Visible("coin"), Has.Length.EqualTo(1), "it stays on the track");
             Assert.That(Camera.main.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.name.StartsWith("coin")), Is.Empty, "nobody collected it");
             yield return new WaitForEndOfFrame();
         }
