@@ -61,6 +61,7 @@ public sealed class EndScreen : MonoBehaviour
         if (shown != runner.Record) Fill(shown = runner.Record);
         if (runner.Challenge != null) return;
         next.Say(runner.NextRunNotice);
+        next.parent.EnableInClassList("hide", next.text == "");
         ShowPlace();
     }
 

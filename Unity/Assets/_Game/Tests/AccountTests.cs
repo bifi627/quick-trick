@@ -16,11 +16,15 @@ using Object = UnityEngine.Object;
 /// <summary>
 /// No test in this assembly may reach Firebase or our server: the scene signs in when it loads. Nor may one touch the player's quest
 /// progress; the one they get has the tutorial done and is not on its first start, so that the scene starts on the landing page.
+/// The editor is silent meanwhile.
 /// </summary>
 [SetUpFixture]
 public sealed class NoNetwork
 {
     private string language; // the player's own choice
+#if UNITY_EDITOR
+    private bool muted;
+#endif
 
     public static Account Offline() =>
         new(Path.Combine(Application.temporaryCachePath, "no-account.json"), (_, _, _, _, _) => Task.FromResult((0L, (string)null)));
@@ -34,6 +38,10 @@ public sealed class NoNetwork
         language = PlayerPrefs.GetString("language", null);
         Texts.Language = "en"; // the tests read the texts
         TutorialDone();
+#if UNITY_EDITOR
+        muted = UnityEditor.EditorUtility.audioMasterMute;
+        UnityEditor.EditorUtility.audioMasterMute = true;
+#endif
     }
 
     public static void TutorialDone()
@@ -58,6 +66,9 @@ public sealed class NoNetwork
         QuestSave.Key = "quests";
         if (string.IsNullOrEmpty(language)) PlayerPrefs.DeleteKey("language");
         else PlayerPrefs.SetString("language", language);
+#if UNITY_EDITOR
+        UnityEditor.EditorUtility.audioMasterMute = muted;
+#endif
     }
 
     /// <summary>An empty queue in a folder of its own, so that no run of a test is ever uploaded.</summary>

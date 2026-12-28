@@ -1,14 +1,12 @@
 /* Sizes are in reference pixels: the panel scales from 1080 x 2400. */
 #hud { flex-grow: 1; }
 #hud.hide { display: none; }
-Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); }
 
 /* Painted wood under fresh snow. art/hud.py draws the pictures in Wood; UI/Wood/OFL.txt is the licence of the font. */
-#hud Label { -unity-font-definition: url("Wood/Rubik.asset"); -unity-font-style: normal; -unity-text-outline-width: 0; }
+Label, Button, TextField { color: white; -unity-font-definition: url("Wood/Rubik.asset"); -unity-font-style: normal; }
 .plate { background-image: url("Wood/Plate.png"); -unity-slice-left: 80; -unity-slice-right: 76; -unity-slice-top: 50; -unity-slice-bottom: 36; }
 /* The picture is 112 wide, the area that takes the touch 148. */
-#pause { position: absolute; left: 12px; top: 69px; width: 148px; height: 148px; margin: 0; background-color: rgba(0, 0, 0, 0); background-size: 112px 118px; background-image: url("Wood/Pause.png"); }
-#pause:active { -unity-background-image-tint-color: rgb(190, 190, 190); }
+#pause { position: absolute; left: 12px; top: 69px; width: 148px; height: 148px; margin: 0; background-size: 112px 118px; background-image: url("Wood/Pause.png"); }
 #hearts { position: absolute; top: 212px; left: 30px; height: 106px; padding: 32px 21px 0 21px; flex-direction: row; }
 .heart { width: 64px; height: 64px; margin: 0 -1px; background-image: url("Wood/Heart.png"); }
 .heart.lost { background-image: url("Wood/HeartLost.png"); }
@@ -64,7 +62,7 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #goals .line, #goals #finish { min-height: 74px; margin: 0 0 2px 0; padding: 12px 24px 10px 52px; background-image: url("Wood/Goal.png"); -unity-slice-left: 66; -unity-slice-right: 42; -unity-slice-top: 38; -unity-slice-bottom: 26; }
 #goals Label { margin: 0; padding: 0; font-size: 38px; max-width: 820px; white-space: normal; }
 #goals .pic { width: 44px; height: 44px; margin-right: 10px; }
-#goals .i-coins { background-image: url("Wood/Coin.png"); -unity-background-image-tint-color: white; }
+#goals .i-coins { --icon: url("Wood/Coin.png"); -unity-background-image-tint-color: white; }
 #goals #finish { display: none; color: rgb(150, 255, 165); }
 #goals.met #finish { display: flex; }
 #goals.met #goal-rows { display: none; }
@@ -83,155 +81,185 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 #prompt.vertical #finger-path { width: 12px; height: 15%; translate: 280px 0; } /* beside the rider, not over them */
 #finger { position: absolute; top: 50%; width: 140px; height: 140px; translate: -50% -50%; border-radius: 70px; border-width: 10px; border-color: white; background-color: rgb(230, 110, 40); }
 
-#pause-screen { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
-#pause-screen.show { display: flex; }
-#pause-screen Button { width: 840px; }
-#pause-screen #resume { height: 156px; background-color: rgb(230, 110, 40); }
-#pause-screen #resume:active { background-color: rgb(255, 140, 70); }
-#pause-screen.counting { background-color: rgba(0, 0, 0, 0); }
-#pause-screen.counting Button { display: none; }
-#countdown { display: none; font-size: 320px; }
-#pause-screen.counting #countdown { display: flex; }
-
-#over { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.92); }
-#over.show { display: flex; }
-#over-title { font-size: 80px; } /* clear of the icons on a short screen */
-#outcome { width: 160px; height: 160px; margin-bottom: 8px; }
-.good { color: rgb(120, 240, 140); }
-#final-score { font-size: 144px; }
-#gap Label { font-size: 48px; color: rgb(255, 210, 70); }
-#place { margin-top: 16px; }
-#place Label { font-size: 48px; }
-#place-up { margin-left: 48px; }
-.rank { font-size: 48px; margin: 8px 0; max-width: 1000px; white-space: normal; -unity-text-align: middle-center; color: rgb(150, 210, 255); }
-#why { margin-bottom: 24px; }
-#why Label { font-size: 44px; }
-#why .pic { width: 88px; height: 88px; }
-#missing { margin-bottom: 40px; }
-#missing Label { max-width: 860px; font-size: 64px; white-space: normal; color: rgb(255, 110, 100); }
-#missing .pic { width: 88px; height: 88px; -unity-background-image-tint-color: rgb(255, 110, 100); }
-#quest-done { margin: 24px 0 48px 0; }
-#quest-done Label { font-size: 88px; color: rgb(255, 210, 70); }
-#quest-done .pic { width: 144px; height: 144px; -unity-background-image-tint-color: rgb(255, 210, 70); }
-#endless-open, #endless-name, #quest-done.opens-endless #quest-medal { display: none; }
-#quest-done.opens-endless #endless-open, #quest-done.opens-endless #endless-name { display: flex; }
-#over.challenge #final-score, #over.challenge #gap, #over.challenge #place, #over.challenge .rank, #over.challenge #stats, #over.challenge #next, #over.challenge #share { display: none; }
-#stats { width: 840px; margin-bottom: 32px; flex-shrink: 100; overflow: hidden; } /* on a short screen the last rows are cut off */
-.row { flex-shrink: 0; flex-direction: row; justify-content: space-between; border-bottom-width: 2px; border-bottom-color: rgba(255, 255, 255, 0.2); }
-.row Label { font-size: 40px; -unity-font-style: normal; }
-Button { font-size: 48px; white-space: normal; -unity-font-style: bold; color: white; background-color: rgb(60, 80, 110); border-width: 0; border-radius: 24px; padding: 32px 40px; margin: 12px; }
-Button:active { background-color: rgb(90, 115, 150); }
-#retry { width: 840px; height: 156px; background-color: rgb(230, 110, 40); }
-#retry:active { background-color: rgb(255, 140, 70); }
-
-.next-run { font-size: 44px; }
-
-/* The rider shows between the title and the buttons. */
-.page { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding: 310px 0 120px 0; align-items: center; background-color: rgba(20, 28, 42, 0.4); }
-.page.show { display: flex; }
-.page-title { font-size: 128px; margin-bottom: auto; flex-shrink: 0; }
-.card { width: 840px; padding: 64px 40px; align-items: center; background-color: rgb(230, 110, 40); }
-.card:active { background-color: rgb(255, 140, 70); }
-.card-title { font-size: 96px; }
-#quest-list { width: 864px; }
-#quest-list Button.next { background-color: rgb(230, 110, 40); }
-#quest-list Button.next:active { background-color: rgb(255, 140, 70); }
-.skip-quest { font-size: 40px; padding: 20px 40px; }
-.quest-name { font-size: 56px; margin: 24px 12px 0 12px; }
-/* A background and not a child: a text element with children is no longer as large as its text. */
-.mark { background-size: 56px 56px; background-position-x: right 32px; }
-#kind Button.chosen, #languages Button.chosen { background-color: rgb(150, 210, 255); color: rgb(20, 28, 42); }
-#kind-note { height: 64px; }
-.back { position: absolute; top: 110px; left: 36px; background-image: url("Back.png"); }
-
-#corner { display: none; position: absolute; top: 110px; right: 36px; flex-direction: row; }
-#corner.show { display: flex; }
-.icon { width: 112px; height: 112px; padding: 0; background-size: 72px 72px; }
-
+/* The menus: a blue cabin. White boards lead somewhere, the orange one goes on with the game, the blue one is what is chosen. */
+Button { flex-shrink: 0; min-height: 140px; margin: 5px 9px; padding: 42px 40px 30px 40px; font-size: 44px; white-space: normal; color: rgb(12, 26, 71); border-width: 0; border-radius: 0; background-color: rgba(0, 0, 0, 0); background-image: url("Wood/BoardWhite.png"); -unity-slice-left: 86; -unity-slice-right: 86; -unity-slice-top: 48; -unity-slice-bottom: 46; }
+Button:active { translate: 0 5px; -unity-background-image-tint-color: rgb(195, 195, 195); }
+Button .pic { margin: 0; -unity-background-image-tint-color: rgb(12, 26, 71); }
+.go, .next { color: white; text-shadow: 0 4px 0 rgba(90, 30, 0, 0.6); background-image: url("Wood/BoardOrange.png"); }
+.chosen { color: white; text-shadow: 0 4px 0 rgba(8, 25, 50, 0.6); background-image: url("Wood/BoardBlue.png"); }
+.go .pic, .next .pic { -unity-background-image-tint-color: white; }
+/* Grey and not see-through: the rider would shine through it. */
+Button:disabled { opacity: 1; color: rgba(12, 26, 71, 0.5); -unity-background-image-tint-color: rgb(165, 175, 192); }
+.go:disabled { color: rgba(255, 255, 255, 0.7); }
+Button:disabled .pic { opacity: 0.5; }
+#corner:disabled { opacity: 1; }
 /* A button that shows an icon instead of a word. */
-.wide { height: 116px; background-size: 84px 84px; }
-#retry, #resume, #play { background-size: 104px 104px; }
+.wide, .icon { flex-direction: row; justify-content: center; align-items: center; padding: 12px 0 0 0; }
+.wide { height: 140px; }
+.wide .pic { width: 84px; height: 84px; }
+.wide.go { height: 184px; }
+.wide.go .pic { width: 104px; height: 104px; }
+.icon { width: 124px; height: 130px; min-height: 0; background-image: url("Wood/BoardSquare.png"); -unity-slice-left: 0; -unity-slice-right: 0; -unity-slice-top: 0; -unity-slice-bottom: 0; }
+.icon .pic { width: 66px; height: 66px; }
+.card { width: 860px; height: 290px; padding: 36px 40px 10px 40px; justify-content: center; align-items: center; background-image: url("Wood/BoardCardWhite.png"); -unity-slice-top: 120; -unity-slice-bottom: 110; }
+.card.go { background-image: url("Wood/BoardCardOrange.png"); }
+.card Label { margin: 0; padding: 0; color: rgb(12, 26, 71); }
+.card.go Label { color: white; text-shadow: 0 4px 0 rgba(90, 30, 0, 0.6); }
+.card .card-title { height: 118px; font-size: 92px; }
+.card .next-run { height: 60px; font-size: 40px; }
+.buttons { flex-direction: row; flex-shrink: 0; width: 858px; }
+.buttons Button { flex-grow: 1; flex-basis: 0; font-size: 38px; padding-left: 16px; padding-right: 16px; }
+
+.wall { width: 960px; padding: 84px 50px 72px 50px; align-items: center; background-image: url("Wood/BoardWall.png"); -unity-slice-top: 110; -unity-slice-bottom: 100; }
+.wall > * { flex-shrink: 0; }
+.sheet { width: 830px; padding: 14px 20px; background-image: url("Wood/BoardSheet.png"); -unity-slice-left: 20; -unity-slice-right: 20; -unity-slice-top: 20; -unity-slice-bottom: 20; }
+.sheet Label { color: rgb(12, 26, 71); }
+.good { color: rgb(130, 245, 150); }
+/* Texts that stand in front of the snow. The outline grows into the letters too, so it is thin and the shadow does the rest. */
+.page-title, #countdown { -unity-text-outline-color: rgb(11, 28, 51); text-shadow: 0 9px 0 rgb(11, 28, 51); }
+.note { align-self: center; padding: 6px 24px; border-radius: 16px; font-size: 38px; background-color: rgba(11, 28, 51, 0.8); }
+.note Label { font-size: 38px; margin: 0; padding: 0; }
 
 /* An icon beside a text. The texts and icons of a line share a middle. */
 .line { flex-direction: row; align-items: center; flex-shrink: 0; }
-.pic { width: 56px; height: 56px; margin-right: 12px; }
+.pic { width: 56px; height: 56px; margin-right: 12px; background-image: var(--icon); }
 .hide { display: none; }
 
-/* The images, for buttons and for .pic alike. Icons/LICENSE.txt says where they are from. */
-.i-play { background-image: url("Icons/Play.png"); }
-.i-retry { background-image: url("Icons/Retry.png"); }
-.i-home { background-image: url("Icons/Home.png"); }
-.i-share { background-image: url("Icons/Share.png"); }
-.i-back { background-image: url("Back.png"); }
-.i-cog { background-image: url("Cog.png"); }
-.i-sound { background-image: url("Icons/Sound.png"); }
-.i-sound-off { background-image: url("Icons/SoundOff.png"); }
-.i-vibration { background-image: url("Icons/Vibration.png"); }
-.i-vibration-off { background-image: url("Icons/VibrationOff.png"); }
-.i-coins { background-image: url("Icons/Coin.png"); -unity-background-image-tint-color: rgb(255, 210, 70); }
-.i-ramps, .i-ramp { background-image: url("Icons/Ramp.png"); }
-.i-points { background-image: url("Icons/Snowboarder.png"); }
-.i-trophy { background-image: url("Icons/Trophy.png"); -unity-background-image-tint-color: rgb(255, 210, 70); }
-.i-podium { background-image: url("Pedestal.png"); }
-.i-up { background-image: url("Icons/Up.png"); }
-.i-check, .i-done { background-image: url("Icons/Check.png"); -unity-background-image-tint-color: rgb(120, 240, 140); }
-.i-skipped { background-image: url("Icons/Skipped.png"); }
-.i-locked { background-image: url("Icons/Lock.png"); }
-.i-lock-open { background-image: url("Icons/LockOpen.png"); }
-.i-medal { background-image: url("Icons/Medal.png"); }
-.i-heart-break { background-image: url("Icons/HeartBreak.png"); -unity-background-image-tint-color: rgb(230, 60, 80); }
-.i-rock { background-image: url("Icons/Rock.png"); }
-.i-tree { background-image: url("Icons/Tree.png"); }
-.i-barrier { background-image: url("Icons/Barrier.png"); }
-.i-rail { background-image: url("Icons/Rail.png"); }
+/* The images. A class on a button counts for the .pic in it. Icons/LICENSE.txt says where they are from. */
+.i-play { --icon: url("Icons/Play.png"); }
+.i-retry { --icon: url("Icons/Retry.png"); }
+.i-home { --icon: url("Icons/Home.png"); }
+.i-share { --icon: url("Icons/Share.png"); }
+.i-back { --icon: url("Back.png"); }
+.i-cog { --icon: url("Cog.png"); }
+.i-sound { --icon: url("Icons/Sound.png"); }
+.i-sound-off { --icon: url("Icons/SoundOff.png"); }
+.i-vibration { --icon: url("Icons/Vibration.png"); }
+.i-vibration-off { --icon: url("Icons/VibrationOff.png"); }
+.i-coins { --icon: url("Icons/Coin.png"); }
+.i-ramps, .i-ramp { --icon: url("Icons/Ramp.png"); }
+.i-points { --icon: url("Icons/Snowboarder.png"); }
+.i-trophy { --icon: url("Icons/Trophy.png"); }
+.i-podium { --icon: url("Pedestal.png"); }
+.i-up { --icon: url("Icons/Up.png"); }
+.i-check, .i-done { --icon: url("Icons/Check.png"); }
+.i-skipped { --icon: url("Icons/Skipped.png"); }
+.i-locked { --icon: url("Icons/Lock.png"); }
+.i-lock-open { --icon: url("Icons/LockOpen.png"); }
+.i-medal { --icon: url("Icons/Medal.png"); }
+.i-heart-break { --icon: url("Icons/HeartBreak.png"); }
+.i-rock { --icon: url("Icons/Rock.png"); }
+.i-tree { --icon: url("Icons/Tree.png"); }
+.i-barrier { --icon: url("Icons/Barrier.png"); }
+.i-rail { --icon: url("Icons/Rail.png"); }
+.pic.i-coins, .pic.i-trophy { -unity-background-image-tint-color: rgb(255, 210, 70); }
+.pic.i-check, .mark.i-done { -unity-background-image-tint-color: rgb(130, 245, 150); }
+Button.i-check .pic, Button.i-done .pic { -unity-background-image-tint-color: rgb(20, 145, 75); }
+.pic.i-heart-break { -unity-background-image-tint-color: rgb(250, 80, 100); }
 
-#board-open { background-image: url("Pedestal.png"); }
-#settings-open { background-image: url("Cog.png"); }
+/* What opens over other pages hides them: MenuPages sets both classes. */
+.covered #hud, .covered .page, .covered #corner, .covered #over, .covered #pause-screen, .covered #speed-open, .named #settings { visibility: hidden; }
 
-#play { width: 840px; height: 172px; background-color: rgb(230, 110, 40); }
-#play:active { background-color: rgb(255, 140, 70); }
-#warning-text { width: 840px; margin-bottom: 24px; padding: 24px 32px; border-radius: 24px; font-size: 48px; white-space: normal; background-color: rgba(20, 28, 42, 0.6); }
-#warning Button { width: 840px; }
-#warning .icon { width: 112px; }
-#warning-play { font-size: 64px; background-color: rgb(230, 110, 40); }
-#warning-play:active { background-color: rgb(255, 140, 70); }
+#pause-screen { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(16, 38, 72, 0.45); }
+#pause-screen.show { display: flex; }
+#pause-screen Button { width: 860px; }
+#pause-screen.counting { background-color: rgba(0, 0, 0, 0); }
+#pause-screen.counting Button { display: none; }
+#countdown { display: none; font-size: 320px; -unity-text-outline-width: 18px; }
+#pause-screen.counting #countdown { display: flex; }
 
-#board { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding: 120px 0 80px 0; align-items: center; background-color: rgb(20, 28, 42); }
+#over { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding: 236px 0 20px 0; justify-content: center; align-items: center; background-color: rgba(16, 38, 72, 0.4); }
+#over.show { display: flex; }
+#over .wall { flex-shrink: 1; margin-bottom: 12px; }
+#over .wall Label { margin: 0; padding: 0; }
+#over #retry { width: 876px; }
+#over .buttons { width: 894px; }
+#over-title { font-size: 64px; }
+#outcome { width: 130px; height: 130px; margin-right: 24px; }
+#over.challenge #outcome { margin-right: 0; }
+#final-score { font-size: 150px; }
+#gap Label, #place Label { font-size: 46px; }
+#gap Label { color: rgb(255, 214, 92); }
+#place-up { margin-left: 40px; }
+.rank { font-size: 38px; max-width: 850px; white-space: normal; -unity-text-align: middle-center; color: rgb(188, 217, 255); }
+#why { margin: 12px 0 18px 0; }
+#why Label { max-width: 850px; font-size: 40px; white-space: normal; -unity-text-align: middle-center; }
+#why .pic { width: 78px; height: 78px; }
+#missing Label { max-width: 700px; font-size: 56px; white-space: normal; color: rgb(255, 170, 158); }
+#missing .pic { width: 84px; height: 84px; margin-right: 20px; -unity-background-image-tint-color: rgb(255, 170, 158); }
+#quest-done { margin: 20px 0; }
+#quest-done Label { font-size: 80px; color: rgb(255, 214, 92); }
+#quest-done .pic { width: 144px; height: 144px; -unity-background-image-tint-color: rgb(255, 214, 92); }
+#endless-open, #endless-name, #quest-done.opens-endless #quest-medal { display: none; }
+#quest-done.opens-endless #endless-open, #quest-done.opens-endless #endless-name { display: flex; }
+#over.challenge #final-score, #over.challenge #gap, #over.challenge #place, #over.challenge .rank, #over.challenge #stats, #over.challenge #next, #over.challenge #share { display: none; }
+#over .wall #stats { flex-shrink: 1; overflow: hidden; } /* on a short screen the last rows are cut off */
+.row { flex-shrink: 0; flex-direction: row; justify-content: space-between; padding: 4px 8px; border-bottom-width: 3px; border-bottom-color: rgb(213, 223, 238); }
+.row Label { font-size: 34px; }
+#next .pic { width: 44px; height: 44px; }
+
+/* The rider shows between the title and the buttons. */
+.page { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding: 250px 0 120px 0; align-items: center; }
+.page.show { display: flex; }
+.page-title { margin-bottom: auto; flex-shrink: 0; font-size: 128px; -unity-text-outline-width: 10px; }
+#logo { flex-shrink: 0; width: 820px; height: 460px; margin: -20px 0 auto 0; background-image: url("Wood/Logo.png"); }
+#play { width: 860px; }
+#kind { width: 878px; }
+#kind-note { margin-top: 10px; }
+#quests-page { padding: 104px 0 50px 0; }
+#quests-page .page-title { height: 126px; margin: 0; font-size: 92px; -unity-text-align: middle-center; }
+#quests-page .wall { flex-shrink: 1; margin-top: 16px; padding-bottom: 64px; }
+#quest-list { width: 860px; flex-shrink: 1; }
+#quest-list Button { height: 132px; min-height: 0; }
+#quest-list Button .pic { position: absolute; top: 44px; right: 44px; }
+#quest-list .skip-quest { height: 120px; font-size: 34px; padding: 34px 40px 22px 40px; }
+.quest-name { margin: 18px 12px 0 12px; font-size: 52px; }
+/* A background and not a child: a text element with children is no longer as large as its text. */
+.mark { background-image: var(--icon); background-size: 56px 56px; background-position-x: right 32px; }
+#warning-text { width: 840px; margin-bottom: 32px; padding: 0; font-size: 46px; white-space: normal; }
+#warning .wall Button { width: 840px; }
+#warning-play { font-size: 56px; }
+
+.back { position: absolute; top: 100px; left: 27px; }
+#corner { display: none; position: absolute; top: 100px; right: 27px; flex-direction: row; }
+#corner.show { display: flex; }
+
+#board { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding: 110px 0 60px 0; align-items: center; background-color: rgba(16, 38, 72, 0.3); }
 #board.show { display: flex; }
-#board-title { font-size: 96px; }
-#board-close { width: 840px; }
-#board-note { font-size: 44px; margin: 16px 0; }
-#board-rows { width: 900px; flex-grow: 1; flex-basis: 0; margin-bottom: 32px; }
-.board-row { flex-direction: row; padding: 16px; border-bottom-width: 2px; border-bottom-color: rgba(255, 255, 255, 0.2); }
-.board-row.me { background-color: rgb(60, 80, 110); }
-.board-row.after-gap { margin-top: 64px; border-top-width: 2px; border-top-color: rgba(255, 255, 255, 0.2); }
-.board-row Label { font-size: 44px; -unity-font-style: normal; }
-.board-place { width: 140px; }
+#board .wall { flex-grow: 1; flex-basis: 0; margin-bottom: 12px; }
+#board-title { font-size: 84px; }
+#board-close { width: 876px; }
+#board-note { margin-bottom: 14px; font-size: 38px; }
+#board .wall #board-rows { flex-grow: 1; flex-basis: 0; flex-shrink: 1; width: 860px; }
+.board-row { flex-direction: row; align-items: center; padding: 11px 8px; border-bottom-width: 3px; border-bottom-color: rgb(213, 223, 238); }
+.board-row.me { background-color: rgb(255, 205, 150); }
+.board-row.after-gap { margin-top: 56px; border-top-width: 3px; border-top-color: rgb(213, 223, 238); }
+.board-row Label { font-size: 38px; }
+.board-place { width: 110px; }
 .board-player { flex-grow: 1; flex-basis: 0; white-space: normal; }
 
-#settings { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgb(20, 28, 42); }
+#settings { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(16, 38, 72, 0.3); }
 #settings.show { display: flex; }
-#settings Button { width: 840px; }
-#settings #languages Button { width: auto; }
-#settings-title { font-size: 96px; margin-bottom: 48px; }
+#settings .wall > Button { width: 840px; }
+#settings-title { margin-bottom: 24px; font-size: 88px; }
 
 /* From the top, not centred: the phone's keyboard covers the lower half. */
-#name-prompt { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding-top: 240px; align-items: center; background-color: rgb(20, 28, 42); }
+#name-prompt { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding-top: 110px; align-items: center; background-color: rgba(16, 38, 72, 0.3); }
 #name-prompt.show { display: flex; }
 #name-prompt Button { width: 840px; }
-#name-title { font-size: 96px; }
-.name-text { font-size: 44px; }
-#name-problem { height: 64px; color: rgb(255, 110, 100); }
-#name-field { width: 840px; margin: 32px 0; font-size: 72px; }
-#name-field > .unity-base-text-field__input { padding: 24px; border-width: 0; border-radius: 24px; color: white; background-color: rgb(60, 80, 110); --unity-cursor-color: white; }
-#name-keep { padding: 32px 20px; } /* a name of 16 wide letters */
-#name-save { font-size: 80px; background-color: rgb(230, 110, 40); }
-#name-save:active { background-color: rgb(255, 140, 70); }
+#name-title { font-size: 92px; }
+.name-text { max-width: 850px; font-size: 40px; white-space: normal; -unity-text-align: middle-center; }
+#name-problem { min-height: 60px; color: rgb(255, 170, 158); }
+#name-field { width: 822px; margin: 20px 0; font-size: 64px; }
+#name-field > .unity-base-text-field__input { padding: 24px; border-width: 0; color: rgb(12, 26, 71); background-color: rgba(0, 0, 0, 0); background-image: url("Wood/BoardSheet.png"); -unity-slice-left: 20; -unity-slice-right: 20; -unity-slice-top: 20; -unity-slice-bottom: 20; --unity-cursor-color: rgb(12, 26, 71); }
+#name-save { font-size: 64px; }
+#name-prompt #name-keep { padding-left: 20px; padding-right: 20px; } /* a name of 16 wide letters */
 
-#speed-open { position: absolute; top: 336px; left: 36px; font-size: 36px; padding: 20px 28px; opacity: 0.7; }
+#settings #version { width: 860px; min-height: 0; margin-top: 14px; padding: 16px; font-size: 32px; color: white; opacity: 0.8; background-image: none; }
+
+/* The test menu is a tool and stays plain. */
+#speed-open, #speed-menu Button { background-image: none; background-color: rgb(60, 80, 110); color: white; border-radius: 24px; min-height: 0; padding: 32px 40px; margin: 12px; }
+#speed-open { position: absolute; top: 336px; left: 36px; font-size: 36px; padding: 20px 28px; margin: 0; opacity: 0.7; }
 #speed-menu { position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
 #speed-menu Button { width: 840px; }
-#speed-close { font-size: 80px; background-color: rgb(230, 110, 40); }
-#version, #version:active { font-size: 32px; opacity: 0.6; background-color: rgba(0, 0, 0, 0); }
-.buttons { flex-direction: row; width: 864px; }
-.buttons Button { flex-grow: 1; flex-basis: 0; font-size: 40px; padding: 32px 16px; }
+#speed-menu #speed-close { font-size: 80px; background-color: rgb(230, 110, 40); }

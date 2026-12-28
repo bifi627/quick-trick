@@ -1,12 +1,13 @@
-"""Draws the pictures of the HUD, painted wood under fresh snow, into Unity/Assets/_Game/UI/Wood. One pixel is one of a screen 1080 wide.
+"""Draws the pictures of the HUD and the menus, painted wood under fresh snow, into Unity/Assets/_Game/UI/Wood. One pixel is one of a screen 1080 wide.
 
 Needs Pillow (pip install pillow) and Chrome or another Chromium browser, which turns the drawings (SVG) into pictures:
     BROWSER="<path>" python art/hud.py [folder]
-Hud.uss stretches Plate, Sign* and Goal between their outer parts (9-slice), so those have a straight middle.
+Hud.uss stretches Plate, Sign*, Goal and Board* between their outer parts (9-slice), so those have a straight middle.
 
 Rubik-Black.ttf beside them is Rubik from Google Fonts (OFL.txt), made with fontTools: weight 900 of the variable font, only Latin and Cyrillic
 letters, and its digits of equal width ("tnum") in the place of the usual ones, or a number would jitter while it counts.
 """
+import base64
 import math
 import os
 import random
@@ -135,6 +136,40 @@ d = poly(burst(36, 35, 29, 29, 4, math.pi / 8, 1)); dd = poly(burst(36, 35, 23, 
 # goals: arrows of a signpost, they point at the piste
 s = poly([(26, 9), (123, 8), (125, 60), (27, 61), (5, 35)]); svg('Goal', 130, 74, board(s, 130, 74, WOOD, WI, 12, 5, step=11) + nail(34, 37, 4) + at(22, 0, thin(104, .5)))
 
+# ---------------------------------------------------------------- the menus: a blue cabin
+# Paint: light, dark, the lip below; then its outline and the light in the grain
+WHITE = (('#ffffff', '#e6eef8', '#8ea6c4'), '#24405f', '#ffffff')
+ORANGE = (('#ff8f38', '#e8640f', '#8a3404'), WI, '#ffe2b8')
+BLUE = (('#4a9be0', '#2a70bd', '#123b6e'), '#0b2036', '#cfeaff')
+NAVY = ('#2f5f9a', '#234a7c', '#11284a'); FRAME = '#0b1c33'
+def plank(n, paint): # a button
+    c, ink, light = paint; w, h = 260, 140
+    svg(n, w, h, board(sawn(6, 16, w - 12, h - 30, 0), w, h, c, ink, 21, 8, light=light) + nail(24, h * .55, 5) + nail(w - 24, h * .55, 5) + snow(cap(w, WL, WR, 8, 23, 70, 66)))
+def card(n, paint): # a large button of two boards
+    c, ink, light = paint; w, h = 300, 290
+    svg(n, w, h, board(sawn(12, 128, w - 26, 142, 0), w, h, c, ink, 32, 9, light=light) + board(sawn(6, 18, w - 12, 124, 0), w, h, c, ink, 31, 7, light=light)
+        + ''.join(nail(x, y, 6) for x in (30, w - 32) for y in (80, 200)) + snow(cap(w, WL, WR, 9, 25, 70, 66)))
+for name, paint in (('White', WHITE), ('Orange', ORANGE), ('Blue', BLUE)): plank('Board' + name, paint)
+card('BoardCardWhite', WHITE); card('BoardCardOrange', ORANGE)
+svg('BoardSquare', 124, 130, board(sawn(6, 18, 112, 94, 0), 124, 130, WHITE[0], WHITE[1], 5, light=WHITE[2])
+    + snow(smooth([(0, 26), (5, 9), (24, 2), (48, 5), (68, 5), (91, 1), (113, 7), (123, 24), (124, 46), (117, 59), (109, 54), (106, 39), (95, 30), (80, 34), (64, 27), (46, 31), (35, 41), (24, 36), (11, 39), (2, 35)])))
+def wall(n, w, h, k, seed): # as wide as on the screen; only its height stretches, along the boards
+    q = random.Random(seed); pw = (w - 16) / k; y0 = 20; sil = rr(8, y0, w - 16, h - y0 - 16, 14)
+    b = ''.join(at(0, y, el(sil, FRAME, f'stroke="{FRAME}" stroke-width="16"')) for y in (0, 8))
+    for i in range(k):
+        x = 8 + i * pw; p = rr(x + 1.5, y0, pw - 3, h - y0 - 16, 8)
+        b += el(p, FRAME, f'stroke="{FRAME}" stroke-width="9"') + el(p, NAVY[1]) + clip(p, f'<g transform="translate({x+pw} 0) rotate(90)">{grain(h, pw, 0, NAVY[2], "#bcd9ff", seed + i, 15, 150, 150)}</g>'
+            + el(p, '#000', f'opacity="{q.choice((0, 0, .07, .12))}"') + line(f'M{x+4} {y0} V{h}', '#fff', 4, 'opacity=".18"'))
+    for y, s, c in ((0, 34, FRAME), (0, 24, WHITE[0][1]), (-3, 12, WHITE[0][0])): b += el(rr(20, y0 + 14 + y, w - 40, h - y0 - 44, 12), 'none', f'stroke="{c}" stroke-width="{s}"')
+    svg(n, w, h, b + snow(smooth([(-1, 44), (6, 16), (40, 6), (120, 12), (210, 3), (330, 12), (450, 4), (580, 11), (700, 2), (820, 12), (w - 60, 5), (w - 12, 12), (w, 42), (w - 2, 70), (w - 16, 78), (w - 28, 60), (w - 60, 36),
+        (w - 130, 44), (w - 210, 29), (w - 330, 38), (w - 450, 28), (w - 580, 42), (w - 640, 54), (w - 690, 36), (170, 30), (90, 44), (50, 64), (30, 76), (14, 60)]), drop=6))
+wall('BoardWall', 960, 620, 8, 5)
+f = rr(8, 8, 184, 102, 6); svg('BoardSheet', 200, 118, el(rr(6, 6, 188, 106, 8), FRAME, f'stroke="{FRAME}" stroke-width="6"') + fill(f, (0, '#ffffff'), (1, '#f0ece2')) + clip(f, line('M8 11 H192', '#cfc4b0', 7)))
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../Unity/Assets/_Game/UI/Wood/Rubik-Black.ttf'), 'rb') as file: font = base64.b64encode(file.read()).decode()
+def logo(e): return ''.join(f'<text x="{x}" y="{y}" {e if e else f'fill="{c}"'}>{t}</text>' for x, y, t, c in ((410, 190, 'QUICK', '#ffffff'), (410, 356, 'TRICK', '#ff9a3d')))
+svg('Logo', 820, 460, f'<style>@font-face{{font-family:R;src:url(data:font/ttf;base64,{font})}}</style><g transform="rotate(-4 410 230)" font-family="R" font-size="186" text-anchor="middle">'
+    + ''.join(at(0, y, logo(f'fill="{FRAME}" stroke="{FRAME}" stroke-width="40" stroke-linejoin="round"')) for y in (14, 0)) + logo('') + '</g>')
+
 # ---------------------------------------------------------------- all on one page, which is then cut
 page, y = '<style>body{margin:0;background:transparent}svg{position:absolute;left:0}</style>', 0
 places = {}
@@ -146,7 +181,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     html, png = os.path.join(folder, 'hud.html'), os.path.join(folder, 'hud.png')
     with open(html, 'w', encoding='utf8') as file: file.write(page)
     subprocess.run([BROWSER, '--headless', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--default-background-color=00000000', f'--user-data-dir={folder}/profile',
-                    f'--window-size=600,{y}', f'--screenshot={png}', 'file:///' + html.replace(os.sep, '/')], check=True, capture_output=True)
+                    f'--window-size=1000,{y}', f'--screenshot={png}', 'file:///' + html.replace(os.sep, '/')], check=True, capture_output=True)
     with Image.open(png) as image: sheet = image.convert('RGBA')
 for name, box in places.items(): sheet.crop(box).save(os.path.join(OUT, name + '.png'))
 print(len(places), 'pictures in', os.path.abspath(OUT))
