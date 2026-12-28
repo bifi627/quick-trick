@@ -1,4 +1,4 @@
-"""Builds the riders: two bodies and their clothes, one FBX file each, in the palette of the props. Run it through art/build.sh.
+"""Builds the riders: two bodies and their clothes, one FBX file each, and the snowboard. art/paint.py paints them. Run it through art/build.sh.
 
 The bodies are Kenney's (art/kenney, CC0). They share one skeleton and nearly the same measurements, so a piece of clothing fits both.
 A file's name starts with its slot: jacket_shell goes into "jacket", and hides the part of the body that has that name (Outfit.cs).
@@ -16,7 +16,9 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # Blender does not look beside the script
-from props import CELLS, NAMES, OUT, Model, steady_files
+import props
+from paint import bake
+from props import NAMES, OUT, Model, steady_files
 
 SHOULDER, ELBOW, WRIST = Vector((0.251, -0.03, 2.315)), Vector((0.764, -0.02, 2.27)), Vector((1.125, -0.055, 2.225))
 SPINE = [("Hips", 1.52), ("Spine", 1.83), ("Chest", 2.06), ("UpperChest", 2.28)]
@@ -89,11 +91,6 @@ class Clothes(Model):
     def finish(self, material, budget, smooth=38):
         bm = self.bm
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        uv = bm.loops.layers.uv.new("UVMap")
-        for f in bm.faces:
-            i = f[self.colour]
-            for loop in f.loops:
-                loop[uv].uv = ((i % CELLS + 0.5) / CELLS, (i // CELLS + 0.5) / CELLS)
         problems = []
         if any(not e.is_manifold for e in bm.edges):
             problems.append("has holes or loose edges")
@@ -659,5 +656,9 @@ if __name__ == "__main__":
     for name, mesh in (("man", man), ("woman", woman)):
         export("body_" + name, skeleton, body(name, mesh, bpy.data.materials.new("Skin")))
         bpy.data.materials.remove(bpy.data.materials["Skin"])
-    for piece in pieces(bpy.data.materials.new("Palette")):
+    cloth = bpy.data.materials.new("Cloth")
+    clothes, board = pieces(cloth), props.snowboard(cloth)
+    bake(clothes + [board], cloth)
+    for piece in clothes:
         export(piece.name, skeleton, [piece])
+    props.export(board)

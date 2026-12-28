@@ -19,8 +19,9 @@ public sealed class ModelsImporter : AssetPostprocessor
         importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
         importer.importAnimation = importer.importCameras = importer.importLights = importer.importBlendShapes = false;
         importer.isReadable = assetPath.EndsWith("/bit.fbx"); // a particle system draws nothing with a mesh it cannot read
-        // All models but the snow, what is far away and the riders' bodies share one material, so the phone draws them without switching. A new body needs its skin assigned by hand.
+        // All models but the snow, what is far away, the riders' bodies, their clothes and the snowboard share one material, so the phone draws them without switching. A new body needs its skin assigned by hand.
         importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Palette"), AssetDatabase.LoadAssetAtPath<Material>(Folder + "Palette.mat"));
+        importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Cloth"), AssetDatabase.LoadAssetAtPath<Material>(Folder + "Riders/Cloth.mat"));
         importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Snow"), AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Materials/Field.mat"));
         importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Far"), AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Materials/Far.mat"));
     }
@@ -29,7 +30,8 @@ public sealed class ModelsImporter : AssetPostprocessor
     {
         if (!IsNew) return;
         var importer = (TextureImporter)assetImporter;
-        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        // The riders' pictures are large and full of soft shades, where nobody sees the compression.
+        importer.textureCompression = assetPath.StartsWith(Folder + "Riders/") ? TextureImporterCompression.Compressed : TextureImporterCompression.Uncompressed;
         if (assetPath.EndsWith("palette.png")) // one cell per colour: nothing may mix two cells
         {
             importer.mipmapEnabled = false;
