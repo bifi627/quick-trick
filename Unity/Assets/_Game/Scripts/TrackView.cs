@@ -149,11 +149,11 @@ public sealed class TrackView : MonoBehaviour
                 tree.Rotate(0f, placed * 137f, 0f);
                 Heap(tree.position, 0.65f, 0.2f);
                 break;
-            case ObjectType.Barrier: // the model is one metre of it
+            case ObjectType.Barrier: // the model is one metre of it; every other one is mirrored, so the slanted boards meet
                 int count = Mathf.Max(1, Mathf.RoundToInt(width));
                 float each = width / count;
                 for (int i = 0; i < count; i++)
-                    Put(barrier, new Vector3(x - width / 2f + (i + 0.5f) * each, 0f, z + BoardNose + 0.2f)).localScale = new Vector3(each, 1f, 1f);
+                    Put(barrier, new Vector3(x - width / 2f + (i + 0.5f) * each, 0f, z + BoardNose + 0.2f)).localScale = new Vector3(i % 2 == 0 ? each : -each, 1f, 1f);
                 break;
             case ObjectType.Rail: // from just above the snow up to its end; the beam is one metre long and the posts one metre high
                 float length = (float)o.Length, from = RailTop(o, o.Z), rise = RailTop(o, o.Z + o.Length) - from;
@@ -164,7 +164,7 @@ public sealed class TrackView : MonoBehaviour
                 for (float at = RailPostFirst; at < length; at += RailPostGap) // a little into the snow and into the beam
                 {
                     Put(railPost, new Vector3(x, -0.03f, z + at)).localScale = new Vector3(1f, RailTop(o, z + at) - RailThickness + 0.05f, 1f);
-                    Heap(new Vector3(x, 0f, z + at), 0.4f, 0.08f);
+                    Heap(new Vector3(x, 0f, z + at), 0.5f, 0.08f);
                 }
                 break;
         }
