@@ -1,0 +1,26 @@
+# Unity's files are compressed already and are asked for with their .br name. An empty value sends no header.
+map $uri $encoding {
+	~\.br$ br;
+}
+
+server {
+	listen ${PORT}; # Railway does https in front of this.
+	root /usr/share/nginx/html;
+
+	add_header Content-Encoding $encoding;
+	# The names stay the same from build to build, so the browser asks each time. Unchanged files answer 304.
+	add_header Cache-Control no-cache;
+
+	location ~ \.wasm\.br$ {
+		types { }
+		default_type application/wasm;
+	}
+	location ~ \.js\.br$ {
+		types { }
+		default_type text/javascript;
+	}
+	location ~ \.webmanifest$ {
+		types { }
+		default_type application/manifest+json;
+	}
+}

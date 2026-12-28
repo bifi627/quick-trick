@@ -6,6 +6,7 @@
     <title>{{{ PRODUCT_NAME }}}</title>
     <link rel="icon" href="icon.png">
     <link rel="apple-touch-icon" href="icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0b1c3a; }
       /* The game is made for a phone held upright. It fills a phone's page; in a wider window it stands in the middle. All its screens fit into 9:16, not into less height. */
@@ -14,6 +15,11 @@
       #bar { position: absolute; left: 20%; right: 20%; top: 50%; height: 12px; border: 2px solid #fff; border-radius: 8px; overflow: hidden; }
       #done { width: 0; height: 100%; background: #f0741f; }
       #problem { position: absolute; inset: 40% 10% auto; color: #fff; font: 16px sans-serif; text-align: center; }
+      #hint { position: absolute; inset: calc(12px + env(safe-area-inset-top)) 12px auto; display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 12px; background: #fff; color: #0b1c3a; font: 15px/1.35 sans-serif; box-shadow: 0 4px 16px #0006; }
+      #hint[hidden] { display: none; }
+      #hint img { width: 48px; height: 48px; border-radius: 10px; }
+      #hint p { flex: 1; margin: 0; }
+      #hint button { align-self: start; width: 44px; height: 44px; margin: -8px -8px 0 0; border: 0; background: none; color: inherit; font-size: 24px; }
     </style>
   </head>
   <body>
@@ -21,6 +27,7 @@
       <canvas id="canvas" tabindex="-1"></canvas>
       <div id="bar"><div id="done"></div></div>
       <div id="problem"></div>
+      <div id="hint" hidden><img src="icon.png" alt=""><p></p><button aria-label="Close">&times;</button></div>
     </div>
     <script src="Build/{{{ LOADER_FILENAME }}}" onerror="window.createUnityInstance = () => Promise.reject('a file did not load')"></script>
     <script>
@@ -37,6 +44,24 @@
       }, progress => document.querySelector("#done").style.width = 100 * progress + "%")
         .catch(error => document.querySelector("#problem").textContent = "The game could not start: " + error)
         .finally(() => bar.remove());
+
+      // On a phone's first visit: put the game on the home screen. On the first visit, because an iPhone gives the game there a storage
+      // of its own, so whatever was played in Safari stays behind. Closed for good by its button, or by a touch on the loaded game.
+      const hint = document.querySelector("#hint"), apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+      if ((apple || /Android/.test(navigator.userAgent)) && !installed && !localStorage.getItem("hint-closed")) {
+        const texts = { // iPhone, Android
+          en: ["To play in full screen and keep your progress, tap Share, then “Add to Home Screen”.", "To play in full screen, open the browser’s menu ⋮ and tap “Add to Home screen”."],
+          de: ["Für Vollbild und damit dein Fortschritt bleibt: Tippe auf Teilen und dann auf „Zum Home-Bildschirm“.", "Für Vollbild: Öffne das Browser-Menü ⋮ und tippe auf „Zum Startbildschirm hinzufügen“."],
+          ru: ["Чтобы играть на весь экран и сохранить прогресс, нажми «Поделиться», затем «На экран „Домой“».", "Чтобы играть на весь экран, открой меню браузера ⋮ и нажми «Добавить на главный экран»."],
+        };
+        const text = (texts[navigator.language.slice(0, 2)] ?? texts.en)[apple ? 0 : 1];
+        const close = () => { hint.hidden = true; localStorage.setItem("hint-closed", "1"); };
+        hint.querySelector("p").textContent = text;
+        hint.querySelector("button").onclick = close;
+        canvas.addEventListener("pointerdown", () => { if (!bar.isConnected) close(); });
+        hint.hidden = false;
+      }
     </script>
   </body>
 </html>
