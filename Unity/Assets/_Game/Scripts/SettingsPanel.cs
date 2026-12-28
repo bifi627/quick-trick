@@ -29,6 +29,7 @@ public sealed class SettingsPanel : MonoBehaviour
         vibration.clicked += ToggleVibration;
         rename.clicked += Rename;
         close.clicked += Close;
+        if (Application.platform == RuntimePlatform.WebGLPlayer) vibration.style.display = DisplayStyle.None; // the game does not vibrate there
         Apply();
     }
 

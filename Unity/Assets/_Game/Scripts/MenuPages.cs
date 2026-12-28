@@ -242,6 +242,6 @@ public sealed class MenuPages : MonoBehaviour
         else if (runner.CanRestart) Home();
         else if (!runner.Waiting) GetComponent<PauseScreen>().Back();
         else if (page != Page.Landing) OpenLanding();
-        else Application.Quit();
+        else if (Application.platform != RuntimePlatform.WebGLPlayer) Application.Quit(); // there it would only leave a dead page
     }
 }

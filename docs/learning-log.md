@@ -145,3 +145,7 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Baking (a texture) | A slow program works out shades, folds and grain once and saves them in a picture. The game only shows the picture, which costs almost nothing. Our clothes are baked in Blender. | Pre-rendering a page at build time |
 | Texture atlas | One large picture with the pictures of many models in cells, so that they share one material. | A CSS sprite sheet |
 | Emission | Light a surface gives off by itself, added to the light that falls on it. Our clothes have a little, so that the side in shadow does not turn brown or black. | - |
+| Web build (WebGL) | Unity turns our C# into C++ (IL2CPP) and that into WebAssembly. The page downloads one file of code and one of assets and draws into a canvas with WebGL 2. | A single-page app whose bundle is mostly `.wasm` |
+| Web template | The HTML page Unity puts around the canvas. Names in triple braces are filled in by the build. | `index.html` in Vite |
+| `.jslib` | JavaScript that is linked into the web build, so that C# can call it like a native function (`DllImport`). Texts arrive as a pointer into the game's memory. | JS interop in Blazor |
+| JSPI | Lets WebAssembly wait for a JavaScript promise. Unity 6000.7 uses it and forgets the touch events, so touching stopped the game; the setting that switches it on is off. | `await` across the border between two languages |
