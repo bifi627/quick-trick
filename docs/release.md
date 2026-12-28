@@ -1,12 +1,31 @@
-# Getting builds to testers
+# Getting builds to testers and players
 
 Every merge to `main` that changes the game builds a signed app bundle (AAB) and uploads it to Google Play's **internal testing** track (`.github/workflows/release.yml`). Testers get it as a normal Play Store update. The track takes up to 100 testers.
 
-The workflow has three jobs: `check` (secrets, keystore password, access to Play, the tests of `Game.Core`; about a minute), `build` (8 to 12 minutes; about 20 the first time, when there is no cache yet) and `upload`. If only `upload` failed, "Re-run failed jobs" repeats it without a new build.
+After the job `test` (the tests of `Game.Core`), Android has three jobs: `check` (secrets, keystore password, access to Play), `build` (8 to 12 minutes; about 20 the first time, when there is no cache yet) and `upload`. If only `upload` failed, "Re-run failed jobs" repeats it without a new build.
 
 Unity never gets the upload keystore. It builds a bundle signed with its debug key, and a step of the workflow replaces that signature with the upload key's (`jarsigner`), then fails unless the bundle's only signer has the keystore's fingerprint. The reason is the cache: Unity writes the password of a keystore it signs with into `Library/Bee`, and in a public repository any pull request can read the caches of `main`. `Library/Bee` holds the compiled scripts and the IL2CPP output, so with it in the cache a release compiles only what changed. Measured on 2026-12-25: Unity's own part of the build fell from 10 to 14 minutes to 2 to 3. What remains is mostly pulling Unity's Docker image (9 GB, 3 to 6 minutes), which a cache cannot shorten: unpacking it is the slow part.
 
 Checked against the documentation of Google Play, GameCI and `r0adkll/upload-google-play` on 2026-12-22; signing a bundle with `jarsigner` against Android's "Build your app from the command line" and debug signing against the Unity 6000.7 manual on 2026-12-25.
+
+## Web version
+
+Every merge to `main` that changes the game or `Web/` also puts the web version online at `https://play.quicktrick.bifigames.dev`. The same workflow does it, beside the Android release: if one side fails, the other still goes out. So the web version can have newer rules than the app that is published in Play.
+
+- **`web`** builds with GameCI (9 minutes; 19 the first time, without a cache) and tries the result in the container Railway will run (`Web/Dockerfile`: nginx and the files). **`deploy`** uploads the folder `Web` with the Railway CLI (`railway up`) and waits until the address shows the new version. "Re-run failed jobs" repeats only what failed.
+- Railway does not build the game, because it has no Unity. The service is not connected to the repository.
+- The version is the Android build's with `-web` behind it: `0.1.12` and `0.1.12-web` are the same commit. After a merge that changes only `Web/` there is no Android build with that number.
+- **Go back to an older version:** Railway, `quick-trick-web`, Deployments, the menu of the older one, Rollback. The next merge puts the newest online again.
+- **Update the CLI:** version and checksum are both in `release.yml`; GitHub shows the checksum beside the file in the release.
+- Cost: 0.05 USD per GB of traffic (Railway, 2026-12-28). A first visit loads 16 MB, and so does the first one after each deploy, because every file gets a new date; in between the browser uses its copy.
+
+Setup, once (the service is in the same Railway project as the server):
+
+1. Empty Service, name `quick-trick-web`, no repository.
+2. Variables: `PORT` = `8080`.
+3. Settings: Region EU West; Healthcheck path `/`, so that a version that does not start never replaces the old one; Serverless off.
+4. Networking, Custom Domain: `play.quicktrick.bifigames.dev`, port 8080. Delete a generated `up.railway.app` address: the server lets only the `play` address in, and browsers would keep a second set of saved data there.
+5. Project Settings, Tokens: a token for `production`, stored as the secret `RAILWAY_TOKEN`. It can deploy every service of the project, the server too.
 
 ## Versions
 
@@ -35,6 +54,7 @@ Repository settings, Secrets and variables, Actions; or `gh secret set NAME`, wh
 | `UNITY_EMAIL`, `UNITY_PASSWORD` | The Unity account. Letters and digits only in the password. A free account needs no licence file: GameCI signs in and gives the seat back after the build. |
 | `ANDROID_KEYSTORE_BASE64` | The upload keystore, base64. The key's alias is `upload`. |
 | `ANDROID_KEYSTORE_PASS` | Its password, the same for the store and the key. |
+| `RAILWAY_TOKEN` | A project token of Railway, for the web version. |
 | `PLAY_SERVICE_ACCOUNT_JSON` | The service account's key file, whole. Without it the workflow builds but does not upload. |
 
 Play signs what testers install with a key Google keeps; ours only proves that an upload comes from us. If it is lost, request an upload key reset on the Play app signing page of Play Console; the app is not lost.
