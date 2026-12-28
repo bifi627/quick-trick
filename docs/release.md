@@ -12,7 +12,7 @@ Checked against the documentation of Google Play, GameCI and `r0adkll/upload-goo
 
 Every merge to `main` that changes the game or `Web/` also puts the web version online at `https://play.quicktrick.bifigames.dev`. The same workflow does it, beside the Android release: if one side fails, the other still goes out. So the web version can have newer rules than the app that is published in Play.
 
-- **`web`** builds with GameCI and tries the result in the container Railway will run (`Web/Dockerfile`: nginx and the files). **`deploy`** uploads the folder `Web` with the Railway CLI (`railway up`) and waits until the address shows the new version. "Re-run failed jobs" repeats only what failed.
+- **`web`** builds with GameCI (9 minutes; 19 the first time, without a cache) and tries the result in the container Railway will run (`Web/Dockerfile`: nginx and the files). **`deploy`** uploads the folder `Web` with the Railway CLI (`railway up`) and waits until the address shows the new version. "Re-run failed jobs" repeats only what failed.
 - Railway does not build the game, because it has no Unity. The service is not connected to the repository.
 - The version is the Android build's with `-web` behind it: `0.1.12` and `0.1.12-web` are the same commit. After a merge that changes only `Web/` there is no Android build with that number.
 - **Go back to an older version:** Railway, `quick-trick-web`, Deployments, the menu of the older one, Rollback. The next merge puts the newest online again.
