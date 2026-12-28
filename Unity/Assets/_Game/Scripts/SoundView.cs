@@ -85,7 +85,7 @@ public sealed class SoundView : MonoBehaviour
         scrape.volume = Mathf.Lerp(scrape.volume, sim.State == RiderState.Grind ? 0.35f * volume : 0f, 1f - Mathf.Exp(-30f * Time.unscaledDeltaTime));
 
         float speed = Mathf.Clamp01((float)sim.Speed / 44f), rush = feel.Rush * feel.strength.sound;
-        float target = sim.State == RiderState.Over ? 0f : (0.03f + speed * 0.1f + rush * 0.24f) * volume;
+        float target = runner.Waiting || sim.State == RiderState.Over ? 0f : (0.03f + speed * 0.1f + rush * 0.24f) * volume;
         float follow = 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime);
         wind.volume = Mathf.Lerp(wind.volume, target, follow);
         windFilter.cutoffFrequency = Mathf.Lerp(windFilter.cutoffFrequency, (air ? 1100f : 350f + speed * 500f) + rush * 1800f, follow);

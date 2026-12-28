@@ -61,6 +61,25 @@ public sealed class FeelTests
     }
 
     [UnityTest]
+    public IEnumerator The_wind_blows_during_a_run_and_not_in_the_menu()
+    {
+        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        Time.captureDeltaTime = 1f / 60f;
+        var runner = Object.FindAnyObjectByType<GameRunner>();
+        var wind = GameObject.Find("Wind").GetComponent<AudioSource>();
+        for (int i = 0; i < 10; i++) yield return new WaitForEndOfFrame();
+        Assert.That(runner.Waiting && wind.volume == 0f, $"silent in the menu, but {wind.volume}");
+
+        runner.StartRun();
+        for (int i = 0; i < 10; i++) yield return new WaitForEndOfFrame();
+        Assert.That(wind.volume, Is.GreaterThan(0f));
+
+        runner.ShowWaiting();
+        yield return new WaitForSecondsRealtime(1f); // sounds fade in real time, not in the test's
+        Assert.That(wind.volume, Is.LessThan(0.0001f), "fades out after the way back to the menu");
+    }
+
+    [UnityTest]
     public IEnumerator A_crash_breaks_off_pieces_that_come_to_rest_on_the_snow_and_vanish([Values(ObjectType.Tree, ObjectType.Rock, ObjectType.Barrier)] ObjectType what)
     {
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
