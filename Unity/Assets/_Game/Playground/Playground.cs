@@ -171,7 +171,8 @@ public sealed class Playground : MonoBehaviour
 
         // The menu stands where the game has its numbers. The sign for each landing stays, and coins and light still need the places of the numbers.
         VisualElement game = FindAnyObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement;
-        foreach (string name in new[] { "hearts", "numbers", "pause", "speed-open", "speed-menu" }) game.Q(name).style.visibility = Visibility.Hidden;
+        foreach (string name in new[] { "hearts", "pause", "speed-open", "speed-menu" }) game.Q(name).style.display = DisplayStyle.None;
+        game.Q("numbers").style.visibility = Visibility.Hidden;
         pauseScreen = game.Q("pause-screen");
         combo = game.Q("combo");
         boost = game.Q("boost");
