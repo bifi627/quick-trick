@@ -18,6 +18,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 builder.Services.AddAuthorization();
 
+// Browsers let the web version read our answers only if we allow its address. Apps do not ask.
+var webOrigin = builder.Configuration["WebOrigin"] ?? "https://play.quicktrick.bifigames.dev";
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.WithOrigins(webOrigin)
+    .WithMethods("GET", "POST", "PUT").WithHeaders("Authorization", "Content-Type").SetPreflightMaxAge(TimeSpan.FromHours(2))));
+
 var limits = builder.Configuration.GetSection("Runs").Get<RunLimits>() ?? new RunLimits();
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = limits.RequestBytes);
 builder.Services.AddSingleton(limits);
@@ -33,6 +38,10 @@ await using (var scope = app.Services.CreateAsyncScope())
 // Does not ask the database: Railway restarts the server when this fails, which would not repair a database.
 app.MapGet("/health", () => new { GameConfig.RulesVersion });
 
+// Before the sign-in check, or the browser hides a 401 from the game, which then would not fetch a new token. ASP.NET adds the other two by itself, but too early.
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseRateLimiter();
 var v1 = app.MapGroup("/v1").RequireAuthorization();
 v1.MapPlayer();

@@ -109,6 +109,26 @@ public partial class ServerTests
         (await Client(token).GetAsync("/v1/boards/test")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    [TestCase("https://play.quicktrick.bifigames.dev", true)]
+    [TestCase("https://somewhere.else", false)]
+    public async Task A_browser_may_read_the_answers_only_on_the_games_own_page(string origin, bool allowed)
+    {
+        var client = Client(token: null);
+        client.DefaultRequestHeaders.Add("Origin", origin);
+        var ask = new HttpRequestMessage(HttpMethod.Options, "/v1/player");
+        ask.Headers.Add("Access-Control-Request-Method", "PUT");
+        ask.Headers.Add("Access-Control-Request-Headers", "authorization,content-type");
+        var preflight = await client.SendAsync(ask);
+        var refused = await client.PutAsync("/v1/player", null); // the game must see a 401 to fetch a new token
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        foreach (var answer in new[] { preflight, refused })
+            (answer.Headers.TryGetValues("Access-Control-Allow-Origin", out var origins) ? origins : []).Should().Equal(allowed ? [origin] : []);
+        if (!allowed) return;
+        preflight.Headers.GetValues("Access-Control-Allow-Methods").Single().Should().Contain("PUT");
+        preflight.Headers.GetValues("Access-Control-Allow-Headers").Single().Should().ContainAll("Authorization", "Content-Type");
+    }
+
     [Test]
     public async Task A_new_player_gets_a_generated_name_and_keeps_name_and_tag()
     {
