@@ -217,9 +217,10 @@ def ramp(material, name, air, half, colour):
     marks = [(0.35, 0.65), (1.05, 1.35), (1.75, 2.05), (2.35, 2.6)]
     arrows = [([(0, a + 0.17), (sign * c, a), (sign * c, b), (0, b + 0.17)], "white") for a, b in marks for sign in (-1, 1)]
     cuts = [0.0]
-    while cuts[-1] < RAMP_LENGTH - 0.42:
+    last = RAMP_LENGTH - 0.17  # the yellow plank starts behind the tip of the last arrow
+    while last - cuts[-1] > 0.6:
         cuts.append(cuts[-1] + rng.uniform(0.24, 0.36))
-    cuts += [RAMP_LENGTH - 0.17, RAMP_LENGTH] if RAMP_LENGTH - cuts[-1] > 0.26 else [RAMP_LENGTH]
+    cuts += [(cuts[-1] + last) / 2, last, RAMP_LENGTH]
     for a, b in zip(cuts, cuts[1:]):
         lip = b == RAMP_LENGTH
         a, b = a + rng.uniform(0.01, 0.022), b if lip else b - rng.uniform(0.01, 0.022)
@@ -360,10 +361,10 @@ def rail_beam(material):
 
 def rail_post(material):
     """A pair of posts that hold the log between them. One metre tall, stretched in height in the game."""
-    m, x = Model("rail_post"), RAIL_WIDTH / 2 + 0.045
+    m, x = Model("rail_post"), RAIL_WIDTH / 2 + 0.01  # close to the log: the rules let the board pass right beside it
     for sign in (-1, 1):
-        m.log((sign * x, 0, 0), (sign * x, 0, 1), 0.06, 7)
-    m.beam((-x - 0.1, -0.07, 0.5), (x + 0.1, -0.07, 0.5), 0.05, 0.11, "raw_dark")
+        m.log((sign * x, 0, 0), (sign * x, 0, 1), 0.05, 7)
+    m.beam((-x - 0.06, -0.06, 0.5), (x + 0.06, -0.06, 0.5), 0.05, 0.11, "raw_dark")
     return m.finish(material, (None, None, 1), 64)
 
 
@@ -406,7 +407,7 @@ def bit(material):
 def barrier(material):
     """One metre of it; the game puts as many side by side as the rules' width needs, each stretched a little and every other one mirrored,
     so the slanted boards meet. Origin: middle, on the snow."""
-    m, rng, front = Model("barrier"), random.Random(3), -0.13
+    m, rng, front = Model("barrier"), random.Random(3), -0.17
     for low, high, tilt, red in ((0.24, 0.53, 0.012, "red_dark"), (0.63, 0.91, -0.014, "red")):
         lean = 0.05
         chip = lambda x, wide, up: ([(x - wide / 2, low - 0.03), (x + wide / 2, low - 0.03), (x + wide * .3, low + up * .7), (x - wide * .2, low + up)], "raw")
@@ -414,11 +415,12 @@ def barrier(material):
                 [([(-0.25 - lean, low - 1e-3 - 0.05), (0.25 - lean, low - 0.05), (0.25 + lean, high + 0.05), (-0.25 + lean, high + 0.05)], red),
                  chip(rng.uniform(-0.4, -0.2), 0.26, 0.07), chip(rng.uniform(0.2, 0.36), 0.18, 0.05), (square(0, (low + high) / 2, 0.026), "nail")],
                 0.06, "cream", "wood_dark", lambda x, z, drop: (x, front + drop, z))
-    m.log((0, 0.02, -0.05), (0.015, 0.02, 0.97), 0.09, 8)
-    m.lump(0.015, 0.02, 0.95, 0.12, 0.12, 0.09, "cap")
-    m.lump(0.27, front + 0.03, 0.88, 0.2, 0.06, 0.07, "board")
-    m.lump(0, 0, -0.03, 0.32, 0.2, 0.16, "foot")
-    return m.finish(material, (1, None, None), 260, below=0.06)
+    m.log((0, front + 0.15, -0.05), (0.015, front + 0.15, 0.935), 0.09, 8)
+    m.beam((0, -0.2, 0.02), (0, 0.2, 0.02), 0.14, 0.12, "log_dark")  # the foot: TrackView counts on 0.2 m to the front
+    m.lump(0.015, front + 0.15, 0.911, 0.12, 0.12, 0.09, "cap")
+    m.lump(0.27, front + 0.03, 0.88, 0.2, 0.055, 0.07, "board")
+    m.lump(0, 0, -0.03, 0.32, 0.19, 0.16, "foot")
+    return m.finish(material, (1, 0.4, 1), 260, below=0.06)
 
 
 def finish_gate(material):
@@ -438,13 +440,13 @@ def finish_gate(material):
     for sign in (-1, 1):
         x = sign * (SLOPE + post + 0.01)
         m.log((x, 0, -0.08), (x, 0, 5.2), post)
-        m.lump(x, 0, 5.18, 0.2, 0.2, 0.14, f"top{sign}")
+        m.lump(x, 0, 5.165, 0.2, 0.2, 0.14, f"top{sign}")
         m.lump(x + sign * 0.3, 0, -0.04, 0.42, 0.5, 0.32, f"foot{sign}")  # it stays off the slope too
         m.beam((sign * 2.55, -0.04, 3.85), (sign * 2.55, -0.04, beam), 0.09, 0.06, "log_dark", up=(0, 1, 0))
     m.log((-SLOPE - 0.7, -0.05, beam - 0.02), (SLOPE + 0.7, -0.05, beam + 0.02), 0.13)
     m.lump(-1.6, -0.05, beam + 0.09, 1.9, 0.12, 0.1, "beam1")
     m.lump(2.4, -0.05, beam + 0.1, 1.2, 0.12, 0.09, "beam2")
-    return m.finish(material, (None, 2, None), 900, below=0.1)
+    return m.finish(material, (None, 2, 5.3), 900, below=0.1)
 
 
 def pole(material):

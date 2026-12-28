@@ -164,7 +164,7 @@ public sealed class TrackView : MonoBehaviour
                 for (float at = RailPostFirst; at < length; at += RailPostGap) // a little into the snow and into the beam
                 {
                     Put(railPost, new Vector3(x, -0.03f, z + at)).localScale = new Vector3(1f, RailTop(o, z + at) - RailThickness + 0.05f, 1f);
-                    Heap(new Vector3(x, 0f, z + at), 0.4f, 0.08f);
+                    Heap(new Vector3(x, 0f, z + at), 0.5f, 0.08f);
                 }
                 break;
         }

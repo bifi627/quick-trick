@@ -199,7 +199,7 @@ public sealed class FeelView : MonoBehaviour
             case ObjectType.Rock: Pieces(22, 0.4f, Vector3.one * 0.15f, new Color32(86, 97, 122, 255), new Color32(59, 68, 90, 255)); break;
             case ObjectType.Rail: Burst(60, 4f, sparkColor); break;
             case ObjectType.Ramp: Pieces(24, 0.4f, new Vector3(0.09f, 0.05f, 0.42f), wood, bark); break; // its side
-            default: Pieces(24, 0.6f, new Vector3(0.09f, 0.05f, 0.42f), red, Color.white, wood); break; // a barrier
+            default: Pieces(24, 0.6f, new Vector3(0.09f, 0.05f, 0.42f), red, new Color32(255, 241, 214, 255), wood); break; // a barrier
         }
     }
 

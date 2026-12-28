@@ -113,6 +113,7 @@ public sealed class TrackViewTests
                 Bounds barrier = Drawn("barrier");
                 Assert.That(barrier.center.x, Is.EqualTo(x * runner.SlopeHalfWidth).Within(0.01f));
                 Assert.That(barrier.size.x, Is.EqualTo(2f * half * runner.SlopeHalfWidth).Within(0.01f));
+                Assert.That(barrier.min.z, Is.EqualTo(30f + TrackView.BoardNose).Within(0.01f), "its front is where the board's nose is when the rules call a crash");
             }
 
         for (int variant = 0; variant < 3; variant++)
