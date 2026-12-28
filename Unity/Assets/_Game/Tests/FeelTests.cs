@@ -61,22 +61,26 @@ public sealed class FeelTests
     }
 
     [UnityTest]
-    public IEnumerator The_wind_blows_during_a_run_and_not_in_the_menu()
+    public IEnumerator Wind_and_hiss_sound_during_a_run_and_not_in_the_menu()
     {
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         Time.captureDeltaTime = 1f / 60f;
         var runner = Object.FindAnyObjectByType<GameRunner>();
         var wind = GameObject.Find("Wind").GetComponent<AudioSource>();
+        var hiss = GameObject.Find("Hiss").GetComponent<AudioSource>();
         for (int i = 0; i < 10; i++) yield return new WaitForEndOfFrame();
-        Assert.That(runner.Waiting && wind.volume == 0f, $"silent in the menu, but {wind.volume}");
+        Assert.That((runner.Waiting, wind.volume, hiss.volume), Is.EqualTo((true, 0f, 0f)));
 
-        runner.StartRun();
-        for (int i = 0; i < 10; i++) yield return new WaitForEndOfFrame();
+        runner.StartTrial(new FixedTrack(), new GameConfig { BaseSpeed = 44 }, null, 0, 0); // fast, or the board does not hiss
+        for (int i = 0; i < 60; i++) yield return new WaitForEndOfFrame();
         Assert.That(wind.volume, Is.GreaterThan(0f));
+        Assert.That(hiss.volume, Is.GreaterThan(0f));
 
+        runner.Paused = true; // as ABORT RUN does: time stands still, and the feeling of speed with it
+        yield return new WaitForEndOfFrame();
         runner.ShowWaiting();
-        yield return new WaitForSecondsRealtime(1f); // sounds fade in real time, not in the test's
-        Assert.That(wind.volume, Is.LessThan(0.0001f), "fades out after the way back to the menu");
+        yield return new WaitForSecondsRealtime(1f);
+        Assert.That((wind.volume, hiss.volume), Is.EqualTo((0f, 0f)));
     }
 
     [UnityTest]
