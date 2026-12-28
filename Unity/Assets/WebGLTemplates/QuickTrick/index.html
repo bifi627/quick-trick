@@ -22,7 +22,7 @@
       <div id="bar"><div id="done"></div></div>
       <div id="problem"></div>
     </div>
-    <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+    <script src="Build/{{{ LOADER_FILENAME }}}" onerror="window.createUnityInstance = () => Promise.reject('a file did not load')"></script>
     <script>
       const canvas = document.querySelector("#canvas"), bar = document.querySelector("#bar");
       canvas.addEventListener("contextmenu", e => e.preventDefault()); // a long press must not open a menu during a run
