@@ -77,7 +77,7 @@ def render(props, out):
     put("coin", (160, 0, 0.8))
     put("coin", (161, 0, 0.8), turn=(0, 0, 0.7))
     for i in range(3):
-        put("barrier", (162.5 + i, 0, 0))
+        put("barrier", (162.5 + i, 0, 0), (-1 if i % 2 else 1, 1, 1))
     put("finish_gate", (200, 0, 0))
     shoot("ramps", (-4.6, -6.6, 4.2), (0.1, 0.1, 0.35), 34, (1200, 700))
     shoot("ramps_back", (5.5, 6.5, 2.6), (0, 0.4, 0.5), 34, (1200, 700))

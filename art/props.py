@@ -13,6 +13,7 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.geometry import delaunay_2d_cdt
 
 OUT = sys.argv[sys.argv.index("--") + 1]
 SLOPE = 4.0
@@ -30,6 +31,8 @@ PALETTE = {
     "teal": "#19b5b0", "orange": "#ff8126", "red": "#ea3b52",
     "violet": "#6a4be0", "yellow": "#ffc62e", "metal": "#4b5670",
     "gold_dark": "#e08e12", "black": "#232a3a", "rock_dark": "#3b445a",
+    "teal_dark": "#14a19d", "teal_light": "#3cc7bf", "orange_dark": "#ee6f18", "orange_light": "#ff9a4a", "red_dark": "#d42c45", "red_light": "#f45a68",
+    "raw": "#b9814f", "raw_dark": "#a8713f", "raw_light": "#c99360", "log": "#8a5a38", "log_dark": "#64402a", "sawn": "#e0b480", "cream": "#fff1d6", "nail": "#39322f",
 }
 NAMES = list(PALETTE)
 CELLS = 8
@@ -109,6 +112,45 @@ class Model:
                     for f in v.link_faces:
                         f[self.colour] = NAMES.index("snow")
 
+    def plank(self, outline, paint, thick, colour, side, place):
+        """A flat board. outline: its corners (u, v), counterclockwise. paint: (corners, colour) on its front, later ones over earlier ones, cut off at its edges.
+        place(u, v, drop) is the point in the model, drop metres behind the front. The paint is part of the front, not a layer over it, so nothing can flicker."""
+        corners, areas = [], []
+        for area in [outline] + [p for p, _ in paint]:
+            if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(area, area[1:] + area[:1])) < 0:
+                area = area[::-1]
+            areas.append(range(len(corners), len(corners) + len(area)))
+            corners += [Vector(p) for p in area]
+        flat, _, parts, _, _, inside = delaunay_2d_cdt(corners, [], areas, 1, 1e-3)
+        colours = [colour] + [c for _, c in paint]
+        parts = [(list(part), colours[max(of)]) for part, of in zip(parts, inside) if 0 in of]
+        edges = [e for part, _ in parts for e in zip(part, part[1:] + part[:1])]
+        after = dict(e for e in edges if e[::-1] not in set(edges))  # the rim, corner by corner
+        rim = [next(iter(after))]
+        while after[rim[-1]] != rim[0]:
+            rim.append(after[rim[-1]])
+        used = sorted({i for part, _ in parts for i in part})
+        top, back = {i: k for k, i in enumerate(used)}, {i: len(used) + k for k, i in enumerate(rim)}
+        self.shape([place(*flat[i], 0) for i in used] + [place(*flat[i], thick) for i in rim],
+                   [([top[i] for i in part], c) for part, c in parts] + [([back[i] for i in reversed(rim)], side)]
+                   + [((top[b], top[a], back[a], back[b]), side) for a, b in after.items()])
+
+    def log(self, a, b, r, sides=9):
+        """A trunk with its bark, sawn off at both ends."""
+        a, b = Vector(a), Vector(b)
+        along = (b - a).normalized()
+        across = along.cross(Vector((0, 1, 0))).normalized()
+        up = along.cross(across)
+        ring = [(across * math.cos(i * math.tau / sides) + up * math.sin(i * math.tau / sides)) * r for i in range(sides)]
+        self.shape([a + p for p in ring] + [b + p for p in ring], [(range(sides - 1, -1, -1), "sawn"), (range(sides, 2 * sides), "sawn"),
+            *(((i, (i + 1) % sides, (i + 1) % sides + sides, i + sides), "log" if i % 2 else "log_dark") for i in range(sides))])
+
+    def lump(self, x, y, z, wide, long, high, seed):
+        """Snow that lies on something: at most so far to both sides, along the track and up from z."""
+        rng = random.Random(seed)
+        ring = lambda n, k: [(x + wide * k * math.cos(a) * rng.uniform(.85, 1), y + long * k * math.sin(a) * rng.uniform(.85, 1)) for a in [i * math.tau / n for i in range(n)]]
+        self.hull([(*p, z) for p in ring(9, 1)] + [(*p, z + high * rng.uniform(.75, 1)) for p in ring(6, 0.6)], lambda n: "snow" if n.z > 0.4 else "snow_shade")
+
     def finish(self, material, size, budget, below=0.0, smooth=None):
         """size: what the rules expect, None where the look is free. below: metres it may reach into the snow.
         smooth: blend the light across edges flatter than this many degrees; without it every face but the snow is a hard facet."""
@@ -162,57 +204,58 @@ class Model:
         return obj
 
 
+def square(x, y, half):
+    return [(x - half, y - half), (x + half, y - half), (x + half, y + half), (x - half, y + half)]
+
+
 def ramp(material, name, air, half, colour):
-    """Origin: on the snow under the lip, where the rules launch the rider. The top is straight, as in GameConfig.RampTop."""
-    m = Model(name)
+    """Planks on a wooden frame, painted afterwards. Origin: on the snow under the lip, where the rules launch the rider.
+    No plank is higher than the straight top the board rides on (GameConfig.RampTop); the last one reaches it."""
+    m, rng = Model(name), random.Random(name)
     w, h, c = half * SLOPE, RAMP_RISE * air, half * SLOPE * SWEET
-    top = lambda x, s: (x, s - RAMP_LENGTH, s / RAMP_LENGTH * h)
-    lip, point = RAMP_LENGTH - 0.14, 0.17
-    marks = [0.35, 0.65, 1.05, 1.35, 1.75, 2.05, 2.35, 2.6]
-    points, index = [], {}
+    paints = (colour, colour + "_dark", colour + "_light")
+    marks = [(0.35, 0.65), (1.05, 1.35), (1.75, 2.05), (2.35, 2.6)]
+    arrows = [([(0, a + 0.17), (sign * c, a), (sign * c, b), (0, b + 0.17)], "white") for a, b in marks for sign in (-1, 1)]
+    cuts = [0.0]
+    while cuts[-1] < RAMP_LENGTH - 0.42:
+        cuts.append(cuts[-1] + rng.uniform(0.24, 0.36))
+    cuts += [RAMP_LENGTH - 0.17, RAMP_LENGTH] if RAMP_LENGTH - cuts[-1] > 0.26 else [RAMP_LENGTH]
+    for a, b in zip(cuts, cuts[1:]):
+        lip = b == RAMP_LENGTH
+        a, b = a + rng.uniform(0.01, 0.022), b if lip else b - rng.uniform(0.01, 0.022)
+        low = 0 if lip else rng.uniform(0, 0.022)
+        skew = 0 if lip else rng.uniform(-0.02, 0.02)
+        left, right = -w - rng.uniform(-0.04, 0.04), w + rng.uniform(-0.04, 0.04)
+        edge = lambda x: skew * x / w  # how far the plank is turned out of line there
+        raw = rng.choice(("raw", "raw_dark", "raw_light"))
+        bare = lambda: rng.uniform(0.02, 0.08)  # the brush did not reach the ends
+        l, r = left + bare(), right - bare()
+        paint = [([(l, a - 1), (r, a - 1), (r, b + 1), (l, b + 1)], "yellow" if lip else rng.choice(paints))]
+        for _ in range(0 if lip else rng.choice((1, 2, 2))):  # paint that has come off, never at the arrows: they show the sweet spot
+            wide = rng.uniform(0.1, 0.24)
+            x = rng.choice((-1, 1)) * rng.uniform(c + 0.03 + wide / 2, w - 0.02 - wide / 2)
+            start, inward = rng.choice(((a, 1), (b, -1)))
+            start += edge(x) - inward * 0.02
+            paint.append(([(x - wide / 2, start), (x + wide / 2, start), (x + wide * .3, start + inward * 0.07), (x - wide * .15, start + inward * rng.uniform(.08, .12))], raw))
+        nails = [(square(x, (a + b) / 2, 0.02), "nail") for x in (left + 0.09, right - 0.09)]
+        m.plank([(left, a + edge(left)), (right, a + edge(right)), (right, b + edge(right)), (left, b + edge(left))],
+                paint + ([] if lip else arrows) + nails, 0.075, raw, "wood_dark",
+                lambda x, s, drop: (x, s - RAMP_LENGTH, s / RAMP_LENGTH * h - low - drop))
 
-    def at(x, s, drop=0.0):
-        key = (round(x, 5), round(s, 5), drop)
-        if key not in index:
-            index[key] = len(points)
-            x0, y0, z0 = top(x, s)
-            points.append((x0, y0, z0 - drop))
-        return index[key]
-
-    faces = []
+    inner = w - 0.09
+    under = lambda s: s / RAMP_LENGTH * h - 0.09
     for sign in (-1, 1):
-        edges = [0.0] + marks + [lip]
-        tip = lambda s: s if s in (0.0, lip) else s + point
-        for i in range(len(edges) - 1):
-            a, b = edges[i], edges[i + 1]
-            faces.append(((at(sign * c, a), at(0, tip(a)), at(0, tip(b)), at(sign * c, b)), "white" if i % 2 else colour))
-        faces.append(([at(sign * w, 0), *(at(sign * c, s) for s in edges), at(sign * w, lip)], colour))
-        faces.append(((at(sign * c, lip), at(0, lip), at(0, RAMP_LENGTH), at(sign * c, RAMP_LENGTH)), "yellow"))
-        faces.append(((at(sign * w, lip), at(sign * c, lip), at(sign * c, RAMP_LENGTH), at(sign * w, RAMP_LENGTH)), "yellow"))
-    xs = [-w, -c, 0, c, w]
-    rim = [(x, 0) for x in xs] + [(w, lip)] + [(x, RAMP_LENGTH) for x in reversed(xs)] + [(-w, lip)]
-    for a, b in zip(rim, rim[1:] + rim[:1]):
-        faces.append(((at(*a), at(*b), at(*b, 0.1), at(*a, 0.1)), "white" if a[0] == b[0] else "yellow"))
-    faces.append(([at(*p, 0.1) for p in rim], "wood_dark"))
-    m.shape(points, faces)
-
-    inner = w - 0.07
-    under = lambda s: s / RAMP_LENGTH * h - 0.08
-    front = 0.12 / h * RAMP_LENGTH
-    side = [(front, -0.04), (2.92, -0.04), (2.92, under(2.92)), (front, under(front))]
-    m.shape([(x, s - RAMP_LENGTH, z) for x in (-inner, inner) for s, z in side],
-            [((0, 1, 2, 3), "wood"), ((7, 6, 5, 4), "wood"),
-             *(((i, i + 4, (i + 1) % 4 + 4, (i + 1) % 4), "wood_dark") for i in range(4))])
-    for sign in (-1, 1):
-        for s in (1.3, 2.1, 2.84):
-            m.beam((sign * inner, s - 3, -0.03), (sign * inner, s - 3, under(s)), 0.06, 0.12, "wood_dark", up=(0, 1, 0))
-        rng = random.Random(name + str(sign))
-        for y, r in ((-1.5, 0.3), (-0.45, 0.26)):  # snow blown against the sides, low enough to stay under the deck
-            r = min(r, (y - r + RAMP_LENGTH) / RAMP_LENGTH * h - 0.1)
-            m.hull([(sign * (w - 0.1) + 0.2 * math.cos(a) * rng.uniform(.8, 1), y + 0.5 * math.sin(a), -0.05) for a in [i * math.tau / 7 for i in range(7)]]
-                   + [(sign * (w - 0.12) + dx, y + dy, r * rng.uniform(.5, .8)) for dx, dy in ((0.02, -.2), (-.02, .16), (.05, .02))],
-                   lambda n: "snow" if n.z > 0.5 else "snow_shade")
-    return m.finish(material, (None, None, h), 420, below=0.11)
+        x, out = sign * inner, sign * (inner + 0.06)
+        m.beam((x, 0.2 - RAMP_LENGTH, under(0.2) - 0.02), (x, -0.05, under(2.95) - 0.05), 0.09, 0.1, "wood_dark")
+        for s in (1.5, 2.86):
+            m.log((x, s - RAMP_LENGTH, -0.05), (x, s - RAMP_LENGTH, under(s)), 0.07, 7)
+        m.beam((out, 1.45 - RAMP_LENGTH, under(1.5) * 0.5), (out, -0.05, under(1.5) * 0.5), 0.035, 0.11, "raw_light")
+        if h > 0.9:
+            m.beam((out, 1.5 - RAMP_LENGTH, 0.06), (out, 2.86 - RAMP_LENGTH, under(2.86) - 0.12), 0.035, 0.12, "raw")
+        for i, (y, long, high) in enumerate(((-1.9, 0.5, 0.16), (-0.55, 0.45, 0.2))):  # snow blown against the legs, low enough to stay under the deck
+            m.lump(sign * (w - 0.12), y, -0.04, 0.2, long, min(high, h * 0.25), f"{name}{sign}{i}")
+    m.beam((-inner, -0.16, 0.12), (inner, -0.16, 0.12), 0.06, 0.12, "raw_dark")
+    return m.finish(material, (None, None, h), 1300, below=0.12)
 
 
 def rock(material, name, seed, stones, height=0.75):
@@ -291,38 +334,44 @@ def tree(material, name, seed, height, layers, radius):
 
 
 RAIL_WIDTH, RAIL_THICK = 2 * 0.07 * SLOPE, 0.12
+RAIL_FLAT = math.asin(0.45)  # where the log is sawn off, as an angle above its middle
+RAIL_DEPTH = RAIL_WIDTH / 2 * (1 + math.sin(RAIL_FLAT))
+
+
+def half_log(m, front, back, strip):
+    """A log along the track, sawn flat on top, with a strip along it. front and back: (y, height of the flat top)."""
+    r, turn = RAIL_WIDTH / 2, RAIL_FLAT
+    angles = [math.pi - turn, *(math.pi * (1 + k / 4) for k in range(5)), math.tau + turn]
+    ring = [(r * math.cos(a), r * math.sin(a) - r * math.sin(turn)) for a in angles]
+    edge = r * math.cos(turn) * 0.62
+    ring += [(edge, 0), (-edge, 0)]
+    n = len(ring)
+    colours = ["log", "log_dark"] * 3 + ["sawn", strip, "sawn"]
+    m.shape([(x, y, top + z) for y, top in (front, back) for x, z in ring],
+            [(range(n), "sawn"), (range(2 * n - 1, n - 1, -1), "sawn"), *(((i, (i + 1) % n, (i + 1) % n + n, i + n), colours[i]) for i in range(n))])
 
 
 def rail_beam(material):
     """One metre long, origin at its front end with the top at 0.12. Stretched along Y in the game, so nothing on it runs across."""
-    m, h, e = Model("rail_beam"), RAIL_WIDTH / 2, 0.07
-    xs = [-h, -h + e, h - e, h]
-    points = [(x, y, z) for y in (0, 1) for z in (0, RAIL_THICK) for x in xs]
-    p = lambda y, z, x: y * 8 + z * 4 + x
-    faces = [((p(0, 1, i), p(0, 1, i + 1), p(1, 1, i + 1), p(1, 1, i)), "violet" if i == 1 else "yellow") for i in range(3)]
-    faces += [((p(0, 0, i), p(1, 0, i), p(1, 0, i + 1), p(0, 0, i + 1)), "metal") for i in range(3)]
-    faces += [((p(0, 0, i), p(0, 0, i + 1), p(0, 1, i + 1), p(0, 1, i)), "metal") for i in range(3)]
-    faces += [((p(1, 0, i + 1), p(1, 0, i), p(1, 1, i), p(1, 1, i + 1)), "metal") for i in range(3)]
-    faces += [((p(0, 0, i), p(1, 0, i), p(1, 1, i), p(0, 1, i)), "yellow") for i in (0, 3)]
-    m.shape(points, faces)
-    return m.finish(material, (RAIL_WIDTH, 1, RAIL_THICK), 40)
+    m = Model("rail_beam")
+    half_log(m, (0, RAIL_THICK), (1, RAIL_THICK), "violet")
+    return m.finish(material, (RAIL_WIDTH, 1, RAIL_THICK), 40, below=RAIL_DEPTH - RAIL_THICK)
 
 
 def rail_post(material):
-    """One metre tall, stretched in height in the game."""
-    m = Model("rail_post")
+    """A pair of posts that hold the log between them. One metre tall, stretched in height in the game."""
+    m, x = Model("rail_post"), RAIL_WIDTH / 2 + 0.045
     for sign in (-1, 1):
-        m.beam((sign * 0.17, 0, 0), (sign * 0.17, 0, 1), 0.08, 0.08, "metal", up=(0, 1, 0))
-    return m.finish(material, (None, None, 1), 40)
+        m.log((sign * x, 0, 0), (sign * x, 0, 1), 0.06, 7)
+    m.beam((-x - 0.1, -0.07, 0.5), (x + 0.1, -0.07, 0.5), 0.05, 0.11, "raw_dark")
+    return m.finish(material, (None, None, 1), 64)
 
 
 def rail_nose(material):
     """The way up onto the front end, 0.2 m above the snow. Origin at the rail's front end; it reaches 0.5 m before it."""
-    m, h = Model("rail_nose"), RAIL_WIDTH / 2
-    m.shape([(x, y, z) for x in (-h, h) for y, z in ((-0.5, -0.03), (-0.25, -0.03), (0, -0.03), (0, 0.2), (-0.25, 0.085))], [
-        ((0, 1, 2, 3, 4), "yellow"), ((9, 8, 7, 6, 5), "yellow"), ((0, 4, 9, 5), "violet"), ((4, 3, 8, 9), "yellow"),
-        ((0, 5, 6, 1), "metal"), ((1, 6, 7, 2), "metal"), ((2, 7, 8, 3), "metal")])
-    return m.finish(material, (RAIL_WIDTH, 0.5, 0.2), 20, below=0.03)
+    m = Model("rail_nose")
+    half_log(m, (-0.5, -0.03), (0, 0.2), "sawn")
+    return m.finish(material, (RAIL_WIDTH, 0.5, 0.2), 40, below=RAIL_DEPTH + 0.03)
 
 
 def coin(material):
@@ -355,65 +404,58 @@ def bit(material):
 
 
 def barrier(material):
-    """One metre of it; the game puts as many side by side as the rules' width needs, each stretched a little. Origin: middle, on the snow."""
-    m, low, high, y = Model("barrier"), 0.28, 1.0, 0.07
-    lean = 0.25  # the stripes: red, white, red and so on in the next piece
-    cut = lambda x, z: (x - lean / 2 + lean * (z - low) / (high - low))
-    xs = lambda z: [-0.5, cut(-0.25, z), cut(0.25, z), 0.5]
-    points = [(x, side, z) for side in (-y, y) for z in (low, high) for x in xs(z)]
-    p = lambda side, z, x: side * 8 + z * 4 + x
-    stripe = ("white", "red", "white")
-    faces = [((p(s, 0, i), p(s, 0, i + 1), p(s, 1, i + 1), p(s, 1, i)), stripe[i]) for s in (0, 1) for i in range(3)]
-    faces += [((p(0, z, i), p(0, z, i + 1), p(1, z, i + 1), p(1, z, i)), stripe[i]) for z in (0, 1) for i in range(3)]
-    faces += [((p(0, 0, x), p(1, 0, x), p(1, 1, x), p(0, 1, x)), "white") for x in (0, 3)]
-    m.shape(points, faces)
-    m.beam((0, y + 0.05, -0.05), (0, y + 0.05, 0.85), 0.12, 0.1, "wood_dark", up=(0, 1, 0))
-    m.beam((0, -0.2, 0.04), (0, 0.2, 0.04), 0.14, 0.12, "wood_dark")
-    return m.finish(material, (1, 0.4, 1), 80, below=0.05)
+    """One metre of it; the game puts as many side by side as the rules' width needs, each stretched a little and every other one mirrored,
+    so the slanted boards meet. Origin: middle, on the snow."""
+    m, rng, front = Model("barrier"), random.Random(3), -0.13
+    for low, high, tilt, red in ((0.24, 0.53, 0.012, "red_dark"), (0.63, 0.91, -0.014, "red")):
+        lean = 0.05
+        chip = lambda x, wide, up: ([(x - wide / 2, low - 0.03), (x + wide / 2, low - 0.03), (x + wide * .3, low + up * .7), (x - wide * .2, low + up)], "raw")
+        m.plank([(-0.5, low + tilt), (0.5, low - tilt), (0.5, high - tilt), (-0.5, high + tilt)],
+                [([(-0.25 - lean, low - 1e-3 - 0.05), (0.25 - lean, low - 0.05), (0.25 + lean, high + 0.05), (-0.25 + lean, high + 0.05)], red),
+                 chip(rng.uniform(-0.4, -0.2), 0.26, 0.07), chip(rng.uniform(0.2, 0.36), 0.18, 0.05), (square(0, (low + high) / 2, 0.026), "nail")],
+                0.06, "cream", "wood_dark", lambda x, z, drop: (x, front + drop, z))
+    m.log((0, 0.02, -0.05), (0.015, 0.02, 0.97), 0.09, 8)
+    m.lump(0.015, 0.02, 0.95, 0.12, 0.12, 0.09, "cap")
+    m.lump(0.27, front + 0.03, 0.88, 0.2, 0.06, 0.07, "board")
+    m.lump(0, 0, -0.03, 0.32, 0.2, 0.16, "foot")
+    return m.finish(material, (1, None, None), 260, below=0.06)
 
 
 def finish_gate(material):
     """Origin: middle of the finish line, on the snow. The posts stand just outside the slope."""
-    m, square, top, post = Model("finish_gate"), 0.5, 5.0, 0.3
+    m, square_, post, beam = Model("finish_gate"), 0.5, 0.17, 5.0
 
-    def chequer(corner, u, v, back, columns, rows):
-        """A thin board: squares on the front from the corner along u and v, plain on the other sides."""
-        corner, u, v, back = Vector(corner), Vector(u), Vector(v), Vector(back)
-        points = [corner + u * i + v * j for j in range(rows + 1) for i in range(columns + 1)]
-        at = lambda i, j: j * (columns + 1) + i
-        faces = [((at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)), "black" if (i + j) % 2 else "white") for j in range(rows) for i in range(columns)]
-        n = len(points)
-        points += [corner + u * i + v * j + back for i, j in ((0, 0), (columns, 0), (columns, rows), (0, rows))]
-        rims = [[at(i, 0) for i in range(columns + 1)], [at(columns, j) for j in range(rows + 1)],
-                [at(i, rows) for i in range(columns, -1, -1)], [at(0, j) for j in range(rows, -1, -1)]]
-        faces += [([*rim, n + (k + 1) % 4, n + k], "white") for k, rim in enumerate(rims)]
-        m.shape(points, faces + [((n, n + 1, n + 2, n + 3), "white")])
+    def chequer(x, v, columns, first):
+        return [([(x + i * square_, v), (x + (i + 1) * square_, v), (x + (i + 1) * square_, v + square_), (x + i * square_, v + square_)], "black")
+                for i in range(columns) if (i + first) % 2]
 
-    wide = int(2 * SLOPE / square)
-    chequer((-SLOPE, -1, 0.03), (square, 0, 0), (0, square, 0), (0, 0, -0.06), wide, 4)
-    chequer((-SLOPE, -0.06, top - 1), (square, 0, 0), (0, 0, square), (0, 0.12, 0), wide, 2)
-    for z in (top - 1.07, top + 0.07):
-        m.beam((-SLOPE, 0, z), (SLOPE, 0, z), 0.2, 0.14, "orange")
+    m.plank([(-SLOPE, -1), (SLOPE, -1), (SLOPE, 1), (-SLOPE, 1)], [s for row in range(4) for s in chequer(-SLOPE, -1 + row * square_, int(2 * SLOPE / square_), row)],
+            0.06, "white", "white", lambda x, y, drop: (x, y, 0.03 - drop))
+    for row, (low, slant) in enumerate(((3.72, 0.015), (4.26, -0.02))):
+        ends = [(-3.32, low + slant), (3.36, low - slant), (3.32, low + square_ - slant), (-3.35, low + square_ + slant)]
+        m.plank(ends, chequer(-3.25, low, 13, row) + [(square(x, low + square_ / 2, 0.035), "nail") for x in (-2.55, 2.55)],
+                0.08, "cream", "wood_dark", lambda x, z, drop: (x, drop - 0.16, z))
     for sign in (-1, 1):
-        x = sign * (SLOPE + post / 2)
-        for low, high, colour in ((-0.1, 1.3, "orange"), (1.3, 2.6, "white"), (2.6, top + 0.3, "orange")):
-            m.beam((x, 0, low), (x, 0, high), post, post, colour, up=(0, 1, 0))
-        pile = x + sign * 0.28  # it stays off the slope too
-        m.hull([(pile + 0.42 * math.cos(a), 0.5 * math.sin(a), -0.05) for a in [i * math.tau / 8 for i in range(8)]]
-               + [(pile + 0.24 * math.cos(a), 0.26 * math.sin(a), 0.3) for a in [i * math.tau / 5 for i in range(5)]],
-               lambda n: "snow" if n.z > 0.5 else "snow_shade")
-    return m.finish(material, (None, 2, top + 0.3), 500, below=0.1)
+        x = sign * (SLOPE + post + 0.01)
+        m.log((x, 0, -0.08), (x, 0, 5.2), post)
+        m.lump(x, 0, 5.18, 0.2, 0.2, 0.14, f"top{sign}")
+        m.lump(x + sign * 0.3, 0, -0.04, 0.42, 0.5, 0.32, f"foot{sign}")  # it stays off the slope too
+        m.beam((sign * 2.55, -0.04, 3.85), (sign * 2.55, -0.04, beam), 0.09, 0.06, "log_dark", up=(0, 1, 0))
+    m.log((-SLOPE - 0.7, -0.05, beam - 0.02), (SLOPE + 0.7, -0.05, beam + 0.02), 0.13)
+    m.lump(-1.6, -0.05, beam + 0.09, 1.9, 0.12, 0.1, "beam1")
+    m.lump(2.4, -0.05, beam + 0.1, 1.2, 0.12, 0.09, "beam2")
+    return m.finish(material, (None, 2, None), 900, below=0.1)
 
 
 def pole(material):
-    """Marks the edge, stuck in the snow bank. Origin: on the snow."""
-    m, sides, r = Model("pole"), 8, 0.05
-    levels = [(-0.3, "orange"), (1.0, "white"), (1.15, "orange"), (1.4, None)]
-    points = [(r * math.cos(i * math.tau / sides), r * math.sin(i * math.tau / sides), z) for z, _ in levels for i in range(sides)]
-    faces = [((k * sides + i, k * sides + (i + 1) % sides, (k + 1) * sides + (i + 1) % sides, (k + 1) * sides + i), levels[k][1])
+    """A stake with a painted tip and snow on it; marks the edge, stuck in the snow bank. Origin: on the snow."""
+    m, sides = Model("pole"), 6
+    levels = [(-0.3, 0.055, "raw"), (1.02, 0.055, "orange"), (1.34, 0.055, "snow"), (1.4, 0.035, None)]
+    points = [(r * math.cos(i * math.tau / sides), r * math.sin(i * math.tau / sides), z) for z, r, _ in levels for i in range(sides)]
+    faces = [((k * sides + i, k * sides + (i + 1) % sides, (k + 1) * sides + (i + 1) % sides, (k + 1) * sides + i), levels[k][2])
              for k in range(len(levels) - 1) for i in range(sides)]
-    m.shape(points, faces + [(range(sides - 1, -1, -1), "orange"), (range(3 * sides, 4 * sides), "orange")])
-    return m.finish(material, (None, None, 1.4), 64, below=0.3, smooth=50)
+    m.shape(points, faces + [(range(sides - 1, -1, -1), "raw"), (range(3 * sides, 4 * sides), "snow")])
+    return m.finish(material, (None, None, 1.4), 64, below=0.3)
 
 
 def snowboard(material):
