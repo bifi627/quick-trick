@@ -34,6 +34,7 @@ For Dennis to make, with advice, when they come up:
 /Game.Core.Tests/        unit tests, golden-case tests, simulated player groups
 /Server/                 the leaderboard server: ASP.NET, Postgres, Dockerfile
 /Server.Tests/           the server against a real Postgres in a container
+/Web/                    the container that serves the web version: nginx
 /Unity/                  the Unity project (open this folder in Unity Hub)
    Assets/_Game/         everything we author: Scripts, Scenes, Prefabs, Art, Audio, Data
    Assets/Plugins/Android/  our Java and the Gradle template, where Unity expects them
@@ -183,8 +184,9 @@ A replay is a run's setup and inputs. Because the rules are deterministic, that 
 
 The same scene and scripts as a page (#83), for a computer or a phone. Checked on 28 December 2026 with Unity 6000.7.1f1 and its manual; Android stays the main platform.
 
-- **Build and look at it.** `unity command build run --target WebGL --output-path Builds/web --confirm --project-path Unity`, about 7 minutes; the last two are the compression. The page must come from a web server that sends the `.br` files with `Content-Encoding: br` and the `.wasm.br` with `Content-Type: application/wasm`; browsers accept Brotli only on https and localhost.
+- **Build and look at it.** `unity command build run --target WebGL --output-path Builds/web --confirm --project-path Unity`, about 7 minutes; the last two are the compression. The page must come from a web server that sends the `.br` files with `Content-Encoding: br` and the `.wasm.br` with `Content-Type: application/wasm`; browsers accept Brotli only on https and localhost. `Web/` is that server: copy `Unity/Builds/web` to `Web/site`, then `docker build -t web Web` and `docker run --rm -p 8123:8080 web`; delete `Web/site` afterwards.
 - **The page** is `Assets/WebGLTemplates/QuickTrick/index.html`. The game fills a phone's page. In a wider window it stands in the middle, at most 9:16: with less height the end screen no longer fits. A new screen must fit into 9:16 too.
+- **Home screen.** On the first visit with a phone the page suggests adding the game to the home screen (chosen by Dennis on 28 December 2026 over the second visit). It is a card of the page, not of Unity, so its texts are in `index.html`. On an iPhone the game on the home screen has a storage of its own: what was played in Safari stays behind. `manifest.webmanifest` gives name, icons and colours.
 - **What differs in the scripts** asks for `Application.platform == RuntimePlatform.WebGLPlayer`, or is behind `UNITY_WEBGL` where it calls JavaScript (`Share`): no vibration and no switch for it, no TEST button until the seven taps, no fixed frame rate (it would hold the game at 60), the mouse always acts as a finger, also beside a touchscreen, and back on the landing page does nothing.
 - **Saved files** (account, runs, replays) and `PlayerPrefs` are in the browser's IndexedDB. The files get there only because the page sets `autoSyncPersistentDataPath`. The folder's name depends on the page's address: another host or path starts with an empty game. So does clearing the site's data, and Safari does that after seven days of use without a visit. Every open tab writes its whole copy back, so with the game open in two tabs the last one to save wins (read in the built code, not tried).
 - **"WebAssembly 2023" must stay off** (Player Settings, Web; `webWasm2023: 0`). With it, every touch stops the game with `SuspendError: trying to suspend without WebAssembly.promising`, while the mouse works. A bug in Unity 6000.7 in browsers that have JSPI, such as Chrome. Try it again after a Unity update; it made no difference in speed.
@@ -220,7 +222,8 @@ Google Play's internal testing track: testers join once through a link and then 
 
 1. `ci.yml` checks the test profile's player settings and that the release has only the game's scene, runs `dotnet test` and builds the server's container on every push to `main` and every pull request. No licence, no secrets.
 2. `release.yml` runs on `main` when the game changed: quick checks (secrets, access to Play, the tests of `Game.Core`), an Android build with GameCI (`game-ci/unity-builder`), a look into the bundle that the art test scene is not in it, signed by the workflow afterwards, upload to Play. Unity's own Play Mode tests do not run in CI yet.
-3. The server is not deployed by a workflow: Railway watches `main` itself (`docs/server.md`).
+3. `web.yml` runs on `main` when the game or `Web/` changed: the tests of `Game.Core`, a web build with GameCI, a try of the container, then the deploy to Railway (`docs/release.md`, "Web version").
+4. The server is not deployed by a workflow: Railway watches `main` itself (`docs/server.md`).
 
 **Android signing**
 
