@@ -6,7 +6,7 @@ name: Release
 # Setup, secrets and the first manual upload: docs/release.md
 on:
   push:
-    branches: [main, web-release] # TEMPORARY
+    branches: [main]
     paths: [Unity/**, Game.Core/**, Web/**, .github/workflows/release.yml]
   workflow_dispatch:
 
@@ -287,7 +287,7 @@ jobs:
   # A job of its own, so that "Re-run failed jobs" repeats only the deploy.
   deploy:
     needs: [test, web]
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/web-release' # TEMPORARY
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
