@@ -17,9 +17,18 @@ public sealed class SoundView : MonoBehaviour
 
     private const int Rate = 44100;
     private const float CueLoopHertz = 441f; // a whole number of samples per wave, so the loop has no click
+    private const float HissHertz = 3500f;
+    private const float WindHertz = 1000f; // where the wind is filtered beforehand, see Filters
+
+    /// <summary>
+    /// False in a browser, where Unity has no filters. There the noise is filtered beforehand. Played faster it moves up as a whole,
+    /// and the filter's edge with it, so the pitch does what the filter does elsewhere.
+    /// </summary>
+    public static bool Filters { get; set; } = Application.platform != RuntimePlatform.WebGLPlayer;
 
     private AudioSource effects, coins, wind, hiss, cue, scrape;
     private AudioLowPassFilter windFilter;
+    private float windVolume, windCutoff = 600f;
     private AudioClip launch, perfect, grab, spin, flip, sloppy, hit, coin, line, faster, clank;
     private readonly AudioClip[] land = new AudioClip[6]; // by number of tricks
     private int coinStep;
@@ -59,15 +68,17 @@ public sealed class SoundView : MonoBehaviour
 
         cue = Loop(gameObject, Clip("cue", 1f, s => { for (int i = 0; i < s.Length; i++) s[i] = Triangle(CueLoopHertz * i / Rate); }));
         scrape = Loop(gameObject, Clip("scrape", 1f, Scrape));
+        var random = new System.Random(1);
+        var noise = new float[2 * Rate];
+        for (int i = 0; i < noise.Length; i++) noise[i] = (float)random.NextDouble() * 2f - 1f;
         var windObject = new GameObject("Wind"); // apart, because a filter acts on every source of its object
         windObject.transform.SetParent(transform, false);
-        var random = new System.Random(1);
-        wind = Loop(windObject, Clip("wind", 2f, s => { for (int i = 0; i < s.Length; i++) s[i] = (float)random.NextDouble() * 2f - 1f; }));
-        windFilter = windObject.AddComponent<AudioLowPassFilter>();
+        wind = Loop(windObject, Clip("wind", 2f, s => { if (Filters) noise.CopyTo(s, 0); else Filter(noise, s, WindHertz, false, 1.848f, 0.765f); }));
+        if (Filters) windFilter = windObject.AddComponent<AudioLowPassFilter>();
         var hissObject = new GameObject("Hiss"); // the board on the ground: the wind's noise, high part only
         hissObject.transform.SetParent(transform, false);
-        hiss = Loop(hissObject, wind.clip);
-        hissObject.AddComponent<AudioHighPassFilter>().cutoffFrequency = 3500f;
+        hiss = Loop(hissObject, Filters ? wind.clip : Clip("hiss", 2f, s => Filter(noise, s, HissHertz, true, 1f)));
+        if (Filters) hissObject.AddComponent<AudioHighPassFilter>().cutoffFrequency = HissHertz;
     }
 
     // LateUpdate: after GameRunner.Update has stepped the rules this frame.
@@ -75,7 +86,7 @@ public sealed class SoundView : MonoBehaviour
     {
         if (runner.Waiting) // the rider in the menu is a run too. At once: after ABORT RUN the sound of the ride would come out of the pause's silence
         {
-            cue.volume = scrape.volume = wind.volume = hiss.volume = 0f;
+            cue.volume = scrape.volume = wind.volume = hiss.volume = windVolume = 0f;
             return;
         }
         Simulation sim = runner.Sim;
@@ -92,8 +103,11 @@ public sealed class SoundView : MonoBehaviour
         float speed = Mathf.Clamp01((float)sim.Speed / 44f), rush = feel.Rush * feel.strength.sound;
         float target = sim.State == RiderState.Over ? 0f : (0.03f + speed * 0.1f + rush * 0.24f) * volume;
         float follow = 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime);
-        wind.volume = Mathf.Lerp(wind.volume, target, follow);
-        windFilter.cutoffFrequency = Mathf.Lerp(windFilter.cutoffFrequency, (air ? 1100f : 350f + speed * 500f) + rush * 1800f, follow);
+        windVolume = Mathf.Lerp(windVolume, target, follow);
+        windCutoff = Mathf.Lerp(windCutoff, (air ? 1100f : 350f + speed * 500f) + rush * 1800f, follow);
+        if (windFilter != null) windFilter.cutoffFrequency = windCutoff;
+        else wind.pitch = windCutoff / WindHertz;
+        wind.volume = windVolume * (windFilter != null ? 1f : Mathf.Sqrt(wind.pitch)); // a filter that lets more through is louder, a pitch is not
         hiss.volume = Mathf.Lerp(hiss.volume, sim.State == RiderState.Ground && sim.Stumble <= 0 ? rush * 0.1f * volume : 0f, follow);
     }
 
@@ -196,6 +210,28 @@ public sealed class SoundView : MonoBehaviour
             low += f * mid;
             mid += f * ((float)random.NextDouble() * 2f - 1f - low - mid);
             into[i] += (band ? mid : low) * loud * Fade(t);
+        }
+    }
+
+    /// <summary>
+    /// What Unity's low or high pass filter does to a noise, for a loop: it runs through twice, so that the seam does not click.
+    /// One filter per damping, in a row: Unity's low pass is as steep as two, its high pass as one. Measured by comparing recordings of both.
+    /// </summary>
+    private static void Filter(float[] noise, float[] into, float hertz, bool high, params float[] dampings)
+    {
+        float f = 2f * Mathf.Sin(Mathf.PI * hertz / Rate);
+        foreach (float damping in dampings)
+        {
+            var from = (float[])noise.Clone();
+            float low = 0f, mid = 0f;
+            for (int i = 0; i < 2 * from.Length; i++)
+            {
+                low += f * mid;
+                float top = from[i % from.Length] - low - damping * mid;
+                mid += f * top;
+                into[i % from.Length] = high ? 0.8f * top : low;
+            }
+            noise = into;
         }
     }
 
