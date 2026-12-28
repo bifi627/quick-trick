@@ -73,6 +73,11 @@ public sealed class SoundView : MonoBehaviour
     // LateUpdate: after GameRunner.Update has stepped the rules this frame.
     private void LateUpdate()
     {
+        if (runner.Waiting) // the rider in the menu is a run too. At once: after ABORT RUN the sound of the ride would come out of the pause's silence
+        {
+            cue.volume = scrape.volume = wind.volume = hiss.volume = 0f;
+            return;
+        }
         Simulation sim = runner.Sim;
         foreach (GameEvent e in sim.Events) React(e);
 
