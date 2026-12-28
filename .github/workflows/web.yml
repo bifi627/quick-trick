@@ -3,7 +3,7 @@ name: Web
 # Builds the web version and puts it online at https://play.quicktrick.bifigames.dev. Setup: docs/release.md, "Web version".
 on:
   push:
-    branches: [main]
+    branches: [main, web-release] # TEMPORARY
     paths: [Unity/**, Game.Core/**, Web/**, .github/workflows/web.yml]
   workflow_dispatch:
 
@@ -107,7 +107,7 @@ jobs:
   # A job of its own, so that "Re-run failed jobs" repeats only the deploy.
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/web-release' # TEMPORARY
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
