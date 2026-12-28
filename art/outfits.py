@@ -235,17 +235,16 @@ def shell_jacket(material, main="orange", dark="black", stripe="white", accent="
     body = torso([(1.27, (0.385, 0.32, 0.28)), (1.46, (0.385, 0.325, 0.285)), (1.8, (0.355, 0.32, 0.285)), (2.1, (0.36, 0.31, 0.3)),
                   (2.32, (0.355, 0.27, 0.29)), (2.44, (0.28, 0.2, 0.25)), (2.52, (0.17, 0.12, 0.18))], 2.8)
     v = lambda u: (-0.15 if math.cos(u) > 0 else -0.2) * (1 - abs(math.sin(u)) ** (2 / 2.8))  # the stripes run to a point in the middle, front and back
-    rows = [(1.27, 0), (1.3, 0), (1.36, 0), (1.38, 0), (1.46, 0), (1.58, 0), (1.8, 0), (2.03, 1), (2.07, 1), (2.17, 1), (2.21, 1), (2.33, 0.3), (2.43, 0), (2.52, 0)]
-    colours = [dark, dark, main, main, main, main, main, accent, stripe, accent, dark, dark, dark]
+    rows = [(1.27, 0), (1.3, 0), (1.36, 0), (1.38, 0), (1.58, 0), (1.8, 0), (2.03, 1), (2.07, 1), (2.17, 1), (2.21, 1), (2.33, 0.3), (2.43, 0), (2.52, 0)]
+    colours = [dark, dark, main, main, main, main, accent, stripe, accent, dark, dark, dark]
     rings = [ring(body, n, z, (lambda u, k=k: k * v(u)) if k else None) for z, k in rows]
     rings[0] = [Vector((p.x * 0.94, (p.y + 0.07) * 0.94 - 0.07, p.z + 0.01)) for p in rings[0]]
-    fold = lambda r, i: 1 < r < 4 and i in (0, n - 1)  # behind the lower end of the zip, where the thighs push the hem up in a fold
-    m.loft(rings, lambda r, i: dark if fold(r, i) else colours[r], torso_weights)
+    m.loft(rings, lambda r, i: colours[r], torso_weights)
 
-    # Covered zip with studs. It ends above the hem, which bends with the thighs.
-    zs = [1.465, 1.5, 1.56, 1.68, 1.84, 2.0, 2.14, 2.28, 2.4]
+    # Covered zip with studs.
+    zs = [1.285, 1.4, 1.52, 1.68, 1.84, 2.0, 2.14, 2.28, 2.4]
     m.patch(body, [-0.17, 0, 0.17], zs, 0.022, flap, torso_weights, inset=0.02)
-    for z in (1.52, 1.76, 2.0, 2.24):
+    for z in (1.34, 1.64, 1.94, 2.24):
         m.patch(body, [-0.05, 0.05], [z - 0.022, z + 0.022], 0.036, dark, torso_weights, inset=0.01, deep=0.0)
     for s in (-1, 1):
         # Big pocket with a flap, and a pocket on the chest.
