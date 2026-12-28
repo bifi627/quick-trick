@@ -1,4 +1,4 @@
-"""Builds the riders: two bodies and their clothes, one FBX file each, in the palette of the props. Run it through art/build.sh.
+"""Builds the riders: two bodies and their clothes, one FBX file each, and the snowboard. art/paint.py paints them. Run it through art/build.sh.
 
 The bodies are Kenney's (art/kenney, CC0). They share one skeleton and nearly the same measurements, so a piece of clothing fits both.
 A file's name starts with its slot: jacket_shell goes into "jacket", and hides the part of the body that has that name (Outfit.cs).
@@ -16,7 +16,9 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # Blender does not look beside the script
-from props import CELLS, NAMES, OUT, Model, steady_files
+import props
+from paint import bake
+from props import NAMES, OUT, Model, steady_files
 
 SHOULDER, ELBOW, WRIST = Vector((0.251, -0.03, 2.315)), Vector((0.764, -0.02, 2.27)), Vector((1.125, -0.055, 2.225))
 SPINE = [("Hips", 1.52), ("Spine", 1.83), ("Chest", 2.06), ("UpperChest", 2.28)]
@@ -89,11 +91,6 @@ class Clothes(Model):
     def finish(self, material, budget, smooth=38):
         bm = self.bm
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        uv = bm.loops.layers.uv.new("UVMap")
-        for f in bm.faces:
-            i = f[self.colour]
-            for loop in f.loops:
-                loop[uv].uv = ((i % CELLS + 0.5) / CELLS, (i // CELLS + 0.5) / CELLS)
         problems = []
         if any(not e.is_manifold for e in bm.edges):
             problems.append("has holes or loose edges")
@@ -238,16 +235,17 @@ def shell_jacket(material, main="orange", dark="black", stripe="white", accent="
     body = torso([(1.27, (0.385, 0.32, 0.28)), (1.46, (0.385, 0.325, 0.285)), (1.8, (0.355, 0.32, 0.285)), (2.1, (0.36, 0.31, 0.3)),
                   (2.32, (0.355, 0.27, 0.29)), (2.44, (0.28, 0.2, 0.25)), (2.52, (0.17, 0.12, 0.18))], 2.8)
     v = lambda u: (-0.15 if math.cos(u) > 0 else -0.2) * (1 - abs(math.sin(u)) ** (2 / 2.8))  # the stripes run to a point in the middle, front and back
-    rows = [(1.27, 0), (1.3, 0), (1.36, 0), (1.38, 0), (1.58, 0), (1.8, 0), (2.03, 1), (2.07, 1), (2.17, 1), (2.21, 1), (2.33, 0.3), (2.43, 0), (2.52, 0)]
-    colours = [dark, dark, main, main, main, main, accent, stripe, accent, dark, dark, dark]
+    rows = [(1.27, 0), (1.3, 0), (1.36, 0), (1.38, 0), (1.46, 0), (1.58, 0), (1.8, 0), (2.03, 1), (2.07, 1), (2.17, 1), (2.21, 1), (2.33, 0.3), (2.43, 0), (2.52, 0)]
+    colours = [dark, dark, main, main, main, main, main, accent, stripe, accent, dark, dark, dark]
     rings = [ring(body, n, z, (lambda u, k=k: k * v(u)) if k else None) for z, k in rows]
     rings[0] = [Vector((p.x * 0.94, (p.y + 0.07) * 0.94 - 0.07, p.z + 0.01)) for p in rings[0]]
-    m.loft(rings, lambda r, i: colours[r], torso_weights)
+    fold = lambda r, i: 1 < r < 4 and i in (0, n - 1)  # behind the lower end of the zip, where the thighs push the hem up in a fold
+    m.loft(rings, lambda r, i: dark if fold(r, i) else colours[r], torso_weights)
 
-    # Covered zip with studs.
-    zs = [1.285, 1.4, 1.52, 1.68, 1.84, 2.0, 2.14, 2.28, 2.4]
+    # Covered zip with studs. It ends above the hem, which bends with the thighs.
+    zs = [1.465, 1.5, 1.56, 1.68, 1.84, 2.0, 2.14, 2.28, 2.4]
     m.patch(body, [-0.17, 0, 0.17], zs, 0.022, flap, torso_weights, inset=0.02)
-    for z in (1.34, 1.64, 1.94, 2.24):
+    for z in (1.52, 1.76, 2.0, 2.24):
         m.patch(body, [-0.05, 0.05], [z - 0.022, z + 0.022], 0.036, dark, torso_weights, inset=0.01, deep=0.0)
     for s in (-1, 1):
         # Big pocket with a flap, and a pocket on the chest.
@@ -659,5 +657,9 @@ if __name__ == "__main__":
     for name, mesh in (("man", man), ("woman", woman)):
         export("body_" + name, skeleton, body(name, mesh, bpy.data.materials.new("Skin")))
         bpy.data.materials.remove(bpy.data.materials["Skin"])
-    for piece in pieces(bpy.data.materials.new("Palette")):
+    cloth = bpy.data.materials.new("Cloth")
+    clothes, board = pieces(cloth), props.snowboard(cloth)
+    bake(clothes + [board], cloth)
+    for piece in clothes:
         export(piece.name, skeleton, [piece])
+    props.export(board)

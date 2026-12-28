@@ -462,7 +462,7 @@ def pole(material):
 
 def snowboard(material):
     """Reaches as far as TrackView.BoardNose to both sides, where the game lays it on a ramp. Both ends are bent up. Origin: under its middle, on the snow.
-    The two bindings are where the feet go."""
+    The two bindings are where the feet go. art/outfits.py builds it, because it is painted with the clothes."""
     m, half, steps = Model("snowboard"), 0.75, 10
     # From tail to nose: how far along, half the width, how high the end is bent up.
     rows = []
@@ -500,7 +500,7 @@ def build_all():
         tree(material, "tree_c", 3, 4.7, 4, 0.75),
         rail_beam(material), rail_post(material), rail_nose(material),
         coin(material), bit(material), barrier(material), finish_gate(material),
-        pole(material), snowboard(material),
+        pole(material),
     ]}
 
 
