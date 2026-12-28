@@ -17,7 +17,7 @@ Every merge to `main` that changes the game or `Web/` also puts the web version 
 - The version is the Android build's with `-web` behind it: `0.1.12` and `0.1.12-web` are the same commit. After a merge that changes only `Web/` there is no Android build with that number.
 - **Go back to an older version:** Railway, `quick-trick-web`, Deployments, the menu of the older one, Rollback. The next merge puts the newest online again.
 - **Update the CLI:** version and checksum are both in `release.yml`; GitHub shows the checksum beside the file in the release.
-- Cost: 0.05 USD per GB of traffic (Railway, 2026-12-28). A first visit loads 16 MB, later ones only what changed.
+- Cost: 0.05 USD per GB of traffic (Railway, 2026-12-28). A first visit loads 16 MB, and so does the first one after each deploy, because every file gets a new date; in between the browser uses its copy.
 
 Setup, once (the service is in the same Railway project as the server):
 
