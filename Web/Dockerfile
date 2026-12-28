@@ -1,4 +1,4 @@
-# The web version (#83): nginx and the files of a Unity web build. web.yml puts the build into the folder "site" beside this file.
+# The web version (#83): nginx and the files of a Unity web build. release.yml puts the build into the folder "site" beside this file.
 FROM nginx:1.30.9-alpine
 # The image fills in ${PORT} when it starts. Railway sets it.
 ENV PORT=8080

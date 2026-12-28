@@ -1,39 +1,71 @@
 name: Release
 
-# Builds the signed Android app bundle and uploads it to Google Play's internal testing track.
+# Releases a merge twice, side by side and independent of each other:
+# test - check - build - upload: the signed Android app bundle, to Google Play's internal testing track
+# test - web - deploy:           the web version, to https://play.quicktrick.bifigames.dev
 # Setup, secrets and the first manual upload: docs/release.md
 on:
   push:
     branches: [main]
-    paths: [Unity/**, Game.Core/**, .github/workflows/release.yml]
+    paths: [Unity/**, Game.Core/**, Web/**, .github/workflows/release.yml]
   workflow_dispatch:
 
-# One release at a time, in order: Play refuses a version code lower than the last one.
+# One release at a time, in order: Play refuses a version code lower than the last one. All wait: by default a newer run
+# replaces the waiting one, and if the newer one changes only Web/, nobody would build the app for the older.
 concurrency:
   group: release-${{ github.ref }}
+  queue: max
 
 permissions:
   contents: read
 
 env:
   PACKAGE: dev.bifigames.quicktrick
+  SITE: https://play.quicktrick.bifigames.dev
 
 jobs:
-  # Everything that can fail in seconds, before the long build. The Unity sign-in is not here: it needs
-  # Unity's image, so it fails about four minutes into the build.
-  check:
+  # A job without secrets, so that no test package runs next to them.
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      has-play-key: ${{ steps.secrets.outputs.has-play-key }}
+      version: ${{ steps.version.outputs.name }}
+      app: ${{ steps.changed.outputs.app }}
     steps:
-      # The tests come first, so that no test package runs next to the keys the later steps write to disk.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # for the comparison below
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: dotnet test Game.Core.Tests
 
+      # 0.1.0 in the project settings and run 12 become version 0.1.12, on the web 0.1.12-web. GameCI turns it into version code 1012.
+      - id: version
+        run: |
+          echo "name=$(sed -nE 's/^  bundleVersion: ([0-9]+\.[0-9]+).*/\1/p' Unity/ProjectSettings/ProjectSettings.asset).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      # A push that changes only Web/ needs no new app. When in doubt (started by hand, comparison fails) there is one.
+      - id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          app=true
+          if [ -n "$BEFORE" ] && git diff --name-only "$BEFORE" HEAD > "$RUNNER_TEMP/changed"; then
+            grep -qE '^(Unity/|Game\.Core/|\.github/workflows/release\.yml$)' "$RUNNER_TEMP/changed" || app=false
+          fi
+          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
+
+  # Everything that can fail in seconds, before the long build. The Unity sign-in is not here: it needs
+  # Unity's image, so it fails about four minutes into the build.
+  check:
+    needs: test
+    if: needs.test.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      has-play-key: ${{ steps.secrets.outputs.has-play-key }}
+    steps:
       - name: Check that the secrets are set
         id: secrets
         env:
@@ -73,20 +105,13 @@ jobs:
           curl -sS --fail-with-body -X DELETE -H "Authorization: Bearer $token" "$edits/$(jq -r .id edit.json)" || echo "::warning::The test edit was not deleted; it expires by itself"
 
   build:
-    needs: check
+    needs: [test, check]
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    outputs:
-      version: ${{ steps.version.outputs.name }}
     steps:
       - uses: actions/checkout@v7
         with:
           lfs: true
-
-      # 0.1.0 in the project settings and run 12 become version 0.1.12. GameCI turns that into version code 1012.
-      - id: version
-        run: |
-          echo "name=$(sed -nE 's/^  bundleVersion: ([0-9]+\.[0-9]+).*/\1/p' Unity/ProjectSettings/ProjectSettings.asset).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       # All of Library, with Bee, which holds the compiled scripts and the IL2CPP output. That is safe because
       # Unity never gets the keystore: it would write the password into Bee in plain text, and in a public
@@ -108,7 +133,7 @@ jobs:
           targetPlatform: Android
           buildName: quicktrick
           versioning: Custom
-          version: ${{ steps.version.outputs.name }}
+          version: ${{ needs.test.outputs.version }}
           androidExportType: androidAppBundle
 
       # Fails the job, and a failed job saves no cache. Runs before the keystore is on this machine.
@@ -151,14 +176,14 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: quicktrick-${{ steps.version.outputs.name }}
+          name: quicktrick-${{ needs.test.outputs.version }}
           path: build/Android/quicktrick.aab
           if-no-files-found: error
           retention-days: 14
 
   # A job of its own, so that "Re-run failed jobs" repeats only the upload. Testers only get what is on main.
   upload:
-    needs: [check, build]
+    needs: [test, check, build]
     if: needs.check.outputs.has-play-key == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -166,7 +191,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: quicktrick-${{ needs.build.outputs.version }}
+          name: quicktrick-${{ needs.test.outputs.version }}
 
       # Release notes: the subject of the merged commit; Play allows 500 characters.
       - run: mkdir whatsnew && git log -1 --format=%s | cut -c1-500 > whatsnew/whatsnew-en-US
@@ -178,7 +203,118 @@ jobs:
           releaseFiles: quicktrick.aab
           track: internal
           # Set by hand: Play kept an old name (0.1.6) on the release although the bundle was 0.1.22.
-          releaseName: ${{ needs.build.outputs.version }}
+          releaseName: ${{ needs.test.outputs.version }}
           # "draft" until Play has reviewed the app once; then set the repository variable to "completed".
           status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
           whatsNewDirectory: whatsnew
+
+  web:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.test.outputs.version }}-web
+    steps:
+      # First what can fail in seconds.
+      - name: Check that the secrets are set
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          HAS_RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN != '' || '' }}
+        run: |
+          for name in UNITY_EMAIL UNITY_PASSWORD HAS_RAILWAY_TOKEN; do
+            [ -n "${!name}" ] || { echo "::error::Secret ${name#HAS_} is not set"; exit 1; }
+          done
+
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+
+      - uses: actions/cache@v6
+        with:
+          path: Unity/Library
+          key: Library-WebGL-${{ hashFiles('Unity/ProjectSettings/ProjectVersion.txt', 'Unity/Packages/packages-lock.json', 'Unity/Assets/**', 'Game.Core/**') }}
+          restore-keys: Library-WebGL-
+
+      # Pinned to a commit like in the Android build.
+      - uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.84
+          projectPath: Unity
+          targetPlatform: WebGL
+          buildName: web
+          versioning: Custom
+          version: ${{ env.VERSION }}
+
+      # Any pull request can read the caches of main. Fails the job, and a failed job saves no cache.
+      - name: Check that the cache holds no password
+        env:
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          code=0
+          sudo grep -rlaF -e "$UNITY_PASSWORD" Unity/Library || code=$?
+          [ "$code" -eq 1 ] # 1 is "not found"; 0 is a match and 2 an unreadable file
+
+      # What Railway will do with the folder, and then what a browser needs to start the game.
+      - name: Try the container
+        run: |
+          cp -r build/WebGL/web Web/site
+          docker build -t web Web
+          docker run -d --name web -e PORT=9000 -p 9000:9000 web
+          trap 'docker logs web' ERR
+          curl -sS --retry 10 --retry-delay 1 --retry-all-errors -f -o index.html http://localhost:9000/
+          grep -qF "\"$VERSION\"" index.html
+          for file in web.data.br web.framework.js.br web.wasm.br; do
+            curl -sSf -D "$file.txt" -o /dev/null "http://localhost:9000/Build/$file"
+            grep -i '^content-' "$file.txt"
+            grep -qi '^content-encoding: br' "$file.txt"
+            grep -qi '^content-length: ' "$file.txt" # or the loading bar stands still
+          done
+          grep -qi '^content-type: application/wasm' web.wasm.br.txt
+          curl -sSf -o /dev/null http://localhost:9000/Build/web.loader.js
+          curl -sSf -o /dev/null http://localhost:9000/manifest.webmanifest
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-${{ env.VERSION }}
+          path: Web
+          if-no-files-found: error
+          retention-days: 14
+
+  # A job of its own, so that "Re-run failed jobs" repeats only the deploy.
+  deploy:
+    needs: [test, web]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.test.outputs.version }}-web
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-${{ env.VERSION }}
+          path: Web
+
+      # The file's checksum is fixed, because it sees the token.
+      - name: Get the Railway CLI
+        run: |
+          curl -sSfL -o railway.tar.gz https://github.com/railwayapp/cli/releases/download/v5.91.2/railway-v5.91.2-x86_64-unknown-linux-musl.tar.gz
+          echo "eac856867cad046f08f02bf6e5ae009cd483fd0fd36a68033d0ec05de97403d9  railway.tar.gz" | sha256sum -c
+          tar -xzf railway.tar.gz railway
+
+      - name: Deploy
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: cd Web && ../railway up --ci --service quick-trick-web --message "$VERSION"
+
+      # "up" ends when the image is built, not when it runs.
+      - name: Wait until it is online
+        run: |
+          for _ in $(seq 60); do
+            curl -sS -m 10 "$SITE/" | grep -qF "\"$VERSION\"" && { echo "$SITE shows $VERSION"; exit 0; }
+            sleep 5
+          done
+          echo "::error::$SITE does not show $VERSION after 5 minutes: see the deployment's log in Railway"; exit 1

@@ -2,7 +2,7 @@
 
 Every merge to `main` that changes the game builds a signed app bundle (AAB) and uploads it to Google Play's **internal testing** track (`.github/workflows/release.yml`). Testers get it as a normal Play Store update. The track takes up to 100 testers.
 
-The workflow has three jobs: `check` (secrets, keystore password, access to Play, the tests of `Game.Core`; about a minute), `build` (8 to 12 minutes; about 20 the first time, when there is no cache yet) and `upload`. If only `upload` failed, "Re-run failed jobs" repeats it without a new build.
+After the job `test` (the tests of `Game.Core`), Android has three jobs: `check` (secrets, keystore password, access to Play), `build` (8 to 12 minutes; about 20 the first time, when there is no cache yet) and `upload`. If only `upload` failed, "Re-run failed jobs" repeats it without a new build.
 
 Unity never gets the upload keystore. It builds a bundle signed with its debug key, and a step of the workflow replaces that signature with the upload key's (`jarsigner`), then fails unless the bundle's only signer has the keystore's fingerprint. The reason is the cache: Unity writes the password of a keystore it signs with into `Library/Bee`, and in a public repository any pull request can read the caches of `main`. `Library/Bee` holds the compiled scripts and the IL2CPP output, so with it in the cache a release compiles only what changed. Measured on 2026-12-25: Unity's own part of the build fell from 10 to 14 minutes to 2 to 3. What remains is mostly pulling Unity's Docker image (9 GB, 3 to 6 minutes), which a cache cannot shorten: unpacking it is the slow part.
 
@@ -10,13 +10,13 @@ Checked against the documentation of Google Play, GameCI and `r0adkll/upload-goo
 
 ## Web version
 
-Every merge to `main` that changes the game or `Web/` also puts the web version online at `https://play.quicktrick.bifigames.dev` (`.github/workflows/web.yml`), beside the Android release and independent of it. So the web version can have newer rules than the app that is published in Play.
+Every merge to `main` that changes the game or `Web/` also puts the web version online at `https://play.quicktrick.bifigames.dev`. The same workflow does it, beside the Android release: if one side fails, the other still goes out. So the web version can have newer rules than the app that is published in Play.
 
-- **`build`** runs the tests of `Game.Core`, builds with GameCI and tries the result in the container Railway will run (`Web/Dockerfile`: nginx and the files). **`deploy`** uploads the folder `Web` with the Railway CLI (`railway up`) and waits until the address shows the new version. "Re-run failed jobs" repeats only what failed.
+- **`web`** builds with GameCI and tries the result in the container Railway will run (`Web/Dockerfile`: nginx and the files). **`deploy`** uploads the folder `Web` with the Railway CLI (`railway up`) and waits until the address shows the new version. "Re-run failed jobs" repeats only what failed.
 - Railway does not build the game, because it has no Unity. The service is not connected to the repository.
-- The version is like `0.1.12-web`. The workflow counts its own runs, so the number says nothing about the Android build with the same one.
+- The version is the Android build's with `-web` behind it: `0.1.12` and `0.1.12-web` are the same commit. After a merge that changes only `Web/` there is no Android build with that number.
 - **Go back to an older version:** Railway, `quick-trick-web`, Deployments, the menu of the older one, Rollback. The next merge puts the newest online again.
-- **Update the CLI:** version and checksum are both in `web.yml`; GitHub shows the checksum beside the file in the release.
+- **Update the CLI:** version and checksum are both in `release.yml`; GitHub shows the checksum beside the file in the release.
 - Cost: 0.05 USD per GB of traffic (Railway, 2026-12-28). A first visit loads 16 MB, later ones only what changed.
 
 Setup, once (the service is in the same Railway project as the server):
