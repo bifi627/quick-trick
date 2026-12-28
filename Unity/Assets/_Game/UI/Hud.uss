@@ -8,6 +8,7 @@ Label { color: white; -unity-font-style: bold; -unity-text-outline-width: 1px; -
 .plate { background-image: url("Wood/Plate.png"); -unity-slice-left: 80; -unity-slice-right: 76; -unity-slice-top: 50; -unity-slice-bottom: 36; }
 /* The picture is 112 wide, the area that takes the touch 148. */
 #pause { position: absolute; left: 12px; top: 69px; width: 148px; height: 148px; margin: 0; background-color: rgba(0, 0, 0, 0); background-size: 112px 118px; background-image: url("Wood/Pause.png"); }
+#pause:active { -unity-background-image-tint-color: rgb(190, 190, 190); }
 #hearts { position: absolute; top: 212px; left: 30px; height: 106px; padding: 32px 21px 0 21px; flex-direction: row; }
 .heart { width: 64px; height: 64px; margin: 0 -1px; background-image: url("Wood/Heart.png"); }
 .heart.lost { background-image: url("Wood/HeartLost.png"); }

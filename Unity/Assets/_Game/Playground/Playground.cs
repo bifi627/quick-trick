@@ -169,9 +169,9 @@ public sealed class Playground : MonoBehaviour
         renderThread = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Render Thread Frame Time", 30);
         graphicsChip = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GPU Frame Time", 30);
 
-        // The menu stands where the game has its numbers. The word for each landing stays.
+        // The menu stands where the game has its numbers. The sign for each landing stays, and coins and light still need the places of the numbers.
         VisualElement game = FindAnyObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement;
-        foreach (string name in new[] { "hearts", "numbers", "pause", "speed-open", "speed-menu" }) game.Q(name).style.display = DisplayStyle.None;
+        foreach (string name in new[] { "hearts", "numbers", "pause", "speed-open", "speed-menu" }) game.Q(name).style.visibility = Visibility.Hidden;
         pauseScreen = game.Q("pause-screen");
         combo = game.Q("combo");
         boost = game.Q("boost");

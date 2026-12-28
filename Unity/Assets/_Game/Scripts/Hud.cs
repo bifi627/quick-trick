@@ -245,8 +245,8 @@ public sealed class Hud : MonoBehaviour
                 bonusLeft = bonusSeconds;
                 BumpCoin();
                 break;
-            case EventType.Sloppy: Land("pop-sloppy", sign.Points, "bad"); break;
-            case EventType.Bail: Land("pop-bail", sign.Points, "bad"); BreakHeart(); break;
+            case EventType.Sloppy: Lose("pop-sloppy"); break;
+            case EventType.Bail: Lose("pop-bail"); BreakHeart(); break;
             case EventType.Crash: BreakHeart(); break;
         }
     }
@@ -260,6 +260,13 @@ public sealed class Hud : MonoBehaviour
         hearts[shownRun.Hearts].Add(halves);
         halves.schedule.Execute(() => halves.AddToClassList("fall")).ExecuteLater(20); // a transition needs a frame before it
         halves.schedule.Execute(halves.RemoveFromHierarchy).ExecuteLater(900);
+    }
+
+    private void Lose(string word)
+    {
+        string lost = comboLeft > 0 || sign.Breaking ? "0" : sign.Points; // the sign can still show the landing before, if the trick began just now
+        Pay();
+        Land(word, lost, "bad");
     }
 
     private void Land(string word, string points, string tone)

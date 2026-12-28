@@ -65,6 +65,23 @@ public sealed class SignTests
     }
 
     [UnityTest]
+    public IEnumerator A_bail_of_a_trick_from_the_last_moment_does_not_strike_the_landing_before()
+    {
+        yield return Play(Ramp(20), Ramp(52));
+        yield return Until(RiderState.Air);
+        runner.Sim.QueueTrick(Trick.Grab);
+        yield return Until(RiderState.Ground);
+        int paid = 0;
+        Object.FindAnyObjectByType<Hud>().Paid += e => paid += e.Score;
+        yield return Until(RiderState.Air);
+        while (runner.Sim.AirTotal - runner.Sim.AirElapsed > 1.0 / 60) yield return new WaitForEndOfFrame();
+        runner.Sim.QueueTrick(Trick.Flip);
+        yield return new WaitForEndOfFrame();
+        Assert.That(runner.Sim.State, Is.EqualTo(RiderState.Ground), "the sign had no frame to show the flip");
+        Assert.That((Word, Points, paid), Is.EqualTo(("BAIL", "0", 100)));
+    }
+
+    [UnityTest]
     public IEnumerator A_perfect_take_off_shows_its_badge_which_makes_room_for_the_sign([Values(true, false)] bool perfect)
     {
         yield return Play(new TrackObject(ObjectType.Ramp, perfect ? 0 : 0.17, 20, 0.19, air: 1.4));

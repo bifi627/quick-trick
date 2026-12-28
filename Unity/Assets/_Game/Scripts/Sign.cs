@@ -25,7 +25,7 @@ public sealed class Sign
     /// <summary>A piece is on its way.</summary>
     public bool Breaking => age >= 0f;
 
-    public string Points { get; private set; } = "";
+    public string Points { get; private set; }
 
     public Sign(VisualElement root)
     {
@@ -155,6 +155,7 @@ public sealed class Sign
     public void Hide()
     {
         age = -1f;
+        Points = "0";
         signs[0].style.visibility = Visibility.Hidden;
         cut.style.display = DisplayStyle.None;
     }
