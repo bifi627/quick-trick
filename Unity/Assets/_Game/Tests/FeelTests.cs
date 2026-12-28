@@ -10,7 +10,11 @@ using UnityEngine.TestTools;
 public sealed class FeelTests
 {
     [TearDown]
-    public void RestoreTime() => Time.captureDeltaTime = 0f;
+    public void Restore()
+    {
+        Time.captureDeltaTime = 0f;
+        SoundView.Filters = true;
+    }
 
     [UnityTest]
     public IEnumerator A_jump_widens_the_view_the_tone_warns_and_a_bail_slows_time_for_a_moment()
@@ -61,8 +65,9 @@ public sealed class FeelTests
     }
 
     [UnityTest]
-    public IEnumerator Wind_and_hiss_sound_during_a_run_and_not_in_the_menu()
+    public IEnumerator Wind_and_hiss_sound_during_a_run_and_not_in_the_menu([Values(true, false)] bool filters) // false: as in a browser
     {
+        SoundView.Filters = filters;
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         Time.captureDeltaTime = 1f / 60f;
         var runner = Object.FindAnyObjectByType<GameRunner>();
@@ -75,6 +80,8 @@ public sealed class FeelTests
         for (int i = 0; i < 60; i++) yield return new WaitForEndOfFrame();
         Assert.That(wind.volume, Is.GreaterThan(0f));
         Assert.That(hiss.volume, Is.GreaterThan(0f));
+        Assert.That(wind.GetComponent<AudioLowPassFilter>() != null, Is.EqualTo(filters));
+        Assert.That(wind.pitch, filters ? Is.EqualTo(1f) : Is.GreaterThan(1.5f), "without a filter the pitch rises with the speed");
 
         runner.Paused = true; // as ABORT RUN does: time stands still, and the feeling of speed with it
         yield return new WaitForEndOfFrame();

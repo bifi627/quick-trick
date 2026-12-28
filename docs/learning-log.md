@@ -149,3 +149,4 @@ Terms met while building the game: what they mean, and the nearest thing from we
 | Web template | The HTML page Unity puts around the canvas. Names in triple braces are filled in by the build. | `index.html` in Vite |
 | `.jslib` | JavaScript that is linked into the web build, so that C# can call it like a native function (`DllImport`). Texts arrive as a pointer into the game's memory. | JS interop in Blazor |
 | JSPI | Lets WebAssembly wait for a JavaScript promise. Unity 6000.7 uses it and forgets the touch events, so touching stopped the game; the setting that switches it on is off. | `await` across the border between two languages |
+| Low-pass filter | Lets the low part of a sound through and takes away what is above its edge (cutoff). Moving the edge up makes wind out of plain noise. Unity has one as a component, but not in the browser. | `BiquadFilterNode` in Web Audio |
