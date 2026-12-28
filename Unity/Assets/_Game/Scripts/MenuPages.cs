@@ -18,7 +18,7 @@ public sealed class MenuPages : MonoBehaviour
 
     private enum Page { Landing, Warning, Endless, Quests }
 
-    private VisualElement hud, landing, warning, mode, questPage, questList, corner, board;
+    private VisualElement root, hud, landing, warning, mode, questPage, questList, corner, board;
     private Button endless, quests, modeBack, questsBack, warningBack, warningPlay, warningSkip, play, ranked, practice, home;
     private Label note, questsNote;
     private Button sure; // the skip button that was tapped once
@@ -26,7 +26,7 @@ public sealed class MenuPages : MonoBehaviour
 
     private void OnEnable()
     {
-        VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+        root = GetComponent<UIDocument>().rootVisualElement;
         hud = root.Q("hud");
         landing = root.Q("landing");
         warning = root.Q("warning");
@@ -98,6 +98,9 @@ public sealed class MenuPages : MonoBehaviour
         mode.EnableInClassList("show", waiting && page == Page.Endless);
         questPage.EnableInClassList("show", waiting && page == Page.Quests);
         rider.FacesCamera = waiting && page == Page.Landing;
+        bool named = GetComponent<NamePrompt>().Shown;
+        root.EnableInClassList("named", named);
+        root.EnableInClassList("covered", named || GetComponent<SettingsPanel>().Shown || GetComponent<BoardScreen>().Shown);
         corner.EnableInClassList("show", waiting || over);
         corner.SetEnabled(waiting || runner.CanRestart); // a late steering tap must not open anything
         board.EnableInClassList("hide", waiting ? page != Page.Endless : runner.Challenge != null); // only endless has one
@@ -108,6 +111,7 @@ public sealed class MenuPages : MonoBehaviour
         ranked.EnableInClassList("chosen", runner.NextIsRanked);
         practice.EnableInClassList("chosen", !runner.NextIsRanked);
         note.Say(canRank ? null : runner.NextRunNotice);
+        note.EnableInClassList("hide", note.text == "");
     }
 
     /// <summary>Leaves the run: an endless one for its page, a challenge for the Quests page, or for the landing page if it was not started there.</summary>
@@ -153,8 +157,9 @@ public sealed class MenuPages : MonoBehaviour
     private static void Mark(VisualElement line, ProgressState state)
     {
         if (state == ProgressState.Open) return;
-        line.AddToClassList("mark");
         line.AddToClassList("i-" + state.ToString().ToLowerInvariant());
+        if (line is Button) line.Add(Hud.Icon("mark")); // shows the icon of the line, whose background is the board
+        else line.AddToClassList("mark");
     }
 
     private void PlayTutorial()

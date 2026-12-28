@@ -112,12 +112,15 @@ public sealed class MenuTests
         yield return Press("settings-open");
         yield return Press("change-name");
         Assert.That(Shown("name-prompt") && Shown("settings"));
+        Assert.That((Seen("name-prompt"), Seen("settings"), Seen("mode")), Is.EqualTo((true, false, false)), "nothing shows behind it");
         yield return Back();
         Assert.That(!Shown("name-prompt") && Shown("settings"), "back from the name");
+        Assert.That((Seen("settings"), Seen("mode")), Is.EqualTo((true, false)));
         yield return Back();
         Assert.That(!Shown("settings") && Shown("mode"), "back from the settings");
+        Assert.That(Seen("mode") && Seen("corner"));
         yield return Press("board-open");
-        Assert.That(Shown("board"));
+        Assert.That((Shown("board"), Seen("mode")), Is.EqualTo((true, false)));
         yield return Back();
         Assert.That(!Shown("board") && Shown("mode"), "back from the list");
 
@@ -159,7 +162,11 @@ public sealed class MenuTests
             ("settings-open pause-settings", "Cog"), ("settings-close board-close mode-back quests-back warning-back", "Back"),
         })
             foreach (string button in buttons.Split(' '))
-                Assert.That((ui.Q<Button>(button).resolvedStyle.backgroundImage.texture?.name, ui.Q<Button>(button).text), Is.EqualTo((icon, "")), button);
+            {
+                for (VisualElement part = ui.Q(button); part != null; part = part.parent) part.style.display = DisplayStyle.Flex; // most of them are on hidden pages
+                yield return null;
+                Assert.That(Look(button), Is.EqualTo($"[{icon}]"), button);
+            }
         yield return Press("endless");
         yield return Press("settings-open");
         string sound = Look("sound"), vibration = Look("vibration");
@@ -1198,18 +1205,20 @@ public sealed class MenuTests
     /// <summary>What a player sees of an element: its images as [file name] and its texts, in order. Empty if it is hidden.</summary>
     private string Look(string name) => Look(ui.Q(name));
 
-    /// <summary>Texts and pictures as the player sees them, without the board behind each goal.</summary>
+    /// <summary>Texts and pictures as the player sees them, without the boards behind them.</summary>
     private static string Look(VisualElement element) => string.Join(" ", Parts(element));
 
     private static IEnumerable<string> Parts(VisualElement element)
     {
         if (element.resolvedStyle.display == DisplayStyle.None) yield break;
         if (element is TextElement { text: { Length: > 0 } text }) yield return text;
-        if (element.resolvedStyle.backgroundImage.texture is Texture2D image && image.name != "Goal") yield return $"[{image.name}]";
+        if (element.resolvedStyle.backgroundImage.texture is Texture2D image && image.name != "Goal" && !image.name.StartsWith("Board")) yield return $"[{image.name}]";
         foreach (string part in element.Children().SelectMany(Parts)) yield return part;
     }
 
     private bool Shown(string name) => ui.Q(name).ClassListContains("show");
+
+    private bool Seen(string name) => !Hidden(ui.Q(name)) && ui.Q(name).resolvedStyle.visibility == Visibility.Visible;
 
     private static bool Hidden(VisualElement element) => element != null && (element.resolvedStyle.display == DisplayStyle.None || Hidden(element.parent));
 
