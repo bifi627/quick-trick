@@ -132,7 +132,8 @@ public sealed class GameRunner : MonoBehaviour
     private void Awake()
     {
         // Android renders at 30 fps unless told otherwise (checked: Application.targetFrameRate, Unity 6000.6 docs).
-        Application.targetFrameRate = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
+        // A browser sets the pace itself: a number would hold the game at 60 fps there (manual, "Web performance considerations", and measured).
+        if (Application.platform != RuntimePlatform.WebGLPlayer) Application.targetFrameRate = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
 
         ShowWaiting();
     }
@@ -160,8 +161,8 @@ public sealed class GameRunner : MonoBehaviour
     private void OnEnable()
     {
         EnhancedTouchSupport.Enable();
-        // No touchscreen (editor, Windows build): the mouse acts as a finger.
-        simulatedTouch = Touchscreen.current == null;
+        // No touchscreen (editor, Windows build): the mouse acts as a finger. In a browser always, because a laptop can have both.
+        simulatedTouch = Touchscreen.current == null || Application.platform == RuntimePlatform.WebGLPlayer;
         if (simulatedTouch) TouchSimulation.Enable();
     }
 

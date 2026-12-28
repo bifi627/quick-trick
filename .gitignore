@@ -4,6 +4,8 @@
 /Unity/[Oo]bj/
 /Unity/[Bb]uild/
 /Unity/[Bb]uilds/
+# Left behind by a web build
+/Unity/Data/
 /Unity/[Ll]ogs/
 /Unity/[Uu]ser[Ss]ettings/
 /Unity/[Mm]emoryCaptures/

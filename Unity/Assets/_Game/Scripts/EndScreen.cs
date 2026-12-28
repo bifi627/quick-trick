@@ -169,8 +169,7 @@ public sealed class EndScreen : MonoBehaviour
 
     private void ShareRuns()
     {
-        Share.Text(RunLog.Summary());
-        if (Application.platform == RuntimePlatform.Android) return;
+        if (Share.Text(RunLog.Summary())) return;
         share.EnableInClassList("i-share", false); // copied: nothing else shows it
         share.EnableInClassList("i-check", true);
     }

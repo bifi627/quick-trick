@@ -53,6 +53,12 @@ public sealed class PauseScreen : MonoBehaviour
         if (away) Pause();
     }
 
+    // A browser sends only this one, when the player goes to another tab or window. Its keyboard does no harm: no text is typed during a run.
+    private void OnApplicationFocus(bool here)
+    {
+        if (!here && Application.platform == RuntimePlatform.WebGLPlayer) Pause();
+    }
+
     private void Update()
     {
         if (runsAt == 0f) return;

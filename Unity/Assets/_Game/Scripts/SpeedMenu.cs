@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 /// <summary>
 /// A test menu to try the speed effects on the phone: one button per effect that steps through its strengths, and the speed a run starts at.
 /// The run stands still while it is open. Seven quick taps on the version in the settings show or hide its button, and the phone
-/// remembers that; until then it is hidden in copies installed from a store. The settings are not remembered after the app closes.
+/// remembers that; until then it is hidden in the web version and in copies installed from a store. The settings are not remembered after the app closes.
 /// </summary>
 [RequireComponent(typeof(UIDocument), typeof(NamePrompt))]
 public sealed class SpeedMenu : MonoBehaviour
@@ -68,7 +68,7 @@ public sealed class SpeedMenu : MonoBehaviour
 
     private static bool Available
     {
-        get => PlayerPrefs.GetInt(ShownKey, Application.installMode == ApplicationInstallMode.Store ? 0 : 1) == 1;
+        get => PlayerPrefs.GetInt(ShownKey, Application.installMode == ApplicationInstallMode.Store || Application.platform == RuntimePlatform.WebGLPlayer ? 0 : 1) == 1;
         set { PlayerPrefs.SetInt(ShownKey, value ? 1 : 0); PlayerPrefs.Save(); }
     }
 

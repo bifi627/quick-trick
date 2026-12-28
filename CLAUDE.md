@@ -41,6 +41,7 @@ Dennis wants to come out of this understanding game development, not only owning
 - **Android first.** iOS comes later through a cloud build service, since there is no Mac.
 - **Tune by data, not by taste.** Numbers live in configuration, not scattered through code. When a balance number changes, run the simulated player groups and compare with the baseline.
 - **Verify version-specific facts.** Unity, its packages, GameCI and the store rules change often. Check the current documentation before relying on memory for versions, licence steps, package names or API details, and say what you checked.
+- **Tests make no sound.** Dennis works on the same computer. Start every test browser with `--mute-audio`, headless ones and those of a review too, and the emulator with `-no-audio`. The Play Mode tests mute the editor themselves.
 - **Do not port the prototype feature for feature.** It is a reference for rules and feel. `docs/milestone-1.md` says what comes over now and what waits.
 - Numbers in the rules spec are placeholders that produced a fun prototype. They are a starting point, not a balance.
 
