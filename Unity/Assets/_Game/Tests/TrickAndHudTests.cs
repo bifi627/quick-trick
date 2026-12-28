@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using System.Linq;
 using Game.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -92,7 +93,7 @@ public sealed class TrickAndHudTests
 
         while (runner.Sim.State == RiderState.Air) yield return null;
         yield return null; // the HUD draws the landing in this frame's LateUpdate
-        Assert.That(ui.Q<Label>("popup").text, Is.EqualTo("CLEAN +100"));
+        Assert.That((ui.Q<Label>(className: "sign-word").text, ui.Q<Label>(className: "sign-points").text), Is.EqualTo(("CLEAN", "+100")));
         Assert.That(ui.Q<Label>("multiplier").text, Is.EqualTo("x2"));
         Assert.That(body.localRotation, Is.EqualTo(Quaternion.identity), "back upright after landing");
 
@@ -115,10 +116,10 @@ public sealed class TrickAndHudTests
         yield return null;
         Assert.That(ui.Q("over").ClassListContains("show"), "game over screen is up");
         Assert.That(ui.Q<Label>("final-score").text, Is.EqualTo(((long)runner.Sim.Score).ToString()));
-        Assert.That(ui.Q<Label>("time").text, Is.EqualTo(System.TimeSpan.FromSeconds(runner.Record.Seconds).ToString(@"m\:ss")));
-        Assert.That(ui.Q<Label>("distance").text, Is.EqualTo(runner.Record.Metres + " m"));
         Assert.That(ui.Q("outcome").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "no new best");
         Assert.That(ui.Q("stats").childCount, Is.GreaterThan(5));
+        string[] stats = ui.Q("stats").Query<Label>().ToList().Select(l => l.text).ToArray();
+        Assert.That(stats, Does.Contain(runner.Record.Metres + " m").And.Contain(runner.Record.Seconds + " s"), "distance and time are only here");
         Assert.That(File.ReadAllLines(logFile), Has.Length.EqualTo(3), "the run was saved, once");
         RunLog.FilePath = logFile; // read it again from disk
         Assert.That(RunLog.Runs, Has.Count.EqualTo(2), "the broken line is skipped");

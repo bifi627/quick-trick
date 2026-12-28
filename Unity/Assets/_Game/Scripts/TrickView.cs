@@ -6,7 +6,7 @@ using EventType = Game.Core.EventType;
 using Random = UnityEngine.Random;
 
 /// <summary>
-/// What tricks and coins do with light: a trail from both ends of the board while a trick runs, a pulse of light from the rider to the score when a landing pays,
+/// What tricks and coins do with light: a trail from both ends of the board while a trick runs, a pulse of light that carries the points of a landing to the score,
 /// a short band of light over the rider for a coin. The trail grows with each step of the multiplier; at the highest the board blazes and stars twinkle around it.
 /// Cosmetic only: the rules never see any of it.
 /// </summary>
@@ -30,15 +30,14 @@ public sealed class TrickView : MonoBehaviour
     [SerializeField] private float coinSeconds = 0.2f, pulseSeconds = 0.4f;
     [Tooltip("Stars in a second at the highest multiplier in the air, and how much stronger stars and halo are on the ground, where snow hides part of the board.")]
     [SerializeField] private float starRate = 55f, onGround = 1.6f;
-    [Tooltip("Where the score is: shares of the picture from the left and from below, and metres from the camera.")]
-    [SerializeField] private Vector3 score = new Vector3(0.5f, 0.93f, 5f);
 
+    private const float Depth = 5f;         // metres from the camera to the pulse
     private const float Along = 0.75f;      // share of the rider's speed that the trail keeps, or it would be behind the camera at once
     private const float BoardEnd = 0.72f;   // metres from the board's middle
 
     private struct Point { public Vector3 Nose, Tail; public float Age; public Color Colour; public bool First; }
     private struct Star { public Vector3 At, Speed; public float Age, Life, Size; public Color Colour; }
-    private struct Pulse { public Vector3 From; public float Age; public Color Colour; public float Size; }
+    private struct Pulse { public Vector3 From; public float Age; public Color Colour; public float Size; public int Points; }
 
     private readonly List<Point> points = new List<Point>();
     private readonly List<Pulse> pulses = new List<Pulse>();
@@ -82,8 +81,7 @@ public sealed class TrickView : MonoBehaviour
         bool peak = step >= runner.Config.MultMax;
 
         foreach (GameEvent e in sim.Events)
-            if (e.Type == EventType.Land && e.Score > 0) Send(Steps[Mathf.Min(e.Multiplier, Steps.Length) - 1], Mathf.Min(1f + 0.2f * e.Count, 1.8f)); // the landing has raised the multiplier already
-            else if (e.Type == EventType.Coin && coinLeft <= 0f) coinLeft = coinSeconds; // in a line of coins each band reaches the head
+            if (e.Type == EventType.Coin && coinLeft <= 0f) coinLeft = coinSeconds; // in a line of coins each band reaches the head
 
         corners.Clear();
         across.Clear();
@@ -146,8 +144,18 @@ public sealed class TrickView : MonoBehaviour
         }
     }
 
-    private void Send(Color colour, float size) =>
-        pulses.Add(new Pulse { From = Camera.main.WorldToViewportPoint(rider.transform.position + Vector3.up), Colour = colour, Size = size });
+    private void OnEnable() => hud.Paid += Send;
+    private void OnDisable() => hud.Paid -= Send;
+
+    private void Send(GameEvent landing) => pulses.Add(new Pulse
+    {
+        From = At(hud.ComboAt),
+        Colour = Steps[Mathf.Min(landing.Multiplier, Steps.Length) - 1], // the one that was paid: the landing has raised it already
+        Size = Mathf.Min(1f + 0.2f * landing.Count, 1.8f),
+        Points = landing.Score,
+    });
+
+    private static Vector3 At(Vector2 place) => new Vector3(place.x, place.y, Depth);
 
     /// <summary>Stars with four points that twinkle around the board and stay behind it.</summary>
     private void Sparkle(float rate, float spread)
@@ -205,7 +213,7 @@ public sealed class TrickView : MonoBehaviour
         }
     }
 
-    /// <summary>A soft drop of light with a tail. Its way is in the picture and not in the world, however fast the ride is, and beside the track ahead, as that of the coins.</summary>
+    /// <summary>A soft drop of light with a tail. Its way is in the picture and not in the world, however fast the ride is, and at the right edge of it, as that of the coins.</summary>
     private void DrawPulse(int i)
     {
         Pulse one = pulses[i];
@@ -215,16 +223,16 @@ public sealed class TrickView : MonoBehaviour
         if (t >= 1f)
         {
             pulses.RemoveAt(i);
-            hud.BumpScore();
+            hud.Arrive(one.Points);
             return;
         }
         Camera cam = Camera.main;
         const int Pieces = 14;
         const float Tail = 0.4f; // share of the way
+        Vector3 score = At(hud.ScoreAt), bend = new Vector3(1f, 0.7f, Depth);
         Vector3 Way(float at)
         {
             at = Mathf.Clamp01(at);
-            var bend = new Vector3(one.From.x < 0.5f ? 0f : 1f, 0.55f, score.z);
             return cam.ViewportToWorldPoint(Vector3.Lerp(Vector3.Lerp(one.From, bend, at), Vector3.Lerp(bend, score, at), at));
         }
         for (int k = 0; k <= Pieces; k++)

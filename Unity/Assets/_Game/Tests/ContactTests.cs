@@ -134,7 +134,7 @@ public sealed class ContactTests
                 last = rider.position.y;
             }
             Assert.That(runner.Record.Jumps, Is.EqualTo(launches));
-            Assert.That(Object.FindAnyObjectByType<UIDocument>().rootVisualElement.Q<Label>("popup").text, Does.StartWith("CLEAN +"), "not hidden by the second launch");
+            Assert.That(Object.FindAnyObjectByType<UIDocument>().rootVisualElement.Q<Label>(className: "sign-word").text, Is.EqualTo("CLEAN"), "not hidden by the second launch");
         }
     }
 

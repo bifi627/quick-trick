@@ -35,6 +35,10 @@ public sealed class PlaygroundTests
         Assert.That(Shown("Light and sky"), Is.EqualTo(new[] { "Day" }));
         Assert.That(Named("Smooth edges").text, Is.EqualTo("Smooth edges: 4x"), "read from the game's own settings");
 
+        Hud hud = Object.FindAnyObjectByType<Hud>();
+        Assert.That(hud.GetComponent<UIDocument>().rootVisualElement.Q("score").resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
+        Assert.That(hud.ScoreAt.x > 0.5f && hud.CoinAt.x > 0.5f, "coins and light fly to the right, as in the game");
+
         Press(Named("Forest"));
         Press(Named("Fog"));
         Assert.That(Shown("Forest"), Is.EqualTo(new[] { "some trees", "some trees", "some trees", "some trees" }));
@@ -110,7 +114,7 @@ public sealed class PlaygroundTests
         runner.StartRun();
         yield return null;
         Assert.That(runner.Counts && Time.timeScale == 1f, "and a run counts again");
-        Assert.That(Object.FindAnyObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement.Q("score").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+        Assert.That(Object.FindAnyObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement.Q("score").resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
     }
 
     [UnityTest]

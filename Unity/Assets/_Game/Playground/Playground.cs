@@ -123,7 +123,7 @@ public sealed class Playground : MonoBehaviour
     private double start; // metres on the track where the rules' ride began
     private double aside; // -1 to 1: where the rider was held. A rail on the way to another place would pull them to it
     private float yaw, pitch = 15f, distance = 9f; // of the camera while looking around
-    private VisualElement menu, popup; // popup: the game's word for a landing
+    private VisualElement menu, combo, boost; // the game's signs beside the rider
     private VisualElement pauseScreen; // the game's, which opens with the back gesture
     private int finger = -1;
     private int counted;
@@ -169,11 +169,13 @@ public sealed class Playground : MonoBehaviour
         renderThread = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Render Thread Frame Time", 30);
         graphicsChip = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GPU Frame Time", 30);
 
-        // The menu stands where the game has its numbers. The word for each landing stays.
+        // The menu stands where the game has its numbers. The sign for each landing stays, and coins and light still need the places of the numbers.
         VisualElement game = FindAnyObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement;
-        foreach (string name in new[] { "hearts", "score", "numbers", "pause", "speed-open", "speed-menu" }) game.Q(name).style.display = DisplayStyle.None;
+        foreach (string name in new[] { "hearts", "pause", "speed-open", "speed-menu" }) game.Q(name).style.display = DisplayStyle.None;
+        game.Q("numbers").style.visibility = Visibility.Hidden;
         pauseScreen = game.Q("pause-screen");
-        popup = game.Q("popup");
+        combo = game.Q("combo");
+        boost = game.Q("boost");
 
         VisualElement root = GetComponent<UIDocument>().rootVisualElement;
         root.style.fontSize = 34;
@@ -359,7 +361,7 @@ public sealed class Playground : MonoBehaviour
         runner.Paused = !riding;
         AudioListener.pause = !riding; // or a rail's scrape would go on
         brain.enabled = riding;
-        popup.style.visibility = riding ? Visibility.Visible : Visibility.Hidden; // it would stay over the rider
+        combo.style.visibility = boost.style.visibility = riding ? Visibility.Visible : Visibility.Hidden; // they would stay over the rider
         ridePanel.style.display = riding ? DisplayStyle.Flex : DisplayStyle.None;
         lookPanel.style.display = riding ? DisplayStyle.None : DisplayStyle.Flex;
         mode.text = riding ? "Stop and look around" : "Ride";

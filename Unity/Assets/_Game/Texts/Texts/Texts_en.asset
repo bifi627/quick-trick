@@ -77,13 +77,10 @@ MonoBehaviour:
   - rid: 8028862082195914890
   - rid: 8028862082195914891
   - rid: 8028862082195914892
-  - rid: 8028862082195914893
   - rid: 8028862082195914894
-  - rid: 8028862082195914895
   - rid: 8028862082195914896
   - rid: 8028862082195914897
   - rid: 8028862082195914898
-  - rid: 8028862082195914899
   - rid: 8028862082195914900
   - rid: 8028862082195914901
   - rid: 8028862082195914902
@@ -549,34 +546,20 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Get to the finish!
-    - rid: 8028862082195914893
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1928065083
-        m_Metadata:
-          m_Items: []
-        m_Value: PERFECT
     - rid: 8028862082195914894
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
         m_KeyId: 1928065084
         m_Metadata:
           m_Items: []
-        m_Value: CLEAN +{0}
-    - rid: 8028862082195914895
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1928065085
-        m_Metadata:
-          m_Items: []
-        m_Value: LINE +{0}
+        m_Value: CLEAN
     - rid: 8028862082195914896
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
         m_KeyId: 1928065086
         m_Metadata:
           m_Items: []
-        m_Value: GRIND +{0}
+        m_Value: GRIND
     - rid: 8028862082195914897
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -591,13 +574,6 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: BAIL
-    - rid: 8028862082195914899
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1928065089
-        m_Metadata:
-          m_Items: []
-        m_Value: CRASH
     - rid: 8028862082195914900
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:

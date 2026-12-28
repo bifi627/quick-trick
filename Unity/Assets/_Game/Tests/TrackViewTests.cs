@@ -66,11 +66,11 @@ public sealed class TrackViewTests
     }
 
     [UnityTest]
-    public IEnumerator A_collected_coin_flies_to_the_score_and_a_missed_one_stays_on_the_track()
+    public IEnumerator A_collected_coin_flies_to_the_coin_of_the_hud_and_a_missed_one_stays_on_the_track()
     {
         yield return Play(new TrackObject(ObjectType.Coin, 0, 20, config.CoinHalf), new TrackObject(ObjectType.Coin, 0.6, 20, config.CoinHalf));
         Time.captureDeltaTime = 1f / 60f;
-        Label score = Object.FindAnyObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement.Q<Label>("score");
+        VisualElement end = Object.FindAnyObjectByType<Hud>().GetComponent<UIDocument>().rootVisualElement.Q("coin");
         Camera cam = Camera.main;
         Renderer[] Flying() => cam.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.name.StartsWith("coin")).ToArray();
         Quaternion before = Visible("coin")[0].transform.rotation;
@@ -88,12 +88,12 @@ public sealed class TrackViewTests
             Assert.That(last.x, Is.InRange(0f, 1f));
             if (last.y > 0.6f && last.y < 0.8f) Assert.That(Mathf.Abs(last.x - 0.5f), Is.GreaterThan(0.12f), "beside the track ahead");
             yield return new WaitForEndOfFrame();
-            bumped |= score.ClassListContains("bump");
+            bumped |= end.ClassListContains("bump");
         }
         Assert.That(frames, Is.InRange(20, 40), "about half a second");
-        Rect box = score.worldBound, all = score.panel.visualTree.worldBound;
-        Assert.That(1f - last.y, Is.InRange(box.yMin / all.height - 0.03f, box.yMax / all.height + 0.03f), "at the height of the score");
-        Assert.That(last.x, Is.EqualTo(0.5f).Within(0.08f));
+        Rect box = end.worldBound, all = end.panel.visualTree.worldBound;
+        Assert.That(1f - last.y, Is.InRange(box.yMin / all.height - 0.03f, box.yMax / all.height + 0.03f), "at its height");
+        Assert.That(last.x, Is.EqualTo(box.center.x / all.width).Within(0.08f));
         Assert.That(bumped);
         Assert.That(diamonds.particleCount, Is.Zero, "and are gone by then");
         Assert.That(runner.Sim.Distance, Is.GreaterThan(20 + config.DespawnBehind), "the rules have dropped the other one");

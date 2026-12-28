@@ -208,13 +208,15 @@ public sealed class TextTests
         yield return Press("endless");
         yield return Fits("endless");
 
-        // The prompts, the goals and the pop-ups, all in one run.
+        // The prompts, the goals and the sign beside the rider, all in one run.
         yield return Press("play");
-        Label line = ui.Q<Label>("prompt-line"), popup = ui.Q<Label>("popup");
-        VisualElement goals = ui.Q("goals");
+        Label line = ui.Q<Label>("prompt-line"), word = ui.Q<Label>(className: "sign-word");
+        VisualElement goals = ui.Q("goals"), combo = ui.Q("combo");
         runner.enabled = false;
         Object.FindAnyObjectByType<Hud>().enabled = false;
-        popup.AddToClassList("show");
+        combo.AddToClassList("show");
+        word.style.visibility = Visibility.Visible;
+        ui.Q<Label>(className: "sign-points").text = "+99999";
         goals.RemoveFromClassList("hide");
         ui.Q("prompt").AddToClassList("show");
         foreach (Challenge challenge in Quests.All.SelectMany(quest => quest.Challenges))
@@ -225,12 +227,12 @@ public sealed class TextTests
             {
                 line.Say(prompt.Text);
                 yield return Fits("run of " + challenge.Id);
-                if (goals.worldBound.Overlaps(popup.worldBound) || goals.worldBound.Overlaps(ui.Q("numbers").worldBound)) cutOff.Add($"goals of {challenge.Id} cover something");
+                if (goals.worldBound.Overlaps(combo.worldBound) || goals.worldBound.Overlaps(ui.Q("numbers").worldBound)) cutOff.Add($"goals of {challenge.Id} cover something");
             }
         }
         foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("pop-")))
         {
-            popup.Say(key, 99999);
+            word.Say(key);
             yield return Fits(key);
         }
         foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("problem-") || key == "no-connection"))
