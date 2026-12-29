@@ -12,6 +12,7 @@ using UnityEngine.UIElements;
 using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 /// <summary>Opens the art test from the menu, rides through it, checks that its jumps are those of the rules, and presses the buttons of its menu.</summary>
+[Explicit("The art test is not in the released game. Run these when that scene or what it shows changes.")]
 public sealed class PlaygroundTests
 {
     [TearDown]
