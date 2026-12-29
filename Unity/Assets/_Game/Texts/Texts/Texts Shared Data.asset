@@ -282,6 +282,36 @@ MonoBehaviour:
     m_Flags: 0
     m_Metadata:
       m_Items: []
+  - m_Id: 1573625176780800
+    m_Key: delete-account
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1573625180975104
+    m_Key: login-delete-note
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1573625180975105
+    m_Key: login-delete-again
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1573625180975106
+    m_Key: login-delete-sure
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1573625180975107
+    m_Key: login-delete-other
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1573625180975108
+    m_Key: login-delete-done
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
   - m_Id: 1928065049
     m_Key: board-loading
     m_Flags: 0

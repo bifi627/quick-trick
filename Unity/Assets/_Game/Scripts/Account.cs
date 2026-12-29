@@ -118,13 +118,14 @@ public sealed class Account
     }
 
     /// <summary>The same with a Google account, which <paramref name="google"/> proves: the ID token from <see cref="GoogleLogin"/>.</summary>
-    public Task<Message> LogInWithGoogle(string google)
+    public Task<Message> LogInWithGoogle(string google) => LogIn(token => AskGoogle(google, token), () => AskGoogle(google, null), null);
+
+    private Task<(long Status, string Body)> AskGoogle(string google, string token)
     {
         string proof = "id_token=" + google + "&providerId=google.com";
         // Firebase refuses an empty idToken, so signing in needs a request without the field.
-        Task<(long, string)> Ask(string token) => http("POST", GoogleUrl, Json,
+        return http("POST", GoogleUrl, Json,
             token == null ? JsonUtility.ToJson(new GoogleRequest { postBody = proof }) : JsonUtility.ToJson(new GoogleLinkRequest { postBody = proof, idToken = token }), null, null);
-        return LogIn(Ask, () => Ask(null), null);
     }
 
     /// <param name="link">Adds the login to the player whose token it gets. With null it creates an account; Google's also signs in to an existing one.</param>
@@ -166,7 +167,7 @@ public sealed class Account
         if (string.IsNullOrEmpty(save?.localId)) return new Message("login-other");
         if (save.isNewUser) // Google creates an account where there is none. It has no save, so it must not replace this one.
         {
-            DeleteAccount(save.idToken);
+            _ = DeleteAccount(save.idToken);
             return new Message("login-google-new");
         }
         if (save.localId == Uid) // this player: the password was changed, or the answer to an earlier linking got lost
@@ -240,7 +241,7 @@ public sealed class Account
         }
         StartOver(new Stored { offered = true });
         if (Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, waitingEmail) == null) return new Message("login-other");
-        if (answer.Status == 200) DeleteAccount(old); // of no use to anybody now
+        if (answer.Status == 200) _ = DeleteAccount(old); // of no use to anybody now
         TakePlayer(answer);
         await Arrive();
         return null;
@@ -254,10 +255,58 @@ public sealed class Account
         await QuestSave.Sync(); // the first call may have joined one that was on its way with older progress
         // What the server does not have yet would be lost. If the sign-in has ended, there is no way to send it.
         if (!refused && (Leaderboard.Current.Unsent || QuestSave.Unsent)) return new Message("no-connection");
+        LeaveNothing();
+        return null;
+    }
+
+    /// <summary>
+    /// Deletes the player with everything the server has of them, the Firebase account, and what this device has saved. Only for a player without a
+    /// login; the others have to log in again. Null if it worked, else what to tell the player, who can simply try again.
+    /// </summary>
+    public async Task<Message> Delete()
+    {
+        var answer = await Send("DELETE", "/v1/player");
+        return await FinishDeletion(answer.Status, idToken);
+    }
+
+    /// <summary>The same with a login. Firebase deletes such an account only right after it signed in (tried on 29 December 2026: refused after six minutes).</summary>
+    public Task<Message> Delete(string email, string password)
+    {
+        email = email.Trim();
+        if (email.Length == 0 || password.Length == 0) return Task.FromResult(new Message("login-incomplete"));
+        return Delete(http("POST", PasswordUrl, Json, JsonUtility.ToJson(new PasswordRequest { email = email, password = password }), null, null));
+    }
+
+    public Task<Message> DeleteWithGoogle(string google) => Delete(AskGoogle(google, null));
+
+    private async Task<Message> Delete(Task<(long Status, string Body)> signIn)
+    {
+        var answer = await signIn;
+        if (answer.Status != 200) return Explain(answer);
+        var login = Parse<SignInAnswer>(answer.Body);
+        if (login == null || login.localId != Uid)
+        {
+            if (login is { isNewUser: true }) _ = DeleteAccount(login.idToken);
+            return new Message("login-delete-other");
+        }
+        // Not through Send: that would use this device's own, older sign-in.
+        return await FinishDeletion((await http("DELETE", ServerUrl + "/v1/player", Json, null, login.idToken, null)).Status, login.idToken);
+    }
+
+    /// <summary>The Firebase account goes last: without it nobody could ask our server again.</summary>
+    private async Task<Message> FinishDeletion(long ours, string token)
+    {
+        if (ours != 204 || (await DeleteAccount(token)).Status != 200) return new Message("no-connection");
+        LeaveNothing();
+        return null;
+    }
+
+    /// <summary>The device is as after the installation.</summary>
+    private void LeaveNothing()
+    {
         StartOver(new Stored());
         RunLog.Clear(); // the next player may be somebody else
         GoogleLogin.Forget();
-        return null;
     }
 
     /// <summary>Has Firebase send a mail with a link to choose a new password. Returns what to tell the player.</summary>
@@ -284,7 +333,7 @@ public sealed class Account
         Leaderboard.Current.Forget();
     }
 
-    private void DeleteAccount(string token) => _ = http("POST", DeleteUrl, Json, JsonUtility.ToJson(new TokenRequest { idToken = token }), null, null);
+    private Task<(long Status, string Body)> DeleteAccount(string token) => http("POST", DeleteUrl, Json, JsonUtility.ToJson(new TokenRequest { idToken = token }), null, null);
 
     /// <summary>The login has an account already. Google's has the second code if somebody linked its address with a password.</summary>
     private static bool Taken((long Status, string Body) answer) => ErrorCode(answer) is "FEDERATED_USER_ID_ALREADY_LINKED" or "EMAIL_EXISTS";

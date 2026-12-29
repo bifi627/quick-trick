@@ -11,7 +11,7 @@ public sealed class SettingsPanel : MonoBehaviour
 
     private VisualElement screen;
     private List<Button> languages; // each named after its code, such as "lang-de"
-    private Button open, sound, vibration, rename, logIn, signOut, close, version;
+    private Button open, sound, vibration, rename, logIn, signOut, delete, close, version;
     private Label address, problem;
     private bool sure; // SIGN OUT was tapped once
 
@@ -25,6 +25,7 @@ public sealed class SettingsPanel : MonoBehaviour
         rename = root.Q<Button>("change-name");
         logIn = root.Q<Button>("settings-login");
         signOut = root.Q<Button>("sign-out");
+        delete = root.Q<Button>("delete-account");
         address = root.Q<Label>("settings-address");
         problem = root.Q<Label>("settings-problem");
         close = root.Q<Button>("settings-close");
@@ -37,6 +38,7 @@ public sealed class SettingsPanel : MonoBehaviour
         rename.clicked += Rename;
         logIn.clicked += LogIn;
         signOut.clicked += SignOut;
+        delete.clicked += Delete;
         close.clicked += Close;
         if (Application.platform == RuntimePlatform.WebGLPlayer) vibration.style.display = DisplayStyle.None; // the game does not vibrate there
         Apply();
@@ -50,6 +52,7 @@ public sealed class SettingsPanel : MonoBehaviour
         rename.clicked -= Rename;
         logIn.clicked -= LogIn;
         signOut.clicked -= SignOut;
+        delete.clicked -= Delete;
         close.clicked -= Close;
     }
 
@@ -64,6 +67,7 @@ public sealed class SettingsPanel : MonoBehaviour
         problem.EnableInClassList("hide", problem.text == "");
         logIn.EnableInClassList("hide", !Account.Current.NeedsLogin);
         signOut.EnableInClassList("hide", address.text == "");
+        delete.EnableInClassList("hide", Account.Current.Uid == null); // the server knows nobody yet
         version.Say("version", Application.version + (player == null ? "" : " - " + player));
     }
 
@@ -85,10 +89,12 @@ public sealed class SettingsPanel : MonoBehaviour
         if (signOut.enabledSelf) screen.RemoveFromClassList("show");
     }
 
-    // The settings stay open under both.
+    // The settings stay open under all three.
     private void Rename() => GetComponent<NamePrompt>().Ask();
 
     private void LogIn() => GetComponent<LoginScreen>().OpenForm();
+
+    private void Delete() => GetComponent<LoginScreen>().OpenDelete();
 
     private async void SignOut()
     {
@@ -99,10 +105,12 @@ public sealed class SettingsPanel : MonoBehaviour
             return;
         }
         signOut.SetEnabled(false);
+        delete.SetEnabled(false);
         close.SetEnabled(false);
         Message answer = await Account.Current.SignOut();
         if (this == null) return; // the scene is gone
         signOut.SetEnabled(true);
+        delete.SetEnabled(true);
         close.SetEnabled(true);
         sure = false;
         signOut.Say("sign-out");

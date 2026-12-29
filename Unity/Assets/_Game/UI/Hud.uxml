@@ -229,6 +229,11 @@
                 </Bindings>
             </ui:Button>
             <ui:Button name="sign-out" />
+            <ui:Button name="delete-account">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="delete-account" />
+                </Bindings>
+            </ui:Button>
             <ui:Label name="settings-problem" class="name-text problem" picking-mode="Ignore" />
             <ui:Button name="settings-close" class="wide i-back">
                 <ui:VisualElement class="pic" picking-mode="Ignore" />
