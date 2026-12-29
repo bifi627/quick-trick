@@ -200,7 +200,35 @@ public sealed class TextTests
         yield return Press("quests-back");
         yield return Press("settings-open");
         yield return Fits("settings");
+        // With a login, and all that can stand there at once. The panel sets these every frame.
+        const string address = "averyveryverylongnamewithoutanybreaks@averylonghost.example.com";
+        var settings = Object.FindAnyObjectByType<SettingsPanel>();
+        settings.enabled = false;
+        ui.Q("settings").AddToClassList("show");
+        foreach (string name in new[] { "settings-address", "settings-login", "sign-out", "settings-problem" }) ui.Q(name).RemoveFromClassList("hide");
+        ui.Q<Label>("settings-address").text = address;
+        ui.Q<Label>("settings-problem").Say("no-connection");
+        foreach (string key in new[] { "sign-out", "sign-out-sure" })
+        {
+            ui.Q<Button>("sign-out").Say(key);
+            yield return Fits(key);
+        }
+        settings.enabled = true;
+        yield return Press("settings-login");
+        yield return Fits("login");
+        foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("login-") && key != "login-title"))
+        {
+            bool button = key == "login-sure", above = key is "login-note" or "login-linked" or "login-welcome";
+            if (button) ui.Q<Button>("login-submit").Say(key);
+            else ui.Q<Label>(above ? "login-note" : "login-problem").Say(key, key switch { "login-weak" => 6, "login-welcome" => "WWWWWWWWWWWWWWWW", _ => address });
+            yield return Fits(key);
+        }
+        yield return Press("login-close");
         yield return Press("settings-close");
+        ui.Q("offer").AddToClassList("show");
+        yield return null; // LoginScreen writes the player each frame
+        yield return Fits("offer");
+        ui.Q("offer").RemoveFromClassList("show");
         yield return Press("board-open");
         yield return Fits("board");
         yield return Press("board-close");
@@ -287,9 +315,9 @@ public sealed class TextTests
         {
             string what = $"{where}: '{text.text}' in {text.name} {text.worldBound}";
             if (text.worldBound.xMin < 0f || text.worldBound.xMax > screen.xMax + 0.5f) cutOff.Add($"not on the screen, {what}");
-            // Where lines may break, the longest word has to fit; else the whole line.
+            // Where lines may break, the longest word has to fit; else the whole line. An address breaks anywhere, so only its height counts.
             bool wraps = text.resolvedStyle.whiteSpace == WhiteSpace.Normal;
-            foreach (string part in text.text.Split(wraps ? new[] { ' ', '\n' } : new[] { '\n' }))
+            foreach (string part in text.text.Split(wraps ? new[] { ' ', '\n' } : new[] { '\n' }).Where(part => !wraps || !part.Contains('@')))
                 if (text.MeasureTextSize(part, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x > text.contentRect.width + 1f)
                     cutOff.Add($"too wide, {what}");
             float height = text.MeasureTextSize(text.text, text.contentRect.width + 1f, VisualElement.MeasureMode.Exactly, 0f, VisualElement.MeasureMode.Undefined).y;

@@ -36,7 +36,7 @@ public static class RunLog
         }
     }
 
-    // ponytail: replays are never deleted. About 3 KB per minute of play; drop old ones if that adds up; the uploads are separate files.
+    // ponytail: replays are deleted only with the log, when the player signs out. About 3 KB per minute of play; drop old ones if that adds up; the uploads are separate files.
     public static void Add(RunRecord run, Replay replay = null)
     {
         runs ??= Load();
@@ -53,6 +53,22 @@ public static class RunLog
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Debug.LogWarning("Run or its replay not saved: " + e.Message); // a full disk must not stop the game
+        }
+    }
+
+    /// <summary>Deletes the log and the replays.</summary>
+    public static void Clear()
+    {
+        runs = null;
+        try
+        {
+            File.Delete(FilePath);
+            string replays = Path.Combine(Path.GetDirectoryName(FilePath), "replays");
+            if (Directory.Exists(replays)) Directory.Delete(replays, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Debug.LogWarning("Run log not deleted: " + e.Message);
         }
     }
 

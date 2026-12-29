@@ -123,6 +123,30 @@ MonoBehaviour:
   - rid: 8028862082195914939
   - rid: 8028862082195914940
   - rid: 8028862082195914941
+  - rid: 8028862174259838976
+  - rid: 8028862174259838977
+  - rid: 8028862174259838978
+  - rid: 8028862174259838979
+  - rid: 8028862174259838980
+  - rid: 8028862174259838981
+  - rid: 8028862174259838982
+  - rid: 8028862174259838983
+  - rid: 8028862174259838984
+  - rid: 8028862174259838985
+  - rid: 8028862174259838986
+  - rid: 8028862174259838987
+  - rid: 8028862174259838988
+  - rid: 8028862174259838989
+  - rid: 8028862174259838990
+  - rid: 8028862174259838991
+  - rid: 8028862174259838992
+  - rid: 8028862174259838993
+  - rid: 8028862174259838994
+  - rid: 8028862174259838995
+  - rid: 8028862174259838996
+  - rid: 8028862174259838997
+  - rid: 8028862174259838998
+  - rid: 8028862174259838999
   references:
     version: 2
     RefIds:
@@ -878,3 +902,171 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: ramp
+    - rid: 8028862174259838976
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716111343616
+        m_Metadata:
+          m_Items: []
+        m_Value: SAVE YOUR PROGRESS
+    - rid: 8028862174259838977
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537920
+        m_Metadata:
+          m_Items: []
+        m_Value: With an account you find your name, scores and quests again, on another phone or in the browser.
+    - rid: 8028862174259838978
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537921
+        m_Metadata:
+          m_Items: []
+        m_Value: CONNECT E-MAIL
+    - rid: 8028862174259838979
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537922
+        m_Metadata:
+          m_Items: []
+        m_Value: NOT NOW
+    - rid: 8028862174259838980
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537923
+        m_Metadata:
+          m_Items: []
+        m_Value: E-MAIL
+    - rid: 8028862174259838981
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537924
+        m_Metadata:
+          m_Items: []
+        m_Value: 'New: choose a password. Already connected: enter yours.'
+    - rid: 8028862174259838982
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537925
+        m_Metadata:
+          m_Items: []
+        m_Value: E-mail address
+    - rid: 8028862174259838983
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537926
+        m_Metadata:
+          m_Items: []
+        m_Value: Password
+    - rid: 8028862174259838984
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537927
+        m_Metadata:
+          m_Items: []
+        m_Value: CONTINUE
+    - rid: 8028862174259838985
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537928
+        m_Metadata:
+          m_Items: []
+        m_Value: RESET PASSWORD
+    - rid: 8028862174259838986
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537929
+        m_Metadata:
+          m_Items: []
+        m_Value: This account already has a save. It replaces the name, scores and quests on this device for good.
+    - rid: 8028862174259838987
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537930
+        m_Metadata:
+          m_Items: []
+        m_Value: LOAD IT - TAP AGAIN
+    - rid: 8028862174259838988
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537931
+        m_Metadata:
+          m_Items: []
+        m_Value: Connected. Please confirm your address with the link we have sent to {0}.
+    - rid: 8028862174259838989
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537932
+        m_Metadata:
+          m_Items: []
+        m_Value: Welcome back, {0}!
+    - rid: 8028862174259838990
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537933
+        m_Metadata:
+          m_Items: []
+        m_Value: Enter your address and a password.
+    - rid: 8028862174259838991
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537934
+        m_Metadata:
+          m_Items: []
+        m_Value: Enter your address first.
+    - rid: 8028862174259838992
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537935
+        m_Metadata:
+          m_Items: []
+        m_Value: This is not an e-mail address.
+    - rid: 8028862174259838993
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537936
+        m_Metadata:
+          m_Items: []
+        m_Value: Use at least {0} characters for the password.
+    - rid: 8028862174259838994
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537937
+        m_Metadata:
+          m_Items: []
+        m_Value: This address already has an account with another password.
+    - rid: 8028862174259838995
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537938
+        m_Metadata:
+          m_Items: []
+        m_Value: Too many tries. Please wait a few minutes.
+    - rid: 8028862174259838996
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537939
+        m_Metadata:
+          m_Items: []
+        m_Value: If this address has an account, a mail with a link for a new password is on its way.
+    - rid: 8028862174259838997
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537940
+        m_Metadata:
+          m_Items: []
+        m_Value: This did not work. Please try again later.
+    - rid: 8028862174259838998
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537941
+        m_Metadata:
+          m_Items: []
+        m_Value: SIGN OUT
+    - rid: 8028862174259838999
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537942
+        m_Metadata:
+          m_Items: []
+        m_Value: THIS DEVICE STARTS ANEW - TAP AGAIN

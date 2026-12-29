@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 /// The run stands still while it is open. Seven quick taps on the version in the settings show or hide its button, and the phone
 /// remembers that; until then it is hidden in the web version and in copies installed from a store. The settings are not remembered after the app closes.
 /// </summary>
-[RequireComponent(typeof(UIDocument), typeof(NamePrompt))]
+[RequireComponent(typeof(UIDocument))]
 public sealed class SpeedMenu : MonoBehaviour
 {
     private const string ShownKey = "test-menu";
@@ -86,8 +86,7 @@ public sealed class SpeedMenu : MonoBehaviour
     {
         if (!shown && runner.StartMetres != startBefore && runner.Challenge == null) // a challenge has its own speed and goes on
         {
-            // The menu stays open under the name prompt, which can be left without an answer.
-            GetComponent<NamePrompt>().Before(runner.NextIsRanked, StartRun);
+            StartRun(); // which closes the menu
             return;
         }
         panel.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;

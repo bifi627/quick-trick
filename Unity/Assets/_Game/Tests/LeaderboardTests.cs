@@ -55,7 +55,7 @@ public sealed class LeaderboardTests
         Leaderboard.Current = NoNetwork.Runs();
     }
 
-    private async Task<(long, string)> Answer(string method, string url, string contentType, string body, string token)
+    private async Task<(long, string)> Answer(string method, string url, string contentType, string body, string token, string replaced)
     {
         if (!online) return (0L, (string)null);
         if (url.Contains("googleapis.com")) return (200L, "{\"idToken\":\"id\",\"refreshToken\":\"refresh\",\"expiresIn\":\"36000000\"}");
@@ -309,7 +309,7 @@ public sealed class LeaderboardTests
         Time.captureDeltaTime = 1f / 30f;
         var runner = Object.FindAnyObjectByType<GameRunner>();
         VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
-        Account.Current.SetNameAsked();
+        Account.Current.SetOffered();
         yield return Press(ui.Q("endless"));
         Assert.That(ui.Q("ranked").ClassListContains("chosen"));
         yield return Press(ui.Q("play"));
@@ -359,7 +359,7 @@ public sealed class LeaderboardTests
     }
 
     [UnityTest]
-    public IEnumerator Going_back_to_the_normal_start_speed_asks_for_the_name_before_the_run()
+    public IEnumerator Going_back_to_the_normal_start_speed_starts_a_new_run()
     {
         Leaderboard.Current = board;
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
@@ -374,9 +374,7 @@ public sealed class LeaderboardTests
         yield return Press(ui.Q("speed-menu").Query<Button>().ToList().First(b => b.text.StartsWith("Start speed")));
         yield return Press(ui.Q("speed-close"));
 
-        Assert.That(ui.Q("name-prompt").ClassListContains("show"));
-        Assert.That((runner.Sim, runner.Paused), Is.EqualTo((fast, true)), "the old run stands still under the prompt");
-        yield return Press(ui.Q("name-keep"));
+        Assert.That(ui.Q("name-prompt").ClassListContains("show"), Is.False);
         Assert.That(runner.Sim, Is.Not.SameAs(fast));
         Assert.That((runner.Paused, runner.Counts), Is.EqualTo((false, true)));
     }

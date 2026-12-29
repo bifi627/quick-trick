@@ -156,6 +156,18 @@ public sealed class Leaderboard
         return Task.WhenAll(fetching, uploading);
     }
 
+    /// <summary>Another player takes over this device: the ticket and the runs that still wait belong to the one before, and the server would refuse them.</summary>
+    public void Forget()
+    {
+        ticket = null;
+        Board = null;
+        lastRanked = lastPractice = false;
+        boardWanted++;
+        fetching = uploading = null; // Account does not let the answers to an earlier player through
+        Try(() => File.Delete(ticketFile));
+        Try(() => { if (Directory.Exists(uploads)) Directory.Delete(uploads, true); });
+    }
+
     /// <summary>Fetches the board. False without an answer.</summary>
     public async Task<bool> FetchBoard()
     {

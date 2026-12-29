@@ -222,15 +222,75 @@
                     <loc:LocalizedString property="text" table="Texts" entry="change-name" />
                 </Bindings>
             </ui:Button>
+            <ui:Label name="settings-address" class="name-text" picking-mode="Ignore" />
+            <ui:Button name="settings-login">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="connect-email" />
+                </Bindings>
+            </ui:Button>
+            <ui:Button name="sign-out" />
+            <ui:Label name="settings-problem" class="name-text problem" picking-mode="Ignore" />
             <ui:Button name="settings-close" class="wide i-back">
                 <ui:VisualElement class="pic" picking-mode="Ignore" />
             </ui:Button>
             <ui:Button name="version" />
         </ui:VisualElement>
     </ui:VisualElement>
-    <ui:VisualElement name="name-prompt">
+    <ui:VisualElement name="offer" class="ask">
         <ui:VisualElement class="wall" picking-mode="Ignore">
-            <ui:Label name="name-title" picking-mode="Ignore">
+            <ui:Label class="ask-title" picking-mode="Ignore">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="offer-title" />
+                </Bindings>
+            </ui:Label>
+            <ui:Label class="name-text" picking-mode="Ignore">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="offer-note" />
+                </Bindings>
+            </ui:Label>
+            <ui:Label name="offer-player" picking-mode="Ignore" />
+            <ui:Button name="offer-login" class="go">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="connect-email" />
+                </Bindings>
+            </ui:Button>
+            <ui:Button name="offer-name">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="change-name" />
+                </Bindings>
+            </ui:Button>
+            <ui:Button name="offer-close">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="not-now" />
+                </Bindings>
+            </ui:Button>
+        </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="login" class="ask">
+        <ui:VisualElement class="wall" picking-mode="Ignore">
+            <ui:Label class="ask-title" picking-mode="Ignore">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="login-title" />
+                </Bindings>
+            </ui:Label>
+            <ui:Label name="login-note" class="name-text" picking-mode="Ignore" />
+            <ui:TextField name="login-email" class="field" keyboard-type="EmailAddress" max-length="254" />
+            <ui:TextField name="login-password" class="field" password="true" max-length="128" />
+            <ui:Label name="login-problem" class="name-text problem" picking-mode="Ignore" />
+            <ui:Button name="login-submit" class="go" />
+            <ui:Button name="login-reset">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="reset-password" />
+                </Bindings>
+            </ui:Button>
+            <ui:Button name="login-close" class="wide i-back">
+                <ui:VisualElement class="pic" picking-mode="Ignore" />
+            </ui:Button>
+        </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="name-prompt" class="ask">
+        <ui:VisualElement class="wall" picking-mode="Ignore">
+            <ui:Label class="ask-title" picking-mode="Ignore">
                 <Bindings>
                     <loc:LocalizedString property="text" table="Texts" entry="your-name" />
                 </Bindings>
@@ -240,8 +300,8 @@
                     <loc:LocalizedString property="text" table="Texts" entry="your-name-note" />
                 </Bindings>
             </ui:Label>
-            <ui:TextField name="name-field" max-length="16" />
-            <ui:Label name="name-problem" class="name-text" picking-mode="Ignore" />
+            <ui:TextField name="name-field" class="field" max-length="16" />
+            <ui:Label name="name-problem" class="name-text problem" picking-mode="Ignore" />
             <ui:Button name="name-save" class="go">
                 <Bindings>
                     <loc:LocalizedString property="text" table="Texts" entry="save" />

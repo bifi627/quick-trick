@@ -27,7 +27,7 @@ public sealed class NoNetwork
 #endif
 
     public static Account Offline() =>
-        new(Path.Combine(Application.temporaryCachePath, "no-account.json"), (_, _, _, _, _) => Task.FromResult((0L, (string)null)));
+        new(Path.Combine(Application.temporaryCachePath, "no-account.json"), (_, _, _, _, _, _) => Task.FromResult((0L, (string)null)));
 
     [OneTimeSetUp]
     public void Off()
@@ -82,7 +82,7 @@ public sealed class NoNetwork
     public static string RunsFolder => Path.Combine(Application.temporaryCachePath, "test-leaderboard");
 }
 
-/// <summary>Sign-in, a new token after the old one expired, and the name prompt, against a stand-in for Firebase and our server.</summary>
+/// <summary>Sign-in, a new token after the old one expired, the email login and the screens for it, against a stand-in for Firebase and our server.</summary>
 public sealed class AccountTests
 {
     private string file;
@@ -94,6 +94,12 @@ public sealed class AccountTests
     private string refusal;        // Firebase's error to a refresh token, if any
     private string revoked;        // a token our server refuses
     private Task wait;             // holds sign-up answers back
+    private Task playerWait;       // holds the answers to /v1/player back
+    private Dictionary<string, (int Account, string Password)> logins; // by address
+    private Dictionary<int, List<string>> quests; // on the server, by account
+    private List<string> replaced; // the pairs of tokens our server got
+    private bool serverDown;
+    private Task refreshWait, linkWait; // hold these answers back
 
     [SetUp]
     public void SetUp()
@@ -106,7 +112,12 @@ public sealed class AccountTests
         online = true;
         refusal = revoked = null;
         refusedName = "{\"code\":\"name-length\",\"numbers\":[2,16]}";
-        wait = Task.CompletedTask;
+        wait = playerWait = Task.CompletedTask;
+        logins = new Dictionary<string, (int, string)>();
+        quests = new Dictionary<int, List<string>>();
+        replaced = new List<string>();
+        serverDown = false;
+        refreshWait = linkWait = Task.CompletedTask;
     }
 
     [TearDown]
@@ -117,33 +128,72 @@ public sealed class AccountTests
         Account.Current = NoNetwork.Offline();
         Leaderboard.Current = NoNetwork.Runs();
         RunLog.FilePath = null;
+        NoNetwork.TutorialDone();
     }
 
     /// <summary>The app as it is after a start: only the file is left of the last session.</summary>
     private Account Start() => new(file, Answer, () => now);
 
-    /// <summary>Players are "refresh-1", "refresh-2" and so on; their tag is 1000 and that number.</summary>
-    private async Task<(long, string)> Answer(string method, string url, string contentType, string body, string token)
+    /// <summary>Players are "refresh-1", "refresh-2" and so on, "refresh-1-login" once an address is linked; their tag is 1000 and the number.</summary>
+    private async Task<(long, string)> Answer(string method, string url, string contentType, string body, string token, string replaced)
     {
         if (!online) { calls.Add("offline"); return (0, null); }
-        if (url.StartsWith("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="))
+        string Field(string name) => Regex.Match(body ?? "", $"\"{name}\":\"([^\"]*)\"").Groups[1].Value;
+        (long, string) Refuse(string code) => (400, $"{{\"error\":{{\"code\":400,\"message\":\"{code}\"}}}}");
+        (long, string) SignedIn(int account) =>
+            (200, $"{{\"idToken\":\"id-{account}-{++tokens}\",\"refreshToken\":\"refresh-{account}-login\",\"expiresIn\":\"3600\",\"localId\":\"uid-{account}\"}}");
+        const string firebase = "https://identitytoolkit.googleapis.com/v1/accounts:";
+        if (url.StartsWith(firebase + "signUp?key=") && Field("idToken") != "")
+        {
+            calls.Add("link");
+            await linkWait;
+            if (!Field("email").Contains("@")) return Refuse("INVALID_EMAIL");
+            if (Field("password").Length < 6) return Refuse("WEAK_PASSWORD : Password should be at least 6 characters");
+            if (logins.ContainsKey(Field("email"))) return Refuse("EMAIL_EXISTS");
+            int account = int.Parse(Field("idToken").Split('-')[1]);
+            logins[Field("email")] = (account, Field("password"));
+            return SignedIn(account);
+        }
+        if (url.StartsWith(firebase + "signInWithPassword?key="))
+        {
+            calls.Add("log in");
+            return logins.TryGetValue(Field("email"), out var login) && login.Password == Field("password") ? SignedIn(login.Account) : Refuse("INVALID_LOGIN_CREDENTIALS");
+        }
+        if (url.StartsWith(firebase + "sendOobCode?key=")) { calls.Add("mail " + Field("requestType")); return (200, "{}"); }
+        if (url.StartsWith(firebase + "delete?key=")) { calls.Add("delete " + Field("idToken").Split('-')[1]); return (200, "{}"); }
+        if (url.StartsWith(firebase + "signUp?key="))
         {
             calls.Add("sign up");
             await wait;
             accounts++;
-            return (200, $"{{\"idToken\":\"id-{accounts}-{++tokens}\",\"refreshToken\":\"refresh-{accounts}\",\"expiresIn\":\"3600\",\"localId\":\"x\"}}");
+            return (200, $"{{\"idToken\":\"id-{accounts}-{++tokens}\",\"refreshToken\":\"refresh-{accounts}\",\"expiresIn\":\"3600\",\"localId\":\"uid-{accounts}\"}}");
         }
         if (url.StartsWith("https://securetoken.googleapis.com/v1/token?key="))
         {
             calls.Add("refresh");
+            await refreshWait;
             if (refusal != null) return (400, $"{{\"error\":{{\"code\":400,\"message\":\"{refusal}\"}}}}");
             Assert.That(contentType, Is.EqualTo("application/x-www-form-urlencoded"));
-            string number = Regex.Match(body, "^grant_type=refresh_token&refresh_token=refresh-(\\d+)$").Groups[1].Value;
-            return (200, $"{{\"id_token\":\"id-{number}-{++tokens}\",\"refresh_token\":\"refresh-{number}\",\"expires_in\":\"3600\"}}");
+            string number = Regex.Match(body, "^grant_type=refresh_token&refresh_token=refresh-(\\d+)(-login)?$").Groups[1].Value;
+            bool linked = body.EndsWith("-login");
+            if (!linked && logins.Values.Any(l => l.Account == int.Parse(number))) return Refuse("TOKEN_EXPIRED"); // as Firebase does
+            return (200, $"{{\"id_token\":\"id-{number}-{++tokens}\",\"refresh_token\":\"refresh-{number}{(linked ? "-login" : "")}\",\"expires_in\":\"3600\",\"user_id\":\"uid-{number}\"}}");
         }
         calls.Add(url.Substring(url.IndexOf("/v1", StringComparison.Ordinal)));
         if (url.EndsWith("/v1/tickets")) return (200, $"{{\"ticketId\":\"t\",\"board\":\"test\",\"mode\":\"endless\",\"seed\":1,\"rulesVersion\":{GameConfig.RulesVersion}}}");
+        if (serverDown) return (503, "");
         if (token == revoked) return (401, "");
+        if (url.EndsWith("/v1/player")) await playerWait;
+        if (url.EndsWith("/v1/player/replaced")) this.replaced.Add($"{replaced} by {token}");
+        if (url.EndsWith("/v1/player/quests"))
+        {
+            int account = int.Parse(token.Split('-')[1]);
+            if (!quests.ContainsKey(account)) quests[account] = new List<string>();
+            quests[account] = quests[account].Union(Regex.Match(body, "\\[(.*)\\]").Groups[1].Value.Split(',').Select(q => q.Trim('"')).Where(q => q != "")).ToList();
+            return (200, "{\"quests\":[" + string.Join(",", quests[account].Select(q => $"\"{q}\"")) + "]}");
+        }
+        if (url.Contains("/v1/runs/")) return (200, "{\"score\":1,\"ranked\":true}");
+        if (url.Contains("/v1/boards/")) return (200, "{\"me\":{\"place\":1,\"run\":\"x\"},\"rows\":[{\"place\":1,\"name\":\"A\",\"tag\":1001,\"score\":900}]}");
         if (body != null && body.Contains("\"x\"")) return (400, refusedName);
         string name = body == null ? "Rider-4821" : Regex.Match(body, "\"name\":\"(.*)\"").Groups[1].Value;
         return (200, $"{{\"name\":\"{name}\",\"tag\":{1000 + int.Parse(token.Split('-')[1])}}}");
@@ -216,7 +266,7 @@ public sealed class AccountTests
     {
         Account account = Start();
         await account.Connect();
-        account.SetNameAsked();
+        account.SetOffered();
 
         refusal = "USER_DISABLED";
         LogAssert.Expect(LogType.Warning, new Regex("USER_DISABLED"));
@@ -227,7 +277,7 @@ public sealed class AccountTests
         account = Start();
         Assert.That(await account.Connect());
         Assert.That(account.Player.tag, Is.EqualTo(1002));
-        Assert.That(account.NameAsked, Is.False);
+        Assert.That(account.Offered, Is.False);
     }
 
     [TestCase("{\"code\":\"name-length\",\"numbers\":[2,16]}", "Nimm 2 bis 16 Zeichen.")]
@@ -245,58 +295,343 @@ public sealed class AccountTests
         Assert.That(label.text, Is.EqualTo(expected));
     }
 
-    [UnityTest]
-    public IEnumerator The_name_is_asked_once_before_the_first_ranked_run([Values(true, false)] bool accept)
+    private const string Address = "rider@example.com", Password = "secret-1";
+
+    /// <summary>A save with a finished tutorial that another device has linked to the address, as account 1.</summary>
+    private async Task OtherDevice()
     {
-        RunLog.FilePath = Path.Combine(Application.temporaryCachePath, "account-test-runs.jsonl");
-        Account.Current = Start();
+        Account other = Current(Start());
+        await other.Connect();
+        Assert.That(await other.LogIn(Address, Password), Is.Null);
+        quests[1] = new List<string> { "steer", "-tutorial" };
+        File.Delete(file);
+        calls.Clear();
+    }
+
+    /// <summary>As in the app, where quests, tickets and runs belong to the one account there is.</summary>
+    private static Account Current(Account account)
+    {
+        RunLog.FilePath = Path.Combine(Application.temporaryCachePath, "account-test", "runs.jsonl");
+        Directory.CreateDirectory(Path.GetDirectoryName(RunLog.FilePath));
+        RunLog.Clear();
+        NoNetwork.NewPlayer();
+        return Account.Current = account;
+    }
+
+    [Test]
+    public async Task Linking_an_address_keeps_the_player()
+    {
+        Account account = Current(Start());
+        await account.Connect();
+
+        Assert.That(await account.LogIn($" {Address} ", Password), Is.Null);
+
+        Assert.That((account.Email, account.NeedsLogin, account.SaveWaiting), Is.EqualTo((Address, false, false)));
+        Assert.That(calls, Is.EqualTo(new[] { "sign up", "/v1/player", "link", "mail VERIFY_EMAIL" }));
+        account = Start();
+        Assert.That(await account.Connect(), "the old sign-in has ended, the new one is saved");
+        Assert.That((account.Player.tag, account.Email), Is.EqualTo((1001, Address)));
+    }
+
+    [Test]
+    public async Task A_sign_in_that_was_on_its_way_while_the_address_was_linked_does_not_undo_it()
+    {
+        await Start().Connect();
+        Account account = Current(Start());
+        await account.Connect();
+        TaskCompletionSource<bool> link = new(), refresh = new();
+        (linkWait, refreshWait) = (link.Task, refresh.Task);
+        Task<Message> linking = account.LogIn(Address, Password);
+        revoked = "id-1-2"; // so the server sends the game for a new token, still with the old sign-in
+        Task<bool> connecting = account.Connect();
+        Assert.That(calls.Last(), Is.EqualTo("refresh"));
+
+        link.SetResult(true);
+        Assert.That(await linking, Is.Null);
+        refresh.SetResult(true);
+
+        Assert.That(await connecting, "goes on with the new sign-in");
+        Assert.That(account.NeedsLogin, Is.False);
+        Assert.That(File.ReadAllText(file), Does.Contain("refresh-1-login"));
+    }
+
+    [Test]
+    public async Task An_address_with_a_save_replaces_this_device_only_after_a_second_yes()
+    {
+        await OtherDevice();
+        Account account = Current(Start());
+        await account.Connect();
+        QuestSave.Complete("steer");
+        RunLog.Add(new RunRecord { Score = 5, EndedBy = "Bail" });
+
+        Message answer = await account.LogIn(Address, Password);
+
+        Assert.That((answer.Key, account.SaveWaiting, account.Email, account.Player.tag), Is.EqualTo(("login-has-save", true, "", 1002)));
+        Assert.That((await Reconnected()).Player.tag, Is.EqualTo(1002), "nothing has changed yet");
+        account.DropSave();
+        Assert.That((await account.TakeSave())?.Key, Is.EqualTo("no-connection"), "there is none to take any more");
+        Assert.That(replaced, Is.Empty);
+
+        await account.LogIn(Address, Password);
+        Assert.That(await account.TakeSave(), Is.Null);
+
+        Assert.That((account.Player.tag, account.Email, account.NeedsLogin, account.Offered), Is.EqualTo((1001, Address, false, true)));
+        Assert.That(replaced.Single(), Does.Match("^id-2-\\d+ by id-1-\\d+$"));
+        Assert.That(calls, Has.Member("delete 2"), "Firebase's anonymous account is of no use any more");
+        Assert.That(PlayerPrefs.GetString(QuestSave.Key), Is.EqualTo("steer,-tutorial"));
+        Assert.That(quests[1], Is.EqualTo(new[] { "steer", "-tutorial" }));
+        Assert.That(RunLog.Runs.Count, Is.EqualTo(1), "the log stays with the device");
+        Assert.That((await Reconnected()).Player.tag, Is.EqualTo(1001), "also after the next start");
+    }
+
+    private async Task<Account> Reconnected()
+    {
+        Account next = Start();
+        await next.Connect();
+        return next;
+    }
+
+    [Test]
+    public async Task A_save_that_cannot_be_taken_now_changes_nothing()
+    {
+        await OtherDevice();
+        Account account = Current(Start());
+        await account.Connect();
+        QuestSave.Complete("steer");
+        await account.LogIn(Address, Password);
+        serverDown = true;
+
+        Assert.That((await account.TakeSave()).Key, Is.EqualTo("no-connection"));
+
+        Assert.That((account.Email, account.SaveWaiting, PlayerPrefs.GetString(QuestSave.Key)), Is.EqualTo(("", true, "steer")));
+        Assert.That(calls, Has.No.Member("delete 2"));
+        serverDown = false;
+        Assert.That(await account.TakeSave(), Is.Null, "a second try works");
+    }
+
+    [Test]
+    public async Task What_the_old_player_asked_for_does_not_reach_the_new_one()
+    {
+        await OtherDevice();
+        Account account = Current(Start());
+        await account.Connect();
+        await account.LogIn(Address, Password);
+        var gate = new TaskCompletionSource<bool>();
+        playerWait = gate.Task;
+        Task<bool> late = account.Connect();
+        Assert.That(await account.TakeSave(), Is.Null);
+        gate.SetResult(true);
+        Assert.That(await late, Is.False);
+        Assert.That(account.Player.tag, Is.EqualTo(1001));
+    }
+
+    [Test]
+    public async Task Signing_out_starts_a_new_player_and_signing_in_again_brings_the_save_back()
+    {
+        Account account = Current(Start());
+        await account.Connect();
+        await account.LogIn(Address, Password);
+        QuestSave.Complete("steer");
+        RunLog.Add(new RunRecord { Score = 5, EndedBy = "Bail" });
+
+        online = false;
+        now += TimeSpan.FromHours(2);
+        LogAssert.Expect(LogType.Warning, new Regex("Sign-in failed: 0"));
+        Assert.That((await account.SignOut()).Key, Is.EqualTo("no-connection"));
+        Assert.That((account.Email, PlayerPrefs.GetString(QuestSave.Key)), Is.EqualTo((Address, "steer")));
+        online = true;
+
+        Assert.That(await account.SignOut(), Is.Null);
+        await account.Connect();
+        Assert.That((account.Player.tag, account.Email, account.Offered), Is.EqualTo((1002, "", false)));
+        Assert.That((PlayerPrefs.GetString(QuestSave.Key, ""), RunLog.Runs.Count), Is.EqualTo(("", 0)));
+
+        await account.LogIn(Address, Password);
+        Assert.That(await account.TakeSave(), Is.Null);
+        Assert.That((account.Player.tag, PlayerPrefs.GetString(QuestSave.Key)), Is.EqualTo((1001, "steer")));
+    }
+
+    [Test]
+    public async Task After_a_new_password_elsewhere_the_same_player_signs_in_again_without_a_question()
+    {
+        Account account = Current(Start());
+        await account.Connect();
+        await account.LogIn(Address, Password);
+        QuestSave.Complete("steer");
+        logins[Address] = (1, "secret-2");
+        refusal = "TOKEN_EXPIRED";
+        now += TimeSpan.FromHours(2);
+        LogAssert.Expect(LogType.Warning, new Regex("TOKEN_EXPIRED"));
+        Assert.That(await account.Connect(), Is.False);
+        Assert.That((account.Email, account.NeedsLogin), Is.EqualTo((Address, true)));
+
+        LogAssert.Expect(LogType.Warning, new Regex("TOKEN_EXPIRED"));
+        Assert.That(await account.LogIn(Address, "secret-2"), Is.Null);
+
+        refusal = null;
+        Assert.That(await account.Connect());
+        Assert.That((account.Player.tag, account.NeedsLogin, PlayerPrefs.GetString(QuestSave.Key)), Is.EqualTo((1001, false, "steer")));
+        Assert.That(replaced, Is.Empty);
+    }
+
+    [TestCase("", "secret-1", "login-incomplete")]
+    [TestCase("rider@example.com", "", "login-incomplete")]
+    [TestCase("rider", "secret-1", "login-bad-address")]
+    [TestCase("new@example.com", "12345", "login-weak")]
+    [TestCase("rider@example.com", "something else", "login-wrong")]
+    public async Task A_refused_login_is_explained_and_changes_nothing(string address, string password, string expected)
+    {
+        await OtherDevice();
+        Account account = Current(Start());
+        await account.Connect();
+        Assert.That((await account.LogIn(address, password)).Key, Is.EqualTo(expected));
+        Assert.That((account.Email, account.SaveWaiting, account.Player.tag), Is.EqualTo(("", false, 1002)));
+    }
+
+    [Test]
+    public async Task A_new_password_is_asked_for_by_mail()
+    {
+        Account account = Start();
+        Assert.That((await account.ResetPassword(" ")).Key, Is.EqualTo("login-no-address"));
+        Assert.That((await account.ResetPassword(Address)).Key, Is.EqualTo("login-reset-sent"));
+        online = false;
+        Assert.That((await account.ResetPassword(Address)).Key, Is.EqualTo("no-connection"));
+        Assert.That(calls, Is.EqualTo(new[] { "mail PASSWORD_RESET", "offline" }));
+    }
+
+    [Test]
+    public async Task The_file_of_the_last_version_is_still_the_same_player()
+    {
+        await Start().Connect();
+        File.WriteAllText(file, "{\"refreshToken\":\"refresh-1\",\"nameAsked\":true}");
+        Account account = Start();
+        Assert.That(await account.Connect());
+        Assert.That((account.Player.tag, account.Email, account.Uid, account.Offered), Is.EqualTo((1001, "", "uid-1", false)));
+    }
+
+    private GameRunner runner;
+    private VisualElement ui;
+
+    private IEnumerator Load()
+    {
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         Time.captureDeltaTime = 1f / 30f;
-        var runner = Object.FindAnyObjectByType<GameRunner>();
-        VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
-        VisualElement prompt = ui.Q("name-prompt");
+        runner = Object.FindAnyObjectByType<GameRunner>();
+        ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
         yield return null;
-        Assert.That(prompt.ClassListContains("show"), Is.False, "the menu pages come first");
+        yield return null;
+    }
+
+    private bool Shown(string name) => ui.Q(name).ClassListContains("show");
+
+    private static IEnumerator Seconds(float seconds)
+    {
+        for (float left = seconds; left > 0f; left -= Time.deltaTime) yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator The_offer_comes_once_after_the_first_ranked_run_and_never_before_a_run()
+    {
+        Current(Start());
+        NoNetwork.TutorialDone();
+        Leaderboard.Current = NoNetwork.Runs();
+        yield return Load();
         yield return Press(ui.Q("endless"));
-
-        // A practice run does not need it.
+        Task ticket = Leaderboard.Current.Sync();
+        while (!ticket.IsCompleted) yield return null;
+        yield return null;
         Simulation waiting = runner.Sim;
-        yield return Press(ui.Q("practice"));
         yield return Press(ui.Q("play"));
-        Assert.That(prompt.ClassListContains("show"), Is.False);
-        Assert.That(runner.Sim, Is.Not.SameAs(waiting), "the practice run started");
+        Assert.That(runner.Sim, Is.Not.SameAs(waiting), "the run starts at once");
+        Assert.That((Shown("offer"), Shown("name-prompt")), Is.EqualTo((false, false)));
+
         yield return EndRun(runner);
-        yield return Press(ui.Q("home"));
-        yield return Press(ui.Q("ranked"));
+        Assert.That(Shown("offer"), Is.False, "the score comes first");
+        yield return Seconds(2.2f);
+        Assert.That(Shown("offer"));
+        Assert.That(ui.Q("offer").enabledSelf, Is.False, "a late tap must not answer it");
+        yield return Seconds(0.8f);
+        Assert.That(ui.Q<Label>("offer-player").text, Is.EqualTo("Rider-4821 #1001"));
 
-        Simulation first = runner.Sim;
-        yield return Press(ui.Q("play"));
-        Assert.That(prompt.ClassListContains("show"));
-        Assert.That(runner.Sim, Is.SameAs(first), "the run waits for the answer");
-        Assert.That(ui.Q<Button>("name-keep").text, Is.EqualTo("STAY RIDER-4821"));
+        yield return Press(ui.Q("offer-name"));
+        ui.Q<TextField>("name-field").value = "x";
+        yield return Press(ui.Q("name-save"));
+        Assert.That(ui.Q<Label>("name-problem").text, Is.EqualTo("Use 2 to 16 characters."));
+        ui.Q<TextField>("name-field").value = "Dennis";
+        yield return Press(ui.Q("name-save"));
+        Assert.That((Shown("name-prompt"), Shown("offer"), ui.Q<Label>("offer-player").text), Is.EqualTo((false, true, "Dennis #1001")));
 
-        if (accept)
-        {
-            ui.Q<TextField>("name-field").value = "x";
-            yield return Press(ui.Q("name-save"));
-            Assert.That(ui.Q<Label>("name-problem").text, Is.EqualTo("Use 2 to 16 characters."));
-            Assert.That(prompt.ClassListContains("show"));
-            ui.Q<TextField>("name-field").value = "Dennis";
-        }
-        yield return Press(ui.Q(accept ? "name-save" : "name-keep"));
-        Assert.That(prompt.ClassListContains("show"), Is.False);
-        Assert.That(runner.Sim, Is.Not.SameAs(first), "the run started");
-        Assert.That(Account.Current.Player.ToString(), Is.EqualTo(accept ? "Dennis #1001" : "Rider-4821 #1001"));
+        yield return Press(ui.Q("offer-close"));
+        Assert.That(Shown("offer"), Is.False);
+        yield return Seconds(3f);
+        Assert.That(Shown("offer"), Is.False, "asked only once");
+        Assert.That(Start().Offered, "also after the next start of the app");
+    }
 
-        Simulation second = runner.Sim;
-        yield return EndRun(runner);
+    [UnityTest]
+    public IEnumerator The_settings_change_to_an_existing_save_and_sign_out()
+    {
+        Task other = OtherDevice();
+        while (!other.IsCompleted) yield return null;
+        Current(Start());
+        QuestSave.FirstStart();
+        yield return Load();
         yield return Press(ui.Q("settings-open"));
-        Assert.That(ui.Q<Button>("version").text, Does.EndWith(Account.Current.Player.ToString()));
+        Assert.That((ui.Q("sign-out").resolvedStyle.display, ui.Q("settings-login").resolvedStyle.display), Is.EqualTo((DisplayStyle.None, DisplayStyle.Flex)));
+        yield return Press(ui.Q("settings-login"));
+        ui.Q<TextField>("login-email").value = Address;
+        ui.Q<TextField>("login-password").value = Password;
+        yield return Press(ui.Q("login-submit"));
+        Assert.That((Account.Current.SaveWaiting, ui.Q<Button>("login-submit").text), Is.EqualTo((true, "LOAD IT - TAP AGAIN")));
+        ui.Q<TextField>("login-password").value = Password + "x";
+        yield return null;
+        Assert.That((Account.Current.SaveWaiting, ui.Q<Button>("login-submit").text), Is.EqualTo((false, "CONTINUE")), "another password, another question");
+        ui.Q<TextField>("login-password").value = Password;
+        yield return Press(ui.Q("login-submit"));
+        yield return Press(ui.Q("login-submit"));
+        yield return null;
+        Assert.That(ui.Q<Label>("login-note").text, Is.EqualTo("Welcome back, Rider-4821!"));
+        yield return Press(ui.Q("login-close"));
+        Assert.That((ui.Q<Label>("settings-address").text, Account.Current.Player.tag), Is.EqualTo((Address, 1001)));
+        Assert.That((ui.Q("sign-out").resolvedStyle.display, ui.Q("settings-login").resolvedStyle.display), Is.EqualTo((DisplayStyle.Flex, DisplayStyle.None)));
         yield return Press(ui.Q("settings-close"));
-        yield return Press(ui.Q("retry"));
-        Assert.That(prompt.ClassListContains("show"), Is.False, "asked only once");
-        Assert.That(runner.Sim, Is.Not.SameAs(second));
-        Assert.That(Start().NameAsked, "also after the next start of the app");
+        yield return Press(ui.Q("endless"));
+        Assert.That(Shown("mode"), "the save has the tutorial done");
+
+        yield return Press(ui.Q("settings-open"));
+        yield return Press(ui.Q("sign-out"));
+        Assert.That(Account.Current.Email, Is.EqualTo(Address), "asks first");
+        yield return Press(ui.Q("sign-out"));
+        yield return null;
+        yield return null;
+        Assert.That((Account.Current.Email, Account.Current.Player.tag), Is.EqualTo(("", 1003)));
+        yield return Press(ui.Q("settings-close"));
+        Assert.That(Shown("landing"));
+        yield return Press(ui.Q("endless"));
+        Assert.That(Shown("warning"), "a new player has the tutorial before them");
+    }
+
+    [UnityTest]
+    public IEnumerator Signing_out_in_a_paused_run_drops_the_run()
+    {
+        Account account = Current(Start());
+        NoNetwork.TutorialDone();
+        Task<bool> connected = account.Connect();
+        while (!connected.IsCompleted) yield return null;
+        Task<Message> linked = account.LogIn(Address, Password);
+        while (!linked.IsCompleted) yield return null;
+        yield return Load();
+        yield return Press(ui.Q("endless"));
+        yield return Press(ui.Q("play"));
+        yield return Press(ui.Q("pause"));
+        yield return Press(ui.Q("pause-settings"));
+        yield return Press(ui.Q("sign-out"));
+        yield return Press(ui.Q("sign-out"));
+        yield return null;
+        yield return Press(ui.Q("settings-close"));
+        Assert.That((Shown("pause-screen"), Shown("landing"), runner.Waiting), Is.EqualTo((false, true, true)));
+        runner.StartRun();
+        Assert.That(runner.Paused, Is.False, "nothing holds the next run");
     }
 
     [UnityTest]
