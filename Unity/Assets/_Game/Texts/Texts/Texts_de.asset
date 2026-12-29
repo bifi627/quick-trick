@@ -125,7 +125,6 @@ MonoBehaviour:
   - rid: 8028862082195915159
   - rid: 8028862174259839024
   - rid: 8028862174259839025
-  - rid: 8028862174259839026
   - rid: 8028862174259839027
   - rid: 8028862174259839028
   - rid: 8028862174259839029
@@ -147,6 +146,9 @@ MonoBehaviour:
   - rid: 8028862174259839045
   - rid: 8028862174259839046
   - rid: 8028862174259839047
+  - rid: 8028862174259839125
+  - rid: 8028862174259839126
+  - rid: 8028862174259839127
   references:
     version: 2
     RefIds:
@@ -912,13 +914,6 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Mit einem Konto findest du Name, Punkte und Quests wieder, auf einem anderen Handy oder im Browser.
-    - rid: 8028862174259839026
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1472716115537921
-        m_Metadata:
-          m_Items: []
-        m_Value: E-MAIL VERBINDEN
     - rid: 8028862174259839027
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -932,14 +927,14 @@ MonoBehaviour:
         m_KeyId: 1472716115537923
         m_Metadata:
           m_Items: []
-        m_Value: E-MAIL
+        m_Value: DEIN KONTO
     - rid: 8028862174259839029
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
         m_KeyId: 1472716115537924
         m_Metadata:
           m_Items: []
-        m_Value: "Neu: W\xE4hl ein Passwort. Schon verbunden: Gib deins ein."
+        m_Value: "Mit E-Mail. Neu: W\xE4hl ein Passwort. Schon verbunden: Gib deins ein."
     - rid: 8028862174259839030
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -1030,7 +1025,7 @@ MonoBehaviour:
         m_KeyId: 1472716115537937
         m_Metadata:
           m_Items: []
-        m_Value: Diese Adresse hat schon ein Konto mit einem anderen Passwort.
+        m_Value: Diese Adresse hat schon ein Konto, mit einem anderen Passwort oder mit Google.
     - rid: 8028862174259839043
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -1066,3 +1061,24 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: "GER\xC4T F\xC4NGT NEU AN - NOCHMAL TIPPEN"
+    - rid: 8028862174259839125
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1538297443381248
+        m_Metadata:
+          m_Items: []
+        m_Value: KONTO VERBINDEN
+    - rid: 8028862174259839126
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1538297447575552
+        m_Metadata:
+          m_Items: []
+        m_Value: Weiter mit Google
+    - rid: 8028862174259839127
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1538297447575553
+        m_Metadata:
+          m_Items: []
+        m_Value: Verbunden mit {0}.

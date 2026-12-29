@@ -7,7 +7,7 @@ using UnityEngine;
 using UnityEngine.Networking;
 
 /// <summary>
-/// Who this install is: a Firebase account, anonymous until the player links an email address to it, and the player our server keeps for it.
+/// Who this install is: a Firebase account, anonymous until the player links a Google account or an email address to it, and the player our server keeps for it.
 /// It is created with the first quest progress, so that somebody who only looks at the game leaves nothing behind.
 /// Nothing here may hold up the game: every call answers null, false or a message without a connection and is simply tried again by the next
 /// one. Call it from the main thread.
@@ -18,6 +18,7 @@ public sealed class Account
     private const string ApiKey = "AIzaSyAbOzw74l2Or2QbwgufBV7f2mu7o3aZnWU";
     private const string Firebase = "https://identitytoolkit.googleapis.com/v1/accounts:";
     private const string SignUpUrl = Firebase + "signUp?key=" + ApiKey, PasswordUrl = Firebase + "signInWithPassword?key=" + ApiKey;
+    private const string GoogleUrl = Firebase + "signInWithIdp?key=" + ApiKey;
     private const string MailUrl = Firebase + "sendOobCode?key=" + ApiKey, DeleteUrl = Firebase + "delete?key=" + ApiKey;
     private const string RefreshUrl = "https://securetoken.googleapis.com/v1/token?key=" + ApiKey;
     private const string ServerUrl = "https://api.quicktrick.bifigames.dev";
@@ -57,16 +58,16 @@ public sealed class Account
     /// <summary>Firebase's id of the account, null before the first sign-in.</summary>
     public string Uid => stored.uid.Length > 0 ? stored.uid : null;
 
-    /// <summary>The last login was to a new address, and a mail to confirm it is on its way.</summary>
-    public bool MailSent { get; private set; }
+    /// <summary>The last login was new to the game and belongs to this player now. To an email address, a mail to confirm it is on its way.</summary>
+    public bool Linked { get; private set; }
 
-    /// <summary>The linked address, or empty.</summary>
+    /// <summary>The linked address, the Google account's too, or empty.</summary>
     public string Email => stored.email;
 
     /// <summary>There is no login, or it has to be entered again.</summary>
     public bool NeedsLogin => stored.email.Length == 0 || refused;
 
-    /// <summary><see cref="LogIn"/> found another save. <see cref="TakeSave"/> changes to it.</summary>
+    /// <summary>The login found another save. <see cref="TakeSave"/> changes to it.</summary>
     public bool SaveWaiting => waiting != null;
 
     /// <summary>True once the player was offered to choose a name and link a login, whatever they answered.</summary>
@@ -108,14 +109,34 @@ public sealed class Account
     /// </summary>
     public async Task<Message> LogIn(string email, string password)
     {
-        DropSave();
-        MailSent = false;
         email = email.Trim();
         if (email.Length == 0 || password.Length == 0) return new Message("login-incomplete");
+        string request = JsonUtility.ToJson(new PasswordRequest { email = email, password = password });
+        return await LogIn(
+            token => http("POST", SignUpUrl, Json, token == null ? request : JsonUtility.ToJson(new LinkRequest { idToken = token, email = email, password = password }), null, null),
+            () => http("POST", PasswordUrl, Json, request, null, null), email);
+    }
+
+    /// <summary>The same with a Google account, which <paramref name="google"/> proves: the ID token from <see cref="GoogleLogin"/>.</summary>
+    public Task<Message> LogInWithGoogle(string google)
+    {
+        string proof = "id_token=" + google + "&providerId=google.com";
+        // Firebase refuses an empty idToken, so signing in needs a request without the field.
+        Task<(long, string)> Ask(string token) => http("POST", GoogleUrl, Json,
+            token == null ? JsonUtility.ToJson(new GoogleRequest { postBody = proof }) : JsonUtility.ToJson(new GoogleLinkRequest { postBody = proof, idToken = token }), null, null);
+        return LogIn(Ask, () => Ask(null), null);
+    }
+
+    /// <param name="link">Adds the login to the player whose token it gets. With null it creates an account; Google's also signs in to an existing one.</param>
+    /// <param name="email">Null for Google, which names the address in its answer and has confirmed it.</param>
+    private async Task<Message> LogIn(Func<string, Task<(long Status, string Body)>> link, Func<Task<(long Status, string Body)>> signIn, string email)
+    {
+        DropSave();
+        Linked = false;
         if (signingIn != null) await signingIn; // it may be creating an account right now
         if (stored.refreshToken.Length == 0)
         {
-            Task<Message> login = FirstLogIn(email, password);
+            Task<Message> login = FirstLogIn(link, signIn, email);
             signingIn = TokenAfter(login); // for whoever needs a token meanwhile, or a second account would be created
             Message answer = await login;
             await signingIn;
@@ -128,43 +149,42 @@ public sealed class Account
         if (token != null)
         {
             // Linking keeps the uid, so our server sees the same player. It ends the old refresh token, which Take replaces at once.
-            var linked = await http("POST", SignUpUrl, Json, JsonUtility.ToJson(new LinkRequest { idToken = token, email = email, password = password }), null, null);
+            var linked = await link(token);
             if (linked.Status == 200)
             {
                 var account = Parse<SignInAnswer>(linked.Body);
-                if (Take(account?.idToken, account?.refreshToken, account?.expiresIn, account?.localId, email) == null) return new Message("login-other");
-                SendConfirmMail();
+                if (Take(account?.idToken, account?.refreshToken, account?.expiresIn, account?.localId, email ?? account?.email) == null) return new Message("login-other");
+                Joined(email);
                 return null;
             }
-            if (ErrorCode(linked) != "EMAIL_EXISTS") return Explain(linked);
+            if (!Taken(linked)) return Explain(linked);
         }
 
-        var known = await http("POST", PasswordUrl, Json, JsonUtility.ToJson(new PasswordRequest { email = email, password = password }), null, null);
+        var known = await signIn();
         if (known.Status != 200) return Explain(known);
         var save = Parse<SignInAnswer>(known.Body);
         if (string.IsNullOrEmpty(save?.localId)) return new Message("login-other");
         if (save.localId == Uid) // this player: the password was changed, or the answer to an earlier linking got lost
         {
-            if (Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, email) == null) return new Message("login-other");
+            if (Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, email ?? save.email) == null) return new Message("login-other");
             await Arrive();
             return null;
         }
         waiting = save;
-        waitingEmail = email;
+        waitingEmail = email ?? save.email;
         return new Message("login-has-save");
     }
 
     /// <summary>A login before there is a player on this device: nothing to link and nothing to give up. Its quests, if any, are added to the save.</summary>
-    private async Task<Message> FirstLogIn(string email, string password)
+    private async Task<Message> FirstLogIn(Func<string, Task<(long Status, string Body)>> link, Func<Task<(long Status, string Body)>> signIn, string email)
     {
-        string request = JsonUtility.ToJson(new PasswordRequest { email = email, password = password });
-        var answer = await http("POST", SignUpUrl, Json, request, null, null);
-        bool known = ErrorCode(answer) == "EMAIL_EXISTS";
-        if (known) answer = await http("POST", PasswordUrl, Json, request, null, null);
+        var answer = await link(null);
+        bool known = Taken(answer);
+        if (known) answer = await signIn();
         if (answer.Status != 200) return Explain(answer);
         var account = Parse<SignInAnswer>(answer.Body);
-        if (Take(account?.idToken, account?.refreshToken, account?.expiresIn, account?.localId, email) == null) return new Message("login-other");
-        if (!known) SendConfirmMail();
+        if (Take(account?.idToken, account?.refreshToken, account?.expiresIn, account?.localId, email ?? account?.email) == null) return new Message("login-other");
+        if (email == null ? account.isNewUser : !known) Joined(email);
         return null;
     }
 
@@ -174,10 +194,11 @@ public sealed class Account
         return idToken;
     }
 
-    private void SendConfirmMail()
+    /// <summary>The login belongs to this player from now on.</summary>
+    private void Joined(string email)
     {
-        MailSent = true;
-        _ = http("POST", MailUrl, Json, JsonUtility.ToJson(new ConfirmMail { idToken = idToken }), null, null);
+        Linked = true;
+        if (email != null) _ = http("POST", MailUrl, Json, JsonUtility.ToJson(new ConfirmMail { idToken = idToken }), null, null);
     }
 
     /// <summary>After a login: fetches the name, a ticket for the next run and the quests.</summary>
@@ -230,6 +251,7 @@ public sealed class Account
         if (!refused && (Leaderboard.Current.Unsent || QuestSave.Unsent)) return new Message("no-connection");
         StartOver(new Stored());
         RunLog.Clear(); // the next player may be somebody else
+        GoogleLogin.Forget();
         return null;
     }
 
@@ -256,6 +278,9 @@ public sealed class Account
         QuestSave.Forget();
         Leaderboard.Current.Forget();
     }
+
+    /// <summary>The login has an account already. Google's has the second code if somebody linked its address with a password.</summary>
+    private static bool Taken((long Status, string Body) answer) => ErrorCode(answer) is "FEDERATED_USER_ID_ALREADY_LINKED" or "EMAIL_EXISTS";
 
     /// <summary>What went wrong at Firebase, for the player.</summary>
     private static Message Explain((long Status, string Body) answer) => answer.Status == 0 ? new Message("no-connection") : ErrorCode(answer) switch
@@ -344,6 +369,7 @@ public sealed class Account
         idTokenEnd = now().AddSeconds(lifetime);
         refused = false;
         uid ??= "";
+        email ??= "";
         if (stored.refreshToken != refresh || stored.uid != uid || stored.email != email)
         {
             stored.refreshToken = refresh;
@@ -420,10 +446,12 @@ public sealed class Account
 
     // The field names are those of the JSON: JsonUtility cannot map them.
     [Serializable] private sealed class Stored { public string refreshToken = "", uid = "", email = ""; public bool offered; }
-    [Serializable] private sealed class SignInAnswer { public string idToken, refreshToken, expiresIn, localId; }
+    [Serializable] private sealed class SignInAnswer { public string idToken, refreshToken, expiresIn, localId, email; public bool isNewUser; }
     [Serializable] private sealed class RefreshAnswer { public string id_token, refresh_token, expires_in, user_id; }
     [Serializable] private sealed class LinkRequest { public string idToken, email, password; public bool returnSecureToken = true; }
     [Serializable] private sealed class PasswordRequest { public string email, password; public bool returnSecureToken = true; }
+    [Serializable] private class GoogleRequest { public string postBody, requestUri = "http://localhost"; public bool returnSecureToken = true; } // the address is demanded, but not used
+    [Serializable] private sealed class GoogleLinkRequest : GoogleRequest { public string idToken; }
     [Serializable] private sealed class ConfirmMail { public string requestType = "VERIFY_EMAIL", idToken; }
     [Serializable] private sealed class ResetMail { public string requestType = "PASSWORD_RESET", email; }
     [Serializable] private sealed class TokenRequest { public string idToken; }

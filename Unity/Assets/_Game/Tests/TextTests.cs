@@ -214,11 +214,13 @@ public sealed class TextTests
             yield return Fits(key);
         }
         settings.enabled = true;
+        GoogleLogin.Ask = () => System.Threading.Tasks.Task.FromResult(""); // with the button that only the phone has
         yield return Press("settings-login");
+        GoogleLogin.Ask = null;
         yield return Fits("login");
         foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("login-") && key != "login-title"))
         {
-            bool button = key == "login-sure", above = key is "login-note" or "login-linked" or "login-welcome";
+            bool button = key == "login-sure", above = key is "login-note" or "login-linked" or "login-google-linked" or "login-welcome";
             if (button) ui.Q<Button>("login-submit").Say(key);
             else ui.Q<Label>(above ? "login-note" : "login-problem").Say(key, key switch { "login-weak" => 6, "login-welcome" => "WWWWWWWWWWWWWWWW", _ => address });
             yield return Fits(key);

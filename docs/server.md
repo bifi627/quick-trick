@@ -137,6 +137,14 @@ Only for sign-in; the free Spark plan is enough. Checked against Firebase's docu
 2. **Sign-in methods.** Security, Authentication, "Get started", tab "Sign-in method": enable Anonymous, Google and Email/Password, and save each. Leave "Email link" off: the free plan sends 5 such emails a day.
 3. **API key.** Project settings, General, "Your apps", `</>`, register a web app. `apiKey` goes into the app. It is not a secret: it only names the project.
 4. **Restrict the key.** console.cloud.google.com/apis/credentials, the same project, "Browser key (auto created by Firebase)". Application restrictions: None, because the app's web requests carry nothing Google could check. API restrictions: "Restrict key", only `Identity Toolkit API` and `Token Service API`.
+5. **Android apps, for the Google login** (checked against Google's documentation on 2026-12-29). Google shows its dialog only to apps whose id and signing key it knows. Project settings, General, "Your apps", "Add app", Android; skip the download of `google-services.json` and the steps after it, the game does not use them. Fingerprints are added later in the same place, "Add fingerprint".
+
+   | Package name | SHA-1 fingerprint |
+   | --- | --- |
+   | `dev.bifigames.quicktrick` | from Play Console: "Protected with Play", "Play Store protection", "Manage Play app signing". Not the upload key's. If the page lists several app signing keys, add each. |
+   | `dev.bifigames.quicktrick.test` | of the debug key on the PC that makes the test build: `keytool -list -v -keystore ~/.android/debug.keystore -storepass android` (`keytool` is in Unity's `AndroidPlayer/OpenJDK/bin`) |
+
+   The client id in `GoogleLogin.cs` is not one of these: it is the web client Firebase created with the Google login (Sign-in method, Google, "Web SDK configuration"). If a fingerprint is missing, the dialog fails or closes by itself, and Google may report that as closed by the player. The phone's log has the reason: `adb logcat -s GoogleLogin`.
 
 ## Backups
 

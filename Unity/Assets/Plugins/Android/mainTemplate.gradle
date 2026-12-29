@@ -5,8 +5,11 @@ apply from: '../shared/common.gradle'
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
-    // Google Play in-app updates, for PlayUpdate.java. The only line here that is not from Unity 6000.7.1f1's own mainTemplate.gradle.
-    implementation 'com.google.android.play:app-update:2.1.0'
+    // Google's libraries for our Java files. The only lines here that are not from Unity 6000.7.1f1's own mainTemplate.gradle.
+    implementation 'com.google.android.play:app-update:2.1.0' // PlayUpdate.java
+    implementation 'androidx.credentials:credentials:1.6.0' // GoogleLogin.java, with the next two
+    implementation 'androidx.credentials:credentials-play-services-auth:1.6.0' // for Android 13 and older
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.2.1'
 **DEPS**}
 
 android {
