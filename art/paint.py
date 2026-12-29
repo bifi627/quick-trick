@@ -31,8 +31,8 @@ def linear(name):
     return [((int(code[i:i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (1, 3, 5)]
 
 
-def paint(tree, look, image):
-    """The picture as shader nodes. look: "cloth", "smooth" or "wood"."""
+def paint(tree, look, image, flat=None):
+    """The picture as shader nodes. look: "cloth", "smooth" or "wood", or "folds": only the folds of cloth, over the picture flat."""
     nodes, links = tree.nodes, tree.links
     nodes.clear()
 
@@ -69,7 +69,7 @@ def paint(tree, look, image):
         return node("TexNoise", {"Vector": node("VectorMath", {0: where, 1: stretch}, operation="MULTIPLY").outputs[0],
                                  "Scale": scale, "Detail": detail, "Distortion": distortion}).outputs[0]
 
-    colour = node("Attribute", attribute_name="paint").outputs["Color"]
+    colour = node("TexImage", image=flat).outputs["Color"] if flat else node("Attribute", attribute_name="paint").outputs["Color"]
     normal = node("NewGeometry").outputs["Normal"]
     open_ = node("AmbientOcclusion", {"Distance": 0.22 if look != "wood" else 0.12}, samples=16, only_local=True).outputs["AO"]
     round_ = node("Bevel", {"Radius": 0.022 if look != "wood" else 0.012}, samples=8).outputs[0]
@@ -82,23 +82,49 @@ def paint(tree, look, image):
         colour = mix("OVERLAY", 0.35, colour, mix("MIX", grain, (0.25, 0.25, 0.25), (0.85, 0.85, 0.85)))
         colour = mix("MIX", calc("MULTIPLY", edge, 0.4), colour, (1, 0.93, 0.8))
     else:
-        if look == "cloth":  # as if the light came from above and the left, whatever the pose
+        if look in ("cloth", "folds"):  # as if the light came from above and the left, whatever the pose
             bump = node("Bump", {"Distance": 0.05, "Strength": 1.0, "Height": noise(2.1, 1.0, (1, 1, 1.8), 0.9)}).outputs[0]
             fold = calc("MULTIPLY", dot(node("VectorMath", {0: bump, 1: normal}, operation="SUBTRACT").outputs[0], (-0.45, -0.35, 0.8)), 2.1)
             colour = mix("MIX", calc("MULTIPLY", fold, 1.6, True), colour, mix("SCREEN", 0.75, colour, colour))
             colour = mix("MIX", calc("MULTIPLY", fold, -1.8, True), colour, mix("MULTIPLY", 1.0, colour, (0.42, 0.36, 0.55)))
-        colour = mix("OVERLAY", 0.16 if look == "cloth" else 0.05, colour, mix("MIX", noise(16, 3, (1, 1, 0.5)), (0.2, 0.2, 0.2), (0.8, 0.8, 0.8)))
-        colour = mix("MIX", calc("MULTIPLY", edge, 0.6), colour, mix("SCREEN", 1.0, colour, mix("MIX", 0.5, colour, (0.35, 0.33, 0.3))))
-    colour = mix("MULTIPLY", 1.0, colour, mix("MIX", steps(open_, (0.25, 0), (0.95, 1)), (0.36, 0.32, 0.55), (1, 1, 1)))
+        colour = mix("OVERLAY", 0.05 if look == "smooth" else 0.16, colour, mix("MIX", noise(16, 3, (1, 1, 0.5)), (0.2, 0.2, 0.2), (0.8, 0.8, 0.8)))
+        if look != "folds":
+            colour = mix("MIX", calc("MULTIPLY", edge, 0.6), colour, mix("SCREEN", 1.0, colour, mix("MIX", 0.5, colour, (0.35, 0.33, 0.3))))
+    if look != "folds":
+        colour = mix("MULTIPLY", 1.0, colour, mix("MIX", steps(open_, (0.25, 0), (0.95, 1)), (0.36, 0.32, 0.55), (1, 1, 1)))
     links.new(node("Emission", {0: colour}).outputs[0], node("OutputMaterial").inputs[0])
     nodes.active = node("TexImage", image=image)  # the bake writes here
 
 
-def bake(pieces, material):
-    """Unwraps the pieces into their cells, paints the picture with the material's name and gives them the material."""
+def cycles():
     scene = bpy.context.scene
     scene.render.engine, scene.cycles.device, scene.cycles.samples, scene.cycles.seed = "CYCLES", "CPU", 12, 0
     scene.cycles.use_adaptive_sampling = False
+    return scene
+
+
+def crease(body, flat):
+    """The picture of a body with folds painted over all of it, from the bottom row up. The body keeps its places in the picture."""
+    scene, size = cycles(), flat.size[0]
+    image, paper = bpy.data.images.new("folds", size, size), bpy.data.materials.new("folds")
+    paint(paper.node_tree, "folds", image, flat)
+    data = body.data
+    data.materials.clear()
+    data.materials.append(paper)
+    bpy.ops.object.select_all(action="DESELECT")
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.bake(type="EMIT", margin=128, margin_type="EXTEND")
+    pixels = np.empty(4 * size * size, np.float32)
+    image.pixels.foreach_get(pixels)
+    bpy.data.materials.remove(paper)
+    bpy.data.images.remove(image)
+    return pixels.reshape(size, size, 4)
+
+
+def bake(pieces, material):
+    """Unwraps the pieces into their cells, paints the picture with the material's name and gives them the material."""
+    scene = cycles()
     whole = np.ones((SIZE, SIZE, 4), np.float32)
     for piece in pieces:
         x, y, size = CELLS[piece.name]

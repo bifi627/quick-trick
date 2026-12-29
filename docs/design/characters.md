@@ -10,10 +10,10 @@ What Dennis decided in an interview on 26 December 2026, for #26 and what follow
 | Riders | Two bodies to dress, a man and a woman, without names or a story for now. From Kenney's pack: `character-large` and `character-feminine`. The man comes into the game first. |
 | Body shapes | Later a few fixed bodies (for example small, tall, broad). No sliders. |
 | Outfit | Single parts that can be mixed, and every part fits every body. |
-| Slots | Jacket, trousers, boots, gloves, headwear (helmet or hat), goggles. A slot can be empty. |
+| Slots | Jacket, trousers, boots, gloves, headwear (helmet or hat), goggles. A slot can be empty, so every part of an outfit can be taken off. Under it is underwear, painted on the body: a light sleeveless top and shorts with navy edges. Arms, legs and feet are bare, so that T-shirts and shorts can become pieces later. No rider is ever naked (29 December 2026). |
 | Skins and pieces | A full designed outfit, with its snowboard, is a **skin**. Players unlock it as a whole and wear it complete or in parts. Single pieces are unlocked too, for a lower price, so that players can put together outfits of their own (29 December 2026). |
 | Colours | Each colour is an item of its own: "jacket, orange" and "jacket, teal". |
-| The person | Skin tone and hair colour can be chosen. |
+| The person | Skin tone and hair colour can be chosen. Hair belongs to the person, not to an outfit: taking off the clothes leaves the ponytail on. |
 | More items | Snowboards, something on the back (backpack, cape), the track in the snow. |
 | Style | Sporty and colourful first, later all sorts of designs. |
 | Getting items | Coins from runs, quests and goals, and real money. What is sold for real money, and how, is decided later. |
@@ -22,7 +22,7 @@ What Dennis decided in an interview on 26 December 2026, for #26 and what follow
 
 ## First version
 
-One fixed look per rider and nothing to choose. Approved by Dennis on the phone on 26 December 2026; the ponytail replaced two braids after that. Since 28 December 2026 the clothes are painted with soft folds and light edges, and what was black is navy (#111). The faces stay as they were.
+One fixed look per rider and nothing to choose. Approved by Dennis on the phone on 26 December 2026; the ponytail replaced two braids after that. Since 28 December 2026 the clothes are painted with soft folds and light edges, and what was black is navy (#111). The faces stayed as they were until 29 December 2026: then the man lost the piercing in his eyebrow and the woman her green strand, and her painted hair got the brown of the ponytail.
 
 | | Man | Woman |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ One fixed look per rider and nothing to choose. Approved by Dennis on the phone 
 
 ## What follows from this
 
-- **Parts are models, not paint.** Each part is a mesh of its own on the rider's skeleton. `art/outfits.py` makes it in the colours of the shared palette, and `art/paint.py` paints folds and edges on it. Both bodies share one skeleton and nearly the same measurements, so one file fits both. Because pieces are mixed, look at a new one with pieces of other outfits too; the head is where they get in each other's way. A raised hood has to hide the hair (`Outfit` does not do that yet). A new body shape needs the same skeleton; a much broader one needs its own versions of the clothes.
+- **Parts are models, not paint.** Each part is a mesh of its own on the rider's skeleton. `art/outfits.py` makes it in the colours of the shared palette, and `art/paint.py` paints folds and edges on it. Both bodies share one skeleton and nearly the same measurements, so one file fits both. Because pieces are mixed, look at a new one with pieces of other outfits too; the head is where they get in each other's way. A raised hood has to hide the ponytail (`Outfit` does not do that yet); the hair painted on the head stays. A new body shape needs the same skeleton; a much broader one needs its own versions of the clothes.
 - **A look is a short list of names**, one per slot, plus body, skin tone and hair colour. That is small enough to send with a run. It never goes into the rules or into the check of a replay.
 - **Skin tone and hair colour need a new face texture.** In the pack, skin, hair and face are painted into one picture. They have to be separated first.
 - **Coins are not kept after a run today**, and quest progress is kept with the server too, but believed as the app sends it (#120). Items that cost coins or money need an account of what a player owns, and with money involved it has to be on the server.

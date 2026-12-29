@@ -8,16 +8,16 @@ A surface is a function (u, v) -> point. Clothes are lofted along surfaces, and 
 """
 import math
 import os
-import shutil
 import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # Blender does not look beside the script
 import props
-from paint import bake
+from paint import bake, crease
 from props import NAMES, OUT, Model, steady_files
 
 SHOULDER, ELBOW, WRIST = Vector((0.251, -0.03, 2.315)), Vector((0.764, -0.02, 2.27)), Vector((1.125, -0.055, 2.225))
@@ -534,12 +534,8 @@ def goggles(material, name="goggles_wide", lens="yellow", glint="white", frame="
 
 
 def ponytail(material, name="hair_ponytail", hair="bark", tie="yellow"):
-    """Hair under a hat or helmet: it covers the back of the head and ends in a ponytail that falls over the hood."""
+    """Only the tail, which falls over the hood of a jacket. The hair on the head is painted, in the same brown (skins)."""
     m, on_head = Clothes(name), only("Head")
-    head = lifted(lambda u, z: Vector((math.sin(u) * 0.205 * (1 - 2.2 * max(0, 2.74 - z)), HEAD_Y - math.cos(u) * 0.245 * (1 - 1.6 * max(0, 2.74 - z)), z)))
-    m.patch(head, spread(1.02, math.tau - 1.02, 14), [2.575, 2.66, 2.76, 2.86, 2.92], 0.016, hair, on_head, inset=0.02, deep=0.03)
-    for s in (-1, 1):  # a lock before each ear
-        m.patch(head, [s * 0.8, s * 0.95, s * 1.1], [2.63, 2.74, 2.92], 0.016, hair, on_head, inset=0.05, deep=0.03)
     path = [(0, 0.1, 2.655), (0, 0.19, 2.675), (0, 0.24, 2.685), (0, 0.32, 2.675), (0.005, 0.4, 2.61), (0.01, 0.445, 2.5), (0.005, 0.455, 2.38), (-0.005, 0.44, 2.27), (-0.02, 0.41, 2.18)]
     m.loft(tube(path, [0.04, 0.045, 0.06, 0.088, 0.1, 0.098, 0.082, 0.052, 0.012], 9), lambda r, i: hair, on_head)
     m.loft(tube([(0, 0.195, 2.676), (0, 0.215, 2.682), (0, 0.24, 2.685)], [0.062, 0.07, 0.066], 9), lambda r, i: tie, on_head)
@@ -650,19 +646,111 @@ def pieces(m):
 KENNEY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kenney")
 
 
-def skins():
-    """The painted faces. The man's is Kenney's as it is; the woman's loses the piercing under her lip."""
-    shutil.copy(os.path.join(KENNEY, "skater-masculine.png"), os.path.join(OUT, "riders", "skin_man.png"))
-    image = bpy.data.images.load(os.path.join(KENNEY, "skater-feminine.png"))
-    size, pixels = image.size[0], list(image.pixels)
-    at = lambda x, y: 4 * ((size - 1 - y) * size + x)  # y counts from the top, as in a paint program
-    skin = pixels[at(305, 281):at(305, 281) + 4]
-    for y in range(274, 290):
-        for x in range(314, 330):
-            pixels[at(x, y):at(x, y) + 4] = skin
-    image.pixels = pixels
-    image.filepath_raw = os.path.join(OUT, "riders", "skin_woman.png")
-    image.save()
+# The underwear, and the skin around it in the tones of Kenney's hands. Not from the palette, whose picture it is not in.
+WEAR = {"cloth": "#c3cee0", "shade": "#a9b7cf", "trim": "#3a4468", "skin": "#f59574", "skin_under": "#f58c6a", "skin_line": "#dd7452"}
+
+
+# The rows of the legs in Kenney's picture, and where they lie in ours: the shorts get more room, for a clean edge, and the bare legs less.
+LEG_ROWS = (764, 787, 899, 999, 1024), (764, 787, 983, 1013, 1024)
+
+
+def shorts(data):
+    """Rounds Kenney's hips between the legs, where they have hard corners and the light made a bump. Also moves the legs to their new rows in the picture. Returns the normals."""
+    if data.has_custom_normals:
+        data.attributes.remove(data.attributes["custom_normal"])
+    bm = bmesh.new()
+    bm.from_mesh(data)
+    near = lambda v, side, low, high: abs(v.co.x) < side and low < v.co.z < high
+    for v in bm.verts:
+        if near(v, 0.1, 1.3, 1.45):
+            v.co.y += (1 - abs(v.co.x) / 0.1) * (-0.04 if v.co.y < -0.15 else 0.02 if v.co.y > 0.02 else 0)
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if all(near(v, 0.22, 1.05, 1.56) for v in e.verts)], cuts=2, use_grid_fill=True)
+    for _ in range(6):
+        bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if near(v, 0.17, 1.22, 1.5)], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    for face in bm.faces:
+        face.smooth = True
+    bm.to_mesh(data)
+    bm.free()
+    normals = [Vector(n.vector) for n in data.corner_normals]
+    for corner in data.uv_layers.active.data:
+        x, y = corner.uv.x * 1024, 1024 - corner.uv.y * 1024
+        if x > 611 and y > 764:
+            corner.uv.y = 1 - np.interp(y, *LEG_ROWS) / 1024
+    return normals
+
+
+def skins(bodies):
+    """The painted bodies. Heads and hands are Kenney's, without piercings, gloves and the woman's green strand. The rest is underwear, a sleeveless top and shorts, and bare arms, legs and feet, so that T-shirts and shorts can go over it."""
+    def load(file):
+        image = bpy.data.images.load(os.path.join(KENNEY, file + ".png"))
+        pixels = np.empty(len(image.pixels), "f")
+        image.pixels.foreach_get(pixels)
+        return image, pixels.reshape(image.size[1], image.size[0], 4)[::-1]  # rows from the top, as in a paint program
+
+    images = {"man": load("skater-masculine"), "woman": load("skater-feminine")}
+    man, woman = images["man"][1], images["woman"][1]
+    y, x = np.mgrid[0:1024, 0:1024] + 0.5
+
+    ring = (x > 266) & (x < 277) & (y > 192) & (y < 203)  # in the man's eyebrow, whose edge goes on under it
+    brow = np.clip(x - 267 - 1.5 * (199.5 - y), 0, 1)[..., None]
+    man[ring] = (man[212, 262] * (1 - brow) + man[205, 272] * brow)[ring]
+    woman[274:290, 314:330] = woman[281, 305]  # under her lip
+    strand = (y < 480) & (x < 639) & (woman[..., 1] > woman[..., 0])
+    woman[strand] = woman[20, 300]
+    skin, black = woman[212, 262].copy(), woman[20, 300].copy()  # her hair gets the brown of the ponytail; eye and mouth stay black
+    eye, mouth = (x > 262) & (x < 301) & (y > 209) & (y < 242), (x > 302) & (x < 340) & (y > 254) & (y < 274)
+    hair = np.clip((skin[0] - woman[..., 0]) / (skin[0] - black[0]), 0, 1) * ((y < 480) & (x < 639) & ~eye & ~mouth)
+    woman[..., :3] += hair[..., None] * (np.array(props.rgb("bark")) - black[:3])
+    hands = ((x > 824) & (y > 134) & (y < 524)) | ((x > 639) & (y > 524) & (y < 764))
+    man[hands] = woman[hands]
+
+    fabric = np.zeros((1024, 1024, 1), "f")
+
+    def wear(where, name, light=1.0):
+        colour = np.ones((1024, 1024, 4), "f")
+        colour[..., :3] = [int(WEAR[name][i:i + 2], 16) / 255 for i in (1, 3, 5)] * np.broadcast_to(light, (1024, 1024))[..., None]
+        share = np.asarray(where, "f")[..., None]
+        for pixels in (man, woman):
+            pixels[:] = pixels * (1 - share) + colour * share
+        fabric[:] = fabric * (1 - share) + share * (not name.startswith("skin"))
+
+    between = lambda value, low, high: (value > low) & (value < high)
+    oval = lambda x, y, wide, high: np.clip((1 - np.hypot(x / wide, y / high)) * high + 0.5, 0, 1)  # with a soft edge
+    # The top: back, collar and front lie below each other, the arms left and right of the collar.
+    top, side, front = (x < 639) & (y > 490), np.abs(x - 320), y - 745
+    wear(top, "cloth", 1 - 0.1 * np.clip(np.abs(front) / 260, 0, 1) ** 2)
+    wear(oval(x - 320, y - 748, 50, 38), "trim")
+    wear(between(x, 311, 329) & between(front, 30, 118), "shade")
+    for button in (54, 78, 102):
+        wear(oval(x - 320, front - button, 4.5, 4.5), "trim")
+    arms, hole = top & (np.abs(front) < 86), 63 + 16 * (front / 85) ** 2
+    wear(arms * np.clip(side - hole + 5.5, 0, 1), "trim")
+    wear(arms * np.clip(side - hole + 0.5, 0, 1), "skin")
+    wear(arms * np.clip(side - hole + 0.5, 0, 1) * np.clip((np.abs(front) - 40) / 45, 0, 1), "skin_under")
+    # The shorts, from the waist down, then the legs and the feet. In Kenney's rows, see LEG_ROWS.
+    legs, feet, row = (x > 611) & (y > 764), between(x, 639, 824) & (y < 524), np.interp(y, *reversed(LEG_ROWS))
+    left = np.where(x < 727, 1454 - x, np.where(x > 917, 1834 - x, x))  # the right leg lies mirrored on both sides of the left one
+    waist = np.interp(left, [807, 818, 826, 838], [787, 802, 802, 787])  # the mesh begins lower at the sides
+    height = np.interp(left, [742, 765, 780, 803, 822, 840, 861, 882, 902], [1.11, 1.13, 1.17, 1.21, 1.27, 1.25, 1.19, 1.14, 1.11])  # of the leg's points in row 874
+    hem = 874 + (height - 1.17) * 107  # so that the edge is level
+    wear(legs, "cloth")
+    wear(legs * np.clip((waist + 14 - row) * 1.75 + 0.5, 0, 1), "trim")
+    wear(legs * np.clip((row - hem + 5) * 1.75 + 0.5, 0, 1), "trim")
+    wear(legs * np.clip((row - hem) * 1.75 + 0.5, 0, 1), "skin")
+    wear(feet, "skin")
+    wear((x > 639) & (y < 134), "skin_under")  # the soles
+    for foot in (0, 175):
+        for toe in (711, 719, 728, 738):
+            wear(between(x, toe - 0.8, toe + 0.8) & between(y - foot, 270, 300), "skin_line")
+
+    for name, (image, pixels) in images.items():
+        image.pixels.foreach_set(pixels[::-1].ravel())
+        folds = crease(bodies[name], image)[::-1]
+        share = fabric * 0.85
+        pixels[:] = pixels * (1 - share) + folds * share
+        image.pixels.foreach_set(pixels[::-1].ravel())
+        image.filepath_raw = os.path.join(OUT, "riders", f"skin_{name}.png")
+        image.save()
 
 
 SLOTS = {"head": ("Head", "Neck"), "boots": ("Foot", "Toes"), "trousers": ("UpLeg", "Leg", "Hips"), "gloves": ("Hand",),
@@ -674,7 +762,7 @@ def slot_of(bone):
     return next(slot for slot, starts in SLOTS.items() if bone.startswith(starts))
 
 
-def body(name, mesh, material):
+def body(name, mesh, normals, material):
     """Cuts one of Kenney's bodies into a mesh per slot, so that clothes can hide what they cover."""
     data, groups, parts = mesh.data, [g.name for g in mesh.vertex_groups], []
     data.materials.clear()
@@ -693,9 +781,18 @@ def body(name, mesh, material):
         part.name = part.data.name = want
         bm = bmesh.new()
         bm.from_mesh(part.data)
-        bmesh.ops.delete(bm, geom=[f for f, s in zip(bm.faces, slots) if s != want], context="FACES")
+        kept = {f: [normals[l.index] for l in f.loops] for f in bm.faces}
+        shins = set()
+        if want == "boots":  # the feet go up under the trousers, or there would be a gap when the boots are off
+            shins = {f for f, s in zip(bm.faces, slots) if s == "trousers" and all(v.co.z < 0.5 for v in f.verts)}
+        bmesh.ops.delete(bm, geom=[f for f, s in zip(bm.faces, slots) if s != want and f not in shins], context="FACES")
+        if shins:  # a little thinner than the legs, which may be drawn too
+            for v, inward in [(v, -v.normal) for v in bm.verts if v.co.z > 0.25]:
+                v.co += inward * 0.012
         bm.to_mesh(part.data)
+        kept = [n for f in bm.faces for n in kept[f]]
         bm.free()
+        part.data.normals_split_custom_set(kept)  # those of the whole body, or the cuts would show as edges
         parts.append(part)
     print(f"BODY    {name:14} {', '.join(f'{p.name} {len(p.data.polygons)}' for p in parts)}")
     return parts
@@ -733,7 +830,6 @@ if __name__ == "__main__":
     os.makedirs(os.path.join(OUT, "riders"), exist_ok=True)
     steady_files()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    skins()
     skeleton, man = kenney("character-large")
     other, woman = kenney("character-feminine")
     bpy.data.objects.remove(other)
@@ -743,8 +839,11 @@ if __name__ == "__main__":
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     for bone in skeleton.pose.bones:
         bone.matrix_basis.identity()  # the file has a pose in it, and SkeletonRider starts from the shape the clothes are made for
-    for name, mesh in (("man", man), ("woman", woman)):
-        export("body_" + name, skeleton, body(name, mesh, bpy.data.materials.new("Skin")))
+    bodies = {"man": man, "woman": woman}
+    normals = {name: shorts(mesh.data) for name, mesh in bodies.items()}
+    skins(bodies)
+    for name, mesh in bodies.items():
+        export("body_" + name, skeleton, body(name, mesh, normals[name], bpy.data.materials.new("Skin")))
         bpy.data.materials.remove(bpy.data.materials["Skin"])
     cloth = bpy.data.materials.new("Cloth")
     clothes, board = pieces(cloth), props.snowboard(cloth)

@@ -15,6 +15,8 @@ LOOKS = {
     "woman": ("woman", "jacket_puffer trousers_stripe boots_dial gloves_yellow hat_beanie goggles_wide hair_ponytail", "snowboard"),
     "guard_man": ("man", "jacket_guard trousers_guard boots_guard gloves_guard hat_guard goggles_guard", "snowboard_guard"),
     "guard_woman": ("woman", "jacket_guard trousers_guard boots_guard gloves_guard hat_guard goggles_guard", "snowboard_guard"),
+    "under_man": ("man", "", "snowboard"),
+    "under_woman": ("woman", "hair_ponytail", "snowboard"),
 }
 # Bone, axis in the world, degrees, in this order. Only roughly the game's poses: SkeletonRider has the real ones.
 X, Y = Vector((1, 0, 0)), Vector((0, 1, 0))
@@ -100,7 +102,7 @@ scene.collection.objects.link(camera)
 scene.camera = camera
 scene.render.resolution_x, scene.render.resolution_y = 1500, 1100
 
-looks = WANTED or list(LOOKS)
+looks = WANTED or list(LOOKS)[:4]  # more do not fit into the picture
 for row, pose in (("stand", STAND), ("crouch", CROUCH)):
     riders = [dress(look, i * 2.1, pose) for i, look in enumerate(looks)]
     middle = Vector(((len(looks) - 1) * 1.05, 0, 1.6))
