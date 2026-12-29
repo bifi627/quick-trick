@@ -59,6 +59,8 @@ public sealed class GameRunner : MonoBehaviour
     public float SlopeHalfWidth => slopeHalfWidth;
     /// <summary>Share of the screen height, from the bottom, where a touch steers.</summary>
     public float SteerZone => steerZone;
+    /// <summary>Whether a finger is steering, or makes the drag that a prompt asks for.</summary>
+    public bool Steering => steerTouch != -1;
     /// <summary>Whether a place on the screen is on the pause button. Touches that start there are not the run's.</summary>
     public Func<Vector2, bool> OnPauseButton { get; set; }
     /// <summary>
