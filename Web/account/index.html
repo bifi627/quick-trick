@@ -42,30 +42,26 @@
         <button class="danger" id="delete" data-text="delete"></button>
         <button class="plain" id="cancel" data-text="cancel"></button>
       </div>
-      <p data-text="without"></p>
     </main>
     <script>
       const texts = {
         en: {
           title: "Delete your account", what: "Log in with the account that you connected in the game. We then delete at once and for good: your login with the email address, your player name, your quest progress, and all your runs with their places on the leaderboard. What the game has saved on your device stays there until you uninstall it.",
           email: "Email address", password: "Password", login: "Log in", reset: "Reset password", found: "This account will be deleted:", delete: "Delete for good", cancel: "Cancel",
-          without: "You play without a login? Then open the settings in the game and tap DELETE ACCOUNT.",
           done: "Your account and everything that belongs to it is deleted.", wrong: "Address or password is wrong.", none: "There is no Quick Trick account for this login.", often: "Too many attempts. Please try again later.",
-          connection: "This did not work. Please check your connection and try again.", again: "Please log in once more to finish the deletion.", address: "Please enter your email address first.", sent: "If the address has an account, a mail to choose a new password is on its way.",
+          connection: "This did not work. Please check your connection and try again.", again: "Please log in once more to finish the deletion.", address: "Please enter your email address first.", google: "The Google button did not load. Please check your connection or your ad blocker and reload the page.", sent: "If the address has an account, a mail to choose a new password is on its way.",
         },
         de: {
           title: "Konto löschen", what: "Melde dich mit dem Konto an, das du im Spiel verbunden hast. Wir löschen dann sofort und endgültig: dein Login mit der E-Mail-Adresse, deinen Spielernamen, deinen Quest-Fortschritt und alle deine Fahrten mit ihren Plätzen in der Rangliste. Was das Spiel auf deinem Gerät gespeichert hat, bleibt dort, bis du es deinstallierst.",
           email: "E-Mail-Adresse", password: "Passwort", login: "Anmelden", reset: "Passwort zurücksetzen", found: "Dieses Konto wird gelöscht:", delete: "Endgültig löschen", cancel: "Abbrechen",
-          without: "Du spielst ohne Login? Dann öffne im Spiel die Einstellungen und tippe auf KONTO LÖSCHEN.",
           done: "Dein Konto und alles, was dazugehört, ist gelöscht.", wrong: "Adresse oder Passwort ist falsch.", none: "Zu diesem Login gibt es kein Quick-Trick-Konto.", often: "Zu viele Versuche. Bitte versuch es später noch einmal.",
-          connection: "Das hat nicht geklappt. Bitte prüfe deine Verbindung und versuch es noch einmal.", again: "Bitte melde dich noch einmal an, um das Löschen abzuschließen.", address: "Bitte gib zuerst deine E-Mail-Adresse ein.", sent: "Wenn die Adresse ein Konto hat, ist eine Mail für ein neues Passwort unterwegs.",
+          connection: "Das hat nicht geklappt. Bitte prüfe deine Verbindung und versuch es noch einmal.", again: "Bitte melde dich noch einmal an, um das Löschen abzuschließen.", address: "Bitte gib zuerst deine E-Mail-Adresse ein.", google: "Der Google-Button wurde nicht geladen. Bitte prüfe deine Verbindung oder deinen Werbeblocker und lade die Seite neu.", sent: "Wenn die Adresse ein Konto hat, ist eine Mail für ein neues Passwort unterwegs.",
         },
         ru: {
           title: "Удалить аккаунт", what: "Войди в аккаунт, который ты привязал в игре. Мы сразу и навсегда удалим: твой вход с адресом почты, имя игрока, прогресс заданий и все заезды вместе с местами в таблице лидеров. То, что игра сохранила на твоём устройстве, останется там, пока ты её не удалишь.",
           email: "Адрес почты", password: "Пароль", login: "Войти", reset: "Сбросить пароль", found: "Этот аккаунт будет удалён:", delete: "Удалить навсегда", cancel: "Отмена",
-          without: "Играешь без входа? Тогда открой в игре настройки и нажми «УДАЛИТЬ АККАУНТ».",
           done: "Твой аккаунт и всё, что с ним связано, удалено.", wrong: "Неверный адрес или пароль.", none: "Для этого входа нет аккаунта Quick Trick.", often: "Слишком много попыток. Попробуй позже.",
-          connection: "Не получилось. Проверь соединение и попробуй ещё раз.", again: "Войди ещё раз, чтобы завершить удаление.", address: "Сначала введи адрес почты.", sent: "Если у адреса есть аккаунт, письмо для нового пароля уже в пути.",
+          connection: "Не получилось. Проверь соединение и попробуй ещё раз.", again: "Войди ещё раз, чтобы завершить удаление.", address: "Сначала введи адрес почты.", google: "Кнопка Google не загрузилась. Проверь соединение или блокировщик рекламы и обнови страницу.", sent: "Если у адреса есть аккаунт, письмо для нового пароля уже в пути.",
         },
       };
       const language = texts[navigator.language.slice(0, 2)] ? navigator.language.slice(0, 2) : "en", text = texts[language];
@@ -76,7 +72,7 @@
       // The same Firebase project, web client and server as in the game (Account.cs, GoogleLogin.cs). None of it is a secret.
       const key = "AIzaSyAbOzw74l2Or2QbwgufBV7f2mu7o3aZnWU", googleClient = "308173676053-qkmulldou2o0aarim4ggkj5lanjn0tfh.apps.googleusercontent.com";
       const server = "https://api.quicktrick.bifigames.dev";
-      let account; // Firebase's answer to the login
+      let token; // Firebase's, of the account that is shown
 
       const say = (name, good = false) => {
         $("#message").hidden = !name;
@@ -86,14 +82,14 @@
       const show = section => { login.hidden = section !== login; found.hidden = section !== found; };
       /** Firebase's answer, or a throw with the name of the text that explains the failure. */
       const firebase = async (method, body) => {
-        const answer = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${method}?key=${key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const answer = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${method}?key=${key}`, { method: "POST", headers: { "Content-Type": "application/json", "X-Firebase-Locale": language }, body: JSON.stringify(body) });
         const json = await answer.json();
         if (answer.ok) return json;
         const code = json.error?.message?.split(" ")[0];
         throw { INVALID_LOGIN_CREDENTIALS: "wrong", INVALID_EMAIL: "wrong", USER_DISABLED: "wrong", TOO_MANY_ATTEMPTS_TRY_LATER: "often", CREDENTIAL_TOO_OLD_LOGIN_AGAIN: "again", TOKEN_EXPIRED: "again", INVALID_ID_TOKEN: "again", USER_NOT_FOUND: "again", EMAIL_NOT_FOUND: "sent" }[code] ?? "connection";
       };
-      const ours = async method => {
-        const answer = await fetch(server + "/v1/player", { method, headers: { Authorization: "Bearer " + account.idToken } });
+      const ours = async (method, idToken) => {
+        const answer = await fetch(server + "/v1/player", { method, headers: { Authorization: "Bearer " + idToken } });
         if (!answer.ok) throw answer.status === 401 ? "again" : "connection";
         return answer;
       };
@@ -110,14 +106,14 @@
         buttons.forEach(button => button.disabled = false);
       };
 
-      const loggedIn = async answer => {
-        account = answer;
-        if (account.isNewUser) { // Google's login makes an account if there is none
-          await firebase("delete", { idToken: account.idToken });
+      const loggedIn = async ({ idToken, email, isNewUser }) => {
+        if (isNewUser) { // Google's login makes an account if there is none
+          await firebase("delete", { idToken });
           throw "none";
         }
-        const player = await (await ours("PUT")).json();
-        $("#player").textContent = `${player.name} #${player.tag}, ${account.email}`;
+        const player = await (await ours("PUT", idToken)).json();
+        token = idToken;
+        $("#player").textContent = `${player.name} #${player.tag}, ${email}`;
         show(found);
       };
       login.onsubmit = event => {
@@ -133,12 +129,13 @@
         await firebase("sendOobCode", { requestType: "PASSWORD_RESET", email });
         say("sent", true);
       });
-      $("#cancel").onclick = () => { account = null; say(null); show(login); };
+      $("#cancel").onclick = () => { token = null; say(null); show(login); };
       // Our data first: once Firebase's account is gone, nobody can ask our server to delete anything.
       $("#delete").onclick = () => run(async () => {
-        await ours("DELETE");
-        await firebase("delete", { idToken: account.idToken });
-        account = null;
+        const idToken = token; // another login must not get in between
+        await ours("DELETE", idToken);
+        await firebase("delete", { idToken });
+        token = null;
         show(null);
         say("done", true);
       });
@@ -152,6 +149,7 @@
         });
         google.accounts.id.renderButton($("#google"), { size: "large", locale: language });
       };
+      script.onerror = () => $("#google").textContent = text.google;
       document.head.append(script);
     </script>
   </body>
