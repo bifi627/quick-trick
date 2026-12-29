@@ -35,8 +35,10 @@ done
 
 - No commit for the published version: say so and stop.
 - The draft is the published version: there is nothing to publish; say so and stop.
-- A run above the draft is not `completed` and its upload is "not yet": it will replace the
+- A run above the draft is not `completed` and its upload is "not yet": it may replace the
   draft and its text. Tell Dennis to wait for it, and offer to write the notes then.
+- A run is `completed`, its upload is "not yet" and nothing failed: GitHub did not answer for
+  it. Run the script again; an older run is not the draft.
 - A run above the draft where `test`, `check`, `build` or `upload` failed: its changes are
   not in the draft. Say so. Upload `skipped` and none of these failed: the merge changed
   only `Web/`, nothing to say.
