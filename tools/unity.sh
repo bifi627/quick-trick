@@ -15,7 +15,13 @@ ask() { "$unity" command "$@" --project-path Unity 2>&1; }
 
 open() {
   "$unity" status --project-path Unity >/dev/null 2>&1 || start
-  "$unity" status --project-path Unity --until-ready --timeout 300 >/dev/null || { echo "The editor is not ready."; exit 1; }
+  ready
+}
+
+# Not --until-ready: that gives up at once while no editor is connected yet.
+ready() {
+  SECONDS=0
+  until "$unity" status --project-path Unity 2>/dev/null | grep -q "$(printf '\tready\t')"; do waited 900; done # the first import takes minutes
 }
 
 start() {
@@ -29,8 +35,9 @@ import() {
   ask test status --detail summary | grep -q '^status: running' && { echo "This editor is running tests already."; return 1; }
   before=$(ask script recompile_status | grep '^id:')
   if ask asset refresh | grep -q '^compiling: true'; then
+    SECONDS=0
     until state=$(ask script recompile_status); echo "$state" | grep -q '^status: completed' && [ "$(echo "$state" | grep '^id:')" != "$before" ]; do waited 300; done
-    "$unity" status --project-path Unity --until-ready --timeout 300 >/dev/null
+    ready
   fi
   state=$(ask script recompile_status)
   echo "$state" | grep -q '^compilationFailed: false' && echo "$state" | grep -q '^failed: false' || { echo "$state" | grep '^errors:'; return 1; }
