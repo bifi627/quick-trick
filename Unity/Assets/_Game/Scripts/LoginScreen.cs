@@ -149,7 +149,9 @@ public sealed class LoginScreen : MonoBehaviour
         Account.Current.DropSave();
         Say("login-note", null);
         SetEnabled(false);
-        string token = await GoogleLogin.Ask();
+        string token = null;
+        try { token = await GoogleLogin.Ask(); }
+        catch (System.Exception e) { Debug.LogException(e); } // from Java. The form must not stay locked
         if (this == null) return;
         if (token == "") SetEnabled(true); // closed by the player
         else Finish(token == null ? Task.FromResult(new Message("login-other")) : Account.Current.LogInWithGoogle(token), google: true);

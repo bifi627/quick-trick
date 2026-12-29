@@ -149,6 +149,7 @@ MonoBehaviour:
   - rid: 8028862174259839122
   - rid: 8028862174259839123
   - rid: 8028862174259839124
+  - rid: 8028862174259839129
   references:
     version: 2
     RefIds:
@@ -1076,3 +1077,10 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u043E: {0}."
+    - rid: 8028862174259839129
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1545908666494976
+        m_Metadata:
+          m_Items: []
+        m_Value: "\u0423 \u044D\u0442\u043E\u0433\u043E \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 Google \u043D\u0435\u0442 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F. \u0412\u043E\u0439\u0434\u0438 \u0442\u0430\u043A \u0436\u0435, \u043A\u0430\u043A \u0440\u0430\u043D\u044C\u0448\u0435 \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435."

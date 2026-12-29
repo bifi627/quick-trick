@@ -222,6 +222,11 @@ MonoBehaviour:
     m_Flags: 1
     m_Metadata:
       m_Items: []
+  - m_Id: 1545908666494976
+    m_Key: login-google-new
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
   - m_Id: 1472716115537932
     m_Key: login-welcome
     m_Flags: 1

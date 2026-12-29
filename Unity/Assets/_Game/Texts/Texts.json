@@ -41,6 +41,7 @@
     {"key": "login-sure", "en": "LOAD IT - TAP AGAIN", "de": "LADEN - NOCHMAL TIPPEN", "ru": "ЗАГРУЗИТЬ - НАЖМИ ЕЩЁ РАЗ"},
     {"key": "login-linked", "en": "Connected. Please confirm your address with the link we have sent to {0}.", "de": "Verbunden. Bitte bestätige deine Adresse mit dem Link, den wir an {0} geschickt haben.", "ru": "Готово. Подтверди адрес по ссылке, которую мы отправили на {0}."},
     {"key": "login-google-linked", "en": "Connected with {0}.", "de": "Verbunden mit {0}.", "ru": "Подключено: {0}."},
+    {"key": "login-google-new", "en": "This Google account has no save. Log in the way you did before on this device.", "de": "Dieses Google-Konto hat keinen Spielstand. Melde dich so an wie bisher auf diesem Gerät.", "ru": "У этого аккаунта Google нет сохранения. Войди так же, как раньше на этом устройстве."},
     {"key": "login-welcome", "en": "Welcome back, {0}!", "de": "Willkommen zurück, {0}!", "ru": "С возвращением, {0}!"},
     {"key": "login-incomplete", "en": "Enter your address and a password.", "de": "Gib deine Adresse und ein Passwort ein.", "ru": "Введи адрес и пароль."},
     {"key": "login-no-address", "en": "Enter your address first.", "de": "Gib zuerst deine Adresse ein.", "ru": "Сначала введи адрес."},

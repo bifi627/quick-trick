@@ -149,6 +149,7 @@ MonoBehaviour:
   - rid: 8028862174259839119
   - rid: 8028862174259839120
   - rid: 8028862174259839121
+  - rid: 8028862174259839128
   references:
     version: 2
     RefIds:
@@ -1086,3 +1087,10 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Connected with {0}.
+    - rid: 8028862174259839128
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1545908666494976
+        m_Metadata:
+          m_Items: []
+        m_Value: This Google account has no save. Log in the way you did before on this device.

@@ -164,6 +164,11 @@ public sealed class Account
         if (known.Status != 200) return Explain(known);
         var save = Parse<SignInAnswer>(known.Body);
         if (string.IsNullOrEmpty(save?.localId)) return new Message("login-other");
+        if (save.isNewUser) // Google creates an account where there is none. It has no save, so it must not replace this one.
+        {
+            DeleteAccount(save.idToken);
+            return new Message("login-google-new");
+        }
         if (save.localId == Uid) // this player: the password was changed, or the answer to an earlier linking got lost
         {
             if (Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, email ?? save.email) == null) return new Message("login-other");
@@ -235,7 +240,7 @@ public sealed class Account
         }
         StartOver(new Stored { offered = true });
         if (Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, waitingEmail) == null) return new Message("login-other");
-        if (answer.Status == 200) _ = http("POST", DeleteUrl, Json, JsonUtility.ToJson(new TokenRequest { idToken = old }), null, null); // of no use to anybody now
+        if (answer.Status == 200) DeleteAccount(old); // of no use to anybody now
         TakePlayer(answer);
         await Arrive();
         return null;
@@ -278,6 +283,8 @@ public sealed class Account
         QuestSave.Forget();
         Leaderboard.Current.Forget();
     }
+
+    private void DeleteAccount(string token) => _ = http("POST", DeleteUrl, Json, JsonUtility.ToJson(new TokenRequest { idToken = token }), null, null);
 
     /// <summary>The login has an account already. Google's has the second code if somebody linked its address with a password.</summary>
     private static bool Taken((long Status, string Body) answer) => ErrorCode(answer) is "FEDERATED_USER_ID_ALREADY_LINKED" or "EMAIL_EXISTS";
@@ -337,7 +344,7 @@ public sealed class Account
                 var fresh = Parse<RefreshAnswer>(answer.Body);
                 return Take(fresh?.id_token, fresh?.refresh_token, fresh?.expires_in, fresh?.user_id, stored.email);
             }
-            refused = answer.Status == 400;
+            refused |= answer.Status == 400; // no answer the next time does not bring the sign-in back
             // Only a deleted account starts over. After any other refusal the player may still exist and must not be lost.
             if (answer.Status != 400 || Parse<ErrorAnswer>(answer.Body)?.error?.message != "USER_NOT_FOUND")
             {

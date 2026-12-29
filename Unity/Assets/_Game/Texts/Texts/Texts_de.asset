@@ -149,6 +149,7 @@ MonoBehaviour:
   - rid: 8028862174259839125
   - rid: 8028862174259839126
   - rid: 8028862174259839127
+  - rid: 8028862174259839130
   references:
     version: 2
     RefIds:
@@ -1082,3 +1083,10 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Verbunden mit {0}.
+    - rid: 8028862174259839130
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1545908666494976
+        m_Metadata:
+          m_Items: []
+        m_Value: "Dieses Google-Konto hat keinen Spielstand. Melde dich so an wie bisher auf diesem Ger\xE4t."

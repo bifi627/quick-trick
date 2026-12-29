@@ -754,6 +754,29 @@ public sealed class AccountTests
     }
 
     [Test]
+    public async Task A_new_Google_account_does_not_replace_a_player_whose_sign_in_ended()
+    {
+        Account account = WithPlayer();
+        await account.Connect();
+        await account.LogIn(Address, Password);
+        QuestSave.Complete("steer");
+        refusal = "TOKEN_EXPIRED";
+        now += TimeSpan.FromHours(2);
+        LogAssert.ignoreFailingMessages = true; // warns about the sign-in
+        Assert.That(await account.Connect(), Is.False);
+        online = false;
+        Assert.That(await account.Connect(), Is.False);
+        Assert.That(account.NeedsLogin, "still, although no answer came this time");
+        online = true;
+
+        Assert.That((await account.LogInWithGoogle("google:new@example.com")).Key, Is.EqualTo("login-google-new"));
+
+        Assert.That((account.SaveWaiting, account.Email, account.Uid), Is.EqualTo((false, Address, "uid-1")));
+        Assert.That(PlayerPrefs.GetString(QuestSave.Key), Is.EqualTo("steer"));
+        Assert.That(calls.Last(), Is.EqualTo("delete 2"), "the account Firebase made for it");
+    }
+
+    [Test]
     public async Task A_Google_token_Firebase_refuses_changes_nothing()
     {
         Account account = WithPlayer();
@@ -792,6 +815,13 @@ public sealed class AccountTests
         yield return null;
         yield return null;
         Assert.That((ui.Q("login-google").enabledSelf, ui.Q<Label>("login-problem").text), Is.EqualTo((true, "This did not work. Please try again later.")));
+
+        yield return Press(ui.Q("login-google"));
+        LogAssert.Expect(LogType.Exception, new Regex("from Java"));
+        dialog.SetException(new Exception("from Java"));
+        yield return null;
+        yield return null;
+        Assert.That(ui.Q("login-google").enabledSelf);
 
         yield return Press(ui.Q("login-google"));
         dialog.SetResult(Google);
