@@ -128,7 +128,11 @@ public sealed class Account
         var save = Parse<SignInAnswer>(known.Body);
         if (string.IsNullOrEmpty(save?.localId)) return new Message("login-other");
         if (save.localId == Uid) // this player: the password was changed, or the answer to an earlier linking got lost
-            return Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, email) == null ? new Message("login-other") : null;
+        {
+            if (Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, email) == null) return new Message("login-other");
+            await Connect(); // for the name
+            return null;
+        }
         waiting = save;
         waitingEmail = email;
         return new Message("login-has-save");
@@ -163,6 +167,7 @@ public sealed class Account
         if (Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, waitingEmail) == null) return new Message("login-other");
         if (answer.Status == 200) _ = http("POST", DeleteUrl, Json, JsonUtility.ToJson(new TokenRequest { idToken = old }), null, null); // of no use to anybody now
         if (!TakePlayer(answer)) await Connect();
+        _ = Leaderboard.Current.Sync(); // the next run needs a ticket of the new player
         await QuestSave.Sync();
         return null;
     }
@@ -170,11 +175,15 @@ public sealed class Account
     /// <summary>Leaves the save on the server and starts as a new player. Null if it worked, else what to tell the player.</summary>
     public async Task<Message> SignOut()
     {
-        if (!await Connect() && !refused) return new Message("no-connection"); // or what the server does not have yet would be lost
+        bool connected = await Connect();
         await Task.WhenAll(Leaderboard.Current.Sync(), QuestSave.Sync());
+        await QuestSave.Sync(); // the first call may have joined one that was on its way with older progress
+        // What the server does not have yet would be lost. If the sign-in has ended, there is no way to send it.
+        if (!refused && (!connected || Leaderboard.Current.Unsent || QuestSave.Unsent)) return new Message("no-connection");
         StartOver(new Stored());
         RunLog.Clear(); // the next player may be somebody else
         _ = Connect();
+        _ = Leaderboard.Current.Sync();
         return null;
     }
 

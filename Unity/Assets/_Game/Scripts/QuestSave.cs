@@ -50,6 +50,9 @@ public static class QuestSave
         return true;
     }
 
+    /// <summary>The server is not known to have all of the progress.</summary>
+    public static bool Unsent => Account.Current.Uid == null || Account.Current.Uid != syncedWith || Text != synced;
+
     /// <summary>
     /// Sends the progress to the server and adds what the player's other devices have done. Nothing is ever taken away on either side. Cheap when
     /// the server has everything; what fails is left for the next call.
@@ -60,7 +63,7 @@ public static class QuestSave
     {
         Account account = Account.Current;
         string sent = Text;
-        if (account.Uid != null && account.Uid == syncedWith && sent == synced) return;
+        if (!Unsent) return;
         var (status, body) = await account.Send("PUT", "/v1/player/quests", JsonUtility.ToJson(new Entries { quests = Split(sent) }));
         if (status != 200 || Account.Parse<Entries>(body)?.quests is not { } stored || account != Account.Current) return;
 
@@ -79,6 +82,7 @@ public static class QuestSave
     /// <summary>Another player takes over this device and starts without progress. Theirs comes with the next <see cref="Sync"/>.</summary>
     public static void Forget()
     {
+        syncedWith = null; // who comes back later has to ask again: another device may have added something
         syncing = null; // Account does not let the answer to an earlier player through
         PlayerPrefs.DeleteKey(Key);
         PlayerPrefs.Save();

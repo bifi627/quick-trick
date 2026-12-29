@@ -79,7 +79,11 @@ public sealed class SettingsPanel : MonoBehaviour
         screen.AddToClassList("show");
     }
 
-    public void Close() => screen.RemoveFromClassList("show");
+    /// <summary>Closes the settings, unless signing out is under way: it would end a run that was started meanwhile.</summary>
+    public void Close()
+    {
+        if (signOut.enabledSelf) screen.RemoveFromClassList("show");
+    }
 
     // The settings stay open under both.
     private void Rename() => GetComponent<NamePrompt>().Ask();

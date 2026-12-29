@@ -99,6 +99,7 @@ public sealed class AccountTests
     private Dictionary<int, List<string>> quests; // on the server, by account
     private List<string> replaced; // the pairs of tokens our server got
     private bool serverDown;
+    private string busy;           // the part of our server that answers 503
     private Task refreshWait, linkWait; // hold these answers back
 
     [SetUp]
@@ -117,6 +118,7 @@ public sealed class AccountTests
         quests = new Dictionary<int, List<string>>();
         replaced = new List<string>();
         serverDown = false;
+        busy = null;
         refreshWait = linkWait = Task.CompletedTask;
     }
 
@@ -181,7 +183,7 @@ public sealed class AccountTests
         }
         calls.Add(url.Substring(url.IndexOf("/v1", StringComparison.Ordinal)));
         if (url.EndsWith("/v1/tickets")) return (200, $"{{\"ticketId\":\"t\",\"board\":\"test\",\"mode\":\"endless\",\"seed\":1,\"rulesVersion\":{GameConfig.RulesVersion}}}");
-        if (serverDown) return (503, "");
+        if (serverDown || (busy != null && url.Contains(busy))) return (503, "");
         if (token == revoked) return (401, "");
         if (url.EndsWith("/v1/player")) await playerWait;
         if (url.EndsWith("/v1/player/replaced")) this.replaced.Add($"{replaced} by {token}");
@@ -314,6 +316,7 @@ public sealed class AccountTests
         RunLog.FilePath = Path.Combine(Application.temporaryCachePath, "account-test", "runs.jsonl");
         Directory.CreateDirectory(Path.GetDirectoryName(RunLog.FilePath));
         RunLog.Clear();
+        QuestSave.Forget();
         NoNetwork.NewPlayer();
         return Account.Current = account;
     }
@@ -425,6 +428,44 @@ public sealed class AccountTests
         Assert.That(account.Player.tag, Is.EqualTo(1001));
     }
 
+    [TestCase("/v1/runs/")]
+    [TestCase("/v1/player/quests")]
+    public async Task Signing_out_waits_until_the_server_has_everything(string part)
+    {
+        Account account = Current(Start());
+        await account.Connect();
+        await account.LogIn(Address, Password);
+        busy = part;
+        LogAssert.ignoreFailingMessages = true; // warns about the run
+        Leaderboard.Current.Add(new Replay(new RunSetup()));
+        QuestSave.Complete("steer");
+
+        Assert.That((await account.SignOut())?.Key, Is.EqualTo("no-connection"));
+        Assert.That((account.Email, account.Player.tag, PlayerPrefs.GetString(QuestSave.Key)), Is.EqualTo((Address, 1001, "steer")));
+        Assert.That(Leaderboard.Current.Unsent, Is.EqualTo(part == "/v1/runs/"), "the run is kept");
+
+        busy = null;
+        Assert.That(await account.SignOut(), Is.Null);
+        Assert.That(quests[1], Is.EqualTo(new[] { "steer" }));
+    }
+
+    [Test]
+    public async Task A_new_player_gets_a_ticket_at_once()
+    {
+        await OtherDevice();
+        Account account = Current(Start());
+        await account.Connect();
+        await account.LogIn(Address, Password);
+        Assert.That(await account.TakeSave(), Is.Null);
+        Assert.That(Leaderboard.Current.HasTicket, "of the save that was taken");
+        Assert.That(calls.IndexOf("/v1/player/replaced"), Is.LessThan(calls.LastIndexOf("/v1/tickets")));
+
+        Assert.That(await account.SignOut(), Is.Null);
+        await account.Connect();
+        Assert.That(Leaderboard.Current.HasTicket, "of the player after signing out");
+        Assert.That(calls.LastIndexOf("sign up"), Is.LessThan(calls.LastIndexOf("/v1/tickets")));
+    }
+
     [Test]
     public async Task Signing_out_starts_a_new_player_and_signing_in_again_brings_the_save_back()
     {
@@ -452,6 +493,19 @@ public sealed class AccountTests
     }
 
     [Test]
+    public async Task Signing_in_again_brings_what_was_done_elsewhere_meanwhile()
+    {
+        Account account = Current(Start());
+        await account.Connect();
+        await account.LogIn(Address, Password);
+        Assert.That(await account.SignOut(), Is.Null);
+        quests[1] = new List<string> { "steer" };
+        await account.LogIn(Address, Password);
+        Assert.That(await account.TakeSave(), Is.Null);
+        Assert.That(PlayerPrefs.GetString(QuestSave.Key), Is.EqualTo("steer"));
+    }
+
+    [Test]
     public async Task After_a_new_password_elsewhere_the_same_player_signs_in_again_without_a_question()
     {
         Account account = Current(Start());
@@ -465,8 +519,10 @@ public sealed class AccountTests
         Assert.That(await account.Connect(), Is.False);
         Assert.That((account.Email, account.NeedsLogin), Is.EqualTo((Address, true)));
 
+        account = Account.Current = Start(); // the name is not known after a restart
         LogAssert.Expect(LogType.Warning, new Regex("TOKEN_EXPIRED"));
         Assert.That(await account.LogIn(Address, "secret-2"), Is.Null);
+        Assert.That(account.Player?.name, Is.EqualTo("Rider-4821"), "for the welcome");
 
         refusal = null;
         Assert.That(await account.Connect());
