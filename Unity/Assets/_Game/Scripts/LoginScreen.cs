@@ -1,10 +1,11 @@
+using System.Threading.Tasks;
 using Game.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// The offer to keep the progress safe, which comes once on the end screen, and the form for the email login, which the offer and the settings open.
-/// The form has one button for both cases: <see cref="Account.LogIn"/> finds out whether the address is new.
+/// The offer to keep the progress safe, which comes once on the end screen, and the form for the login, with Google or an email address, which the
+/// offer and the settings open. It does not ask whether the login is new: <see cref="Account.LogIn"/> finds that out.
 /// </summary>
 [RequireComponent(typeof(UIDocument), typeof(NamePrompt))]
 public sealed class LoginScreen : MonoBehaviour
@@ -18,7 +19,7 @@ public sealed class LoginScreen : MonoBehaviour
     private VisualElement offer, form;
     private Label player, note, problem;
     private TextField email, password;
-    private Button offerName, offerLogin, offerClose, submit, reset, close;
+    private Button offerName, offerLogin, offerClose, google, submit, reset, close;
     private float due; // seconds the offer has been due
 
     private void OnEnable()
@@ -34,12 +35,14 @@ public sealed class LoginScreen : MonoBehaviour
         email = root.Q<TextField>("login-email");
         password = root.Q<TextField>("login-password");
         problem = root.Q<Label>("login-problem");
+        google = root.Q<Button>("login-google");
         submit = root.Q<Button>("login-submit");
         reset = root.Q<Button>("login-reset");
         close = root.Q<Button>("login-close");
         offerName.clicked += GetComponent<NamePrompt>().Ask;
         offerLogin.clicked += OpenForm;
         offerClose.clicked += CloseOffer;
+        google.clicked += AskGoogle;
         submit.clicked += Submit;
         reset.clicked += ResetPassword;
         close.clicked += CloseForm;
@@ -52,6 +55,7 @@ public sealed class LoginScreen : MonoBehaviour
         offerName.clicked -= GetComponent<NamePrompt>().Ask;
         offerLogin.clicked -= OpenForm;
         offerClose.clicked -= CloseOffer;
+        google.clicked -= AskGoogle;
         submit.clicked -= Submit;
         reset.clicked -= ResetPassword;
         close.clicked -= CloseForm;
@@ -109,6 +113,7 @@ public sealed class LoginScreen : MonoBehaviour
         password.textEdition.placeholder = Texts.Get("password");
         email.value = Account.Current.Email;
         password.value = "";
+        google.EnableInClassList("hide", GoogleLogin.Ask == null);
         Say("login-note", null);
         form.RemoveFromClassList("done");
         form.BringToFront();
@@ -132,12 +137,31 @@ public sealed class LoginScreen : MonoBehaviour
         Say("login-note", null);
     }
 
-    private async void Submit()
+    private void Submit()
     {
         Account account = Account.Current;
-        bool taking = account.SaveWaiting;
+        if (account.SaveWaiting) Finish(account.TakeSave(), taking: true);
+        else Finish(account.LogIn(email.value, password.value));
+    }
+
+    private async void AskGoogle()
+    {
+        Account.Current.DropSave();
+        Say("login-note", null);
         SetEnabled(false);
-        Message answer = taking ? await account.TakeSave() : await account.LogIn(email.value, password.value);
+        string token = null;
+        try { token = await GoogleLogin.Ask(); }
+        catch (System.Exception e) { Debug.LogException(e); } // from Java. The form must not stay locked
+        if (this == null) return;
+        if (token == "") SetEnabled(true); // closed by the player
+        else Finish(token == null ? Task.FromResult(new Message("login-other")) : Account.Current.LogInWithGoogle(token), google: true);
+    }
+
+    private async void Finish(Task<Message> login, bool taking = false, bool google = false)
+    {
+        Account account = Account.Current;
+        SetEnabled(false);
+        Message answer = await login;
         if (this == null) return; // the scene is gone
         SetEnabled(true);
         if (answer != null)
@@ -150,7 +174,7 @@ public sealed class LoginScreen : MonoBehaviour
         if (OfferShown) CloseOffer();
         form.AddToClassList("done");
         problem.Say((string)null);
-        if (account.MailSent) note.Say("login-linked", account.Email);
+        if (account.Linked) note.Say(google ? "login-google-linked" : "login-linked", account.Email);
         else note.Say("login-welcome", account.Player?.name ?? account.Email);
     }
 
@@ -173,6 +197,6 @@ public sealed class LoginScreen : MonoBehaviour
 
     private void SetEnabled(bool on)
     {
-        foreach (VisualElement element in new VisualElement[] { email, password, submit, reset, close }) element.SetEnabled(on);
+        foreach (VisualElement element in new VisualElement[] { google, email, password, submit, reset, close }) element.SetEnabled(on);
     }
 }

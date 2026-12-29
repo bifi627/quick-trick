@@ -125,7 +125,6 @@ MonoBehaviour:
   - rid: 8028862082195914941
   - rid: 8028862174259838976
   - rid: 8028862174259838977
-  - rid: 8028862174259838978
   - rid: 8028862174259838979
   - rid: 8028862174259838980
   - rid: 8028862174259838981
@@ -147,6 +146,10 @@ MonoBehaviour:
   - rid: 8028862174259838997
   - rid: 8028862174259838998
   - rid: 8028862174259838999
+  - rid: 8028862174259839119
+  - rid: 8028862174259839120
+  - rid: 8028862174259839121
+  - rid: 8028862174259839128
   references:
     version: 2
     RefIds:
@@ -916,13 +919,6 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: With an account you find your name, scores and quests again, on another phone or in the browser.
-    - rid: 8028862174259838978
-      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
-      data:
-        m_KeyId: 1472716115537921
-        m_Metadata:
-          m_Items: []
-        m_Value: CONNECT E-MAIL
     - rid: 8028862174259838979
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -936,14 +932,14 @@ MonoBehaviour:
         m_KeyId: 1472716115537923
         m_Metadata:
           m_Items: []
-        m_Value: E-MAIL
+        m_Value: YOUR ACCOUNT
     - rid: 8028862174259838981
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
         m_KeyId: 1472716115537924
         m_Metadata:
           m_Items: []
-        m_Value: 'New: choose a password. Already connected: enter yours.'
+        m_Value: 'With e-mail. New: choose a password. Already connected: enter yours.'
     - rid: 8028862174259838982
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -1034,7 +1030,7 @@ MonoBehaviour:
         m_KeyId: 1472716115537937
         m_Metadata:
           m_Items: []
-        m_Value: This address already has an account with another password.
+        m_Value: This address already has an account, with another password or with Google.
     - rid: 8028862174259838995
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -1070,3 +1066,31 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: THIS DEVICE STARTS ANEW - TAP AGAIN
+    - rid: 8028862174259839119
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1538297443381248
+        m_Metadata:
+          m_Items: []
+        m_Value: CONNECT ACCOUNT
+    - rid: 8028862174259839120
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1538297447575552
+        m_Metadata:
+          m_Items: []
+        m_Value: Continue with Google
+    - rid: 8028862174259839121
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1538297447575553
+        m_Metadata:
+          m_Items: []
+        m_Value: Connected with {0}.
+    - rid: 8028862174259839128
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1545908666494976
+        m_Metadata:
+          m_Items: []
+        m_Value: This Google account has no save. Log in the way you did before on this device.

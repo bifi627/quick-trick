@@ -95,7 +95,7 @@ public sealed class AccountTests
     private string revoked;        // a token our server refuses
     private Task wait;             // holds sign-up answers back
     private Task playerWait;       // holds the answers to /v1/player back
-    private Dictionary<string, (int Account, string Password)> logins; // by address
+    private Dictionary<string, (int Account, string Password)> logins; // by address, a Google account without a password
     private Dictionary<int, List<string>> quests; // on the server, by account
     private List<string> replaced; // the pairs of tokens our server got
     private bool serverDown;
@@ -129,6 +129,7 @@ public sealed class AccountTests
         Time.captureDeltaTime = 0f;
         Account.Current = NoNetwork.Offline();
         Leaderboard.Current = NoNetwork.Runs();
+        GoogleLogin.Ask = null;
         RunLog.FilePath = null;
         NoNetwork.TutorialDone();
     }
@@ -160,6 +161,20 @@ public sealed class AccountTests
         {
             calls.Add("log in");
             return logins.TryGetValue(Field("email"), out var login) && login.Password == Field("password") ? SignedIn(login.Account) : Refuse("INVALID_LOGIN_CREDENTIALS");
+        }
+        if (url.StartsWith(firebase + "signInWithIdp?key="))
+        {
+            bool linking = body.Contains("\"idToken\""); // Firebase refuses an empty one
+            calls.Add(linking ? "link Google" : "sign in with Google");
+            if (linking && Field("idToken") == "") return Refuse("INVALID_ID_TOKEN");
+            string address = Regex.Match(Field("postBody"), "^id_token=google:(.*)&providerId=google.com$").Groups[1].Value;
+            if (address == "" || Field("requestUri") == "") return Refuse("INVALID_IDP_RESPONSE : no token");
+            bool known = logins.TryGetValue(address, out var login);
+            if (linking && known) return Refuse(login.Password == null ? "FEDERATED_USER_ID_ALREADY_LINKED" : "EMAIL_EXISTS");
+            int account = known ? login.Account : linking ? int.Parse(Field("idToken").Split('-')[1]) : ++accounts;
+            logins[address] = (account, null); // an address that was not confirmed loses its password
+            (long status, string answer) = SignedIn(account);
+            return (status, answer.Replace("}", $",\"email\":\"{address}\"{(known || linking ? "" : ",\"isNewUser\":true")}}}"));
         }
         if (url.StartsWith(firebase + "sendOobCode?key=")) { calls.Add("mail " + Field("requestType")); return (200, "{}"); }
         if (url.StartsWith(firebase + "delete?key=")) { calls.Add("delete " + Field("idToken").Split('-')[1]); return (200, "{}"); }
@@ -530,7 +545,7 @@ public sealed class AccountTests
         Assert.That((account.Email, account.Uid), Is.EqualTo(("", (string)null)));
         Assert.That(await account.LogIn(Address, Password), Is.Null);
 
-        Assert.That((account.Player.tag, account.Email, account.MailSent, accounts), Is.EqualTo((1001, Address, false, 1)));
+        Assert.That((account.Player.tag, account.Email, account.Linked, accounts), Is.EqualTo((1001, Address, false, 1)));
         Assert.That(replaced, Is.Empty);
         Assert.That(quests[1], Is.EquivalentTo(new[] { "-tutorial", offline }.Where(q => q != "")));
         Assert.That(PlayerPrefs.GetString(QuestSave.Key).Split(','), Is.EquivalentTo(quests[1]));
@@ -550,7 +565,7 @@ public sealed class AccountTests
 
         Assert.That(await login, Is.Null);
         Assert.That(await meanwhile);
-        Assert.That((account.Player.tag, account.Email, account.MailSent, accounts), Is.EqualTo((1001, Address, true, 1)));
+        Assert.That((account.Player.tag, account.Email, account.Linked, accounts), Is.EqualTo((1001, Address, true, 1)));
         Assert.That(calls, Has.No.Member("sign up"));
         Assert.That((await Reconnected()).Email, Is.EqualTo(Address));
     }
@@ -669,6 +684,154 @@ public sealed class AccountTests
 
     private GameRunner runner;
     private VisualElement ui;
+
+    private const string Google = "google:" + Address; // the ID token for the stand-in
+
+    [Test]
+    public async Task Linking_a_Google_account_keeps_the_player()
+    {
+        Account account = WithPlayer();
+        await account.Connect();
+
+        Assert.That(await account.LogInWithGoogle(Google), Is.Null);
+
+        Assert.That((account.Email, account.NeedsLogin, account.Linked), Is.EqualTo((Address, false, true)));
+        Assert.That(calls, Is.EqualTo(new[] { "refresh", "/v1/player", "link Google" }), "Google has confirmed the address, so there is no mail");
+        account = Start();
+        Assert.That(await account.Connect());
+        Assert.That((account.Player.tag, account.Email), Is.EqualTo((1001, Address)));
+    }
+
+    [TestCase(null)]
+    [TestCase(Password)] // the same address, but linked with a password
+    public async Task A_Google_account_with_a_save_replaces_this_device_only_after_a_second_yes(string password)
+    {
+        await OtherDevice();
+        logins[Address] = (1, password);
+        Account account = WithPlayer();
+        await account.Connect();
+        QuestSave.Complete("steer");
+
+        Assert.That((await account.LogInWithGoogle(Google)).Key, Is.EqualTo("login-has-save"));
+        Assert.That((account.SaveWaiting, account.Email, account.Player.tag), Is.EqualTo((true, "", 1002)));
+        Assert.That(replaced, Is.Empty);
+        Assert.That(await account.TakeSave(), Is.Null);
+
+        Assert.That((account.Player.tag, account.Email, account.Linked), Is.EqualTo((1001, Address, false)));
+        Assert.That(replaced.Single(), Does.Match("^id-2-\\d+ by id-1-\\d+$"));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Without_an_account_Google_opens_the_save_or_creates_one(bool known)
+    {
+        if (known) await OtherDevice();
+        Account account = Installed();
+
+        Assert.That(await account.LogInWithGoogle(Google), Is.Null);
+
+        Assert.That((account.Player.tag, account.Email, account.Linked, accounts), Is.EqualTo((1001, Address, !known, 1)));
+        Assert.That(calls.Take(2), Is.EqualTo(new[] { "sign in with Google", "/v1/player" }).Or.EqualTo(new[] { "sign in with Google", "/v1/tickets" }));
+        Assert.That((await Reconnected()).Email, Is.EqualTo(Address));
+    }
+
+    [Test]
+    public async Task A_player_whose_sign_in_ended_comes_back_with_Google_without_a_question()
+    {
+        Account account = WithPlayer();
+        await account.Connect();
+        await account.LogInWithGoogle(Google);
+        refusal = "TOKEN_EXPIRED";
+        now += TimeSpan.FromHours(2);
+        LogAssert.Expect(LogType.Warning, new Regex("TOKEN_EXPIRED"));
+        Assert.That(await account.Connect(), Is.False);
+        LogAssert.Expect(LogType.Warning, new Regex("TOKEN_EXPIRED"));
+
+        Assert.That(await account.LogInWithGoogle(Google), Is.Null);
+
+        Assert.That((account.Player.tag, account.NeedsLogin, account.Linked), Is.EqualTo((1001, false, false)));
+        Assert.That(replaced, Is.Empty);
+    }
+
+    [Test]
+    public async Task A_new_Google_account_does_not_replace_a_player_whose_sign_in_ended()
+    {
+        Account account = WithPlayer();
+        await account.Connect();
+        await account.LogIn(Address, Password);
+        QuestSave.Complete("steer");
+        refusal = "TOKEN_EXPIRED";
+        now += TimeSpan.FromHours(2);
+        LogAssert.ignoreFailingMessages = true; // warns about the sign-in
+        Assert.That(await account.Connect(), Is.False);
+        online = false;
+        Assert.That(await account.Connect(), Is.False);
+        Assert.That(account.NeedsLogin, "still, although no answer came this time");
+        online = true;
+
+        Assert.That((await account.LogInWithGoogle("google:new@example.com")).Key, Is.EqualTo("login-google-new"));
+
+        Assert.That((account.SaveWaiting, account.Email, account.Uid), Is.EqualTo((false, Address, "uid-1")));
+        Assert.That(PlayerPrefs.GetString(QuestSave.Key), Is.EqualTo("steer"));
+        Assert.That(calls.Last(), Is.EqualTo("delete 2"), "the account Firebase made for it");
+    }
+
+    [Test]
+    public async Task A_Google_token_Firebase_refuses_changes_nothing()
+    {
+        Account account = WithPlayer();
+        await account.Connect();
+        Assert.That((await account.LogInWithGoogle("bad")).Key, Is.EqualTo("login-other"));
+        online = false;
+        Assert.That((await account.LogInWithGoogle(Google)).Key, Is.EqualTo("no-connection"));
+        Assert.That((account.Email, account.SaveWaiting, account.Player.tag), Is.EqualTo(("", false, 1001)));
+    }
+
+    [UnityTest]
+    public IEnumerator The_form_has_a_Google_button_where_there_is_a_dialog_for_it()
+    {
+        WithPlayer();
+        QuestSave.FirstStart();
+        yield return Load();
+        yield return Press(ui.Q("settings-open"));
+        yield return Press(ui.Q("settings-login"));
+        Assert.That(ui.Q("login-google").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "none in the editor");
+        yield return Press(ui.Q("login-close"));
+
+        TaskCompletionSource<string> dialog = null;
+        GoogleLogin.Ask = () => (dialog = new TaskCompletionSource<string>()).Task;
+        yield return Press(ui.Q("settings-login"));
+        Assert.That(ui.Q("login-google").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+        Assert.That(ui.Q("login-google").Q<Label>().resolvedStyle.color.grayscale, Is.LessThan(0.3f), "dark on the white board");
+        yield return Press(ui.Q("login-google"));
+        Assert.That((ui.Q("login-google").enabledSelf, ui.Q("login-close").enabledSelf), Is.EqualTo((false, false)), "locked while the dialog is open");
+        dialog.SetResult(""); // closed by the player
+        yield return null;
+        yield return null;
+        Assert.That((ui.Q("login-google").enabledSelf, ui.Q<Label>("login-problem").text), Is.EqualTo((true, "")));
+
+        yield return Press(ui.Q("login-google"));
+        dialog.SetResult(null);
+        yield return null;
+        yield return null;
+        Assert.That((ui.Q("login-google").enabledSelf, ui.Q<Label>("login-problem").text), Is.EqualTo((true, "This did not work. Please try again later.")));
+
+        yield return Press(ui.Q("login-google"));
+        LogAssert.Expect(LogType.Exception, new Regex("from Java"));
+        dialog.SetException(new Exception("from Java"));
+        yield return null;
+        yield return null;
+        Assert.That(ui.Q("login-google").enabledSelf);
+
+        yield return Press(ui.Q("login-google"));
+        dialog.SetResult(Google);
+        yield return null;
+        yield return null;
+        Assert.That(ui.Q<Label>("login-note").text, Is.EqualTo($"Connected with {Address}."));
+        Assert.That(ui.Q("login-google").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+        yield return Press(ui.Q("login-close"));
+        Assert.That(ui.Q<Label>("settings-address").text, Is.EqualTo(Address));
+    }
 
     private IEnumerator Load()
     {

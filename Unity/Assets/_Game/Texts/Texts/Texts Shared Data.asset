@@ -157,8 +157,8 @@ MonoBehaviour:
     m_Flags: 0
     m_Metadata:
       m_Items: []
-  - m_Id: 1472716115537921
-    m_Key: connect-email
+  - m_Id: 1538297443381248
+    m_Key: connect
     m_Flags: 0
     m_Metadata:
       m_Items: []
@@ -169,6 +169,11 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 1472716115537923
     m_Key: login-title
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1538297447575552
+    m_Key: google
     m_Flags: 0
     m_Metadata:
       m_Items: []
@@ -210,6 +215,16 @@ MonoBehaviour:
   - m_Id: 1472716115537931
     m_Key: login-linked
     m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1538297447575553
+    m_Key: login-google-linked
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1545908666494976
+    m_Key: login-google-new
+    m_Flags: 0
     m_Metadata:
       m_Items: []
   - m_Id: 1472716115537932

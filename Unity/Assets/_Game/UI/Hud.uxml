@@ -225,7 +225,7 @@
             <ui:Label name="settings-address" class="name-text" picking-mode="Ignore" />
             <ui:Button name="settings-login">
                 <Bindings>
-                    <loc:LocalizedString property="text" table="Texts" entry="connect-email" />
+                    <loc:LocalizedString property="text" table="Texts" entry="connect" />
                 </Bindings>
             </ui:Button>
             <ui:Button name="sign-out" />
@@ -251,7 +251,7 @@
             <ui:Label name="offer-player" picking-mode="Ignore" />
             <ui:Button name="offer-login" class="go">
                 <Bindings>
-                    <loc:LocalizedString property="text" table="Texts" entry="connect-email" />
+                    <loc:LocalizedString property="text" table="Texts" entry="connect" />
                 </Bindings>
             </ui:Button>
             <ui:Button name="offer-name">
@@ -273,6 +273,14 @@
                     <loc:LocalizedString property="text" table="Texts" entry="login-title" />
                 </Bindings>
             </ui:Label>
+            <ui:Button name="login-google" class="wide i-google">
+                <ui:VisualElement class="pic" picking-mode="Ignore" />
+                <ui:Label picking-mode="Ignore">
+                    <Bindings>
+                        <loc:LocalizedString property="text" table="Texts" entry="google" />
+                    </Bindings>
+                </ui:Label>
+            </ui:Button>
             <ui:Label name="login-note" class="name-text" picking-mode="Ignore" />
             <ui:TextField name="login-email" class="field" keyboard-type="EmailAddress" max-length="254" />
             <ui:TextField name="login-password" class="field" password="true" max-length="128" />

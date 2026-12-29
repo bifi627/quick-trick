@@ -132,6 +132,7 @@ Button:disabled .pic { opacity: 0.5; }
 .i-share { --icon: url("Icons/Share.png"); }
 .i-back { --icon: url("Back.png"); }
 .i-cog { --icon: url("Cog.png"); }
+.i-google { --icon: url("Icons/Google.png"); }
 .i-sound { --icon: url("Icons/Sound.png"); }
 .i-sound-off { --icon: url("Icons/SoundOff.png"); }
 .i-vibration { --icon: url("Icons/Vibration.png"); }
@@ -257,7 +258,10 @@ Button.i-check .pic, Button.i-done .pic { -unity-background-image-tint-color: rg
 #name-prompt #name-keep { padding-left: 20px; padding-right: 20px; } /* a name of 16 wide letters */
 #offer-player { margin: 24px 0; font-size: 56px; }
 .ask #login-email, .ask #login-password { margin: 8px 0; font-size: 48px; }
-#login.done #login-email, #login.done #login-password, #login.done #login-problem, #login.done #login-submit, #login.done #login-reset { display: none; }
+#login-google .pic { width: 60px; height: 60px; margin-right: 24px; -unity-background-image-tint-color: white; } /* Google's logo keeps its colours */
+#login-google Label { color: rgb(31, 31, 31); }
+#login-google:disabled Label { color: rgba(31, 31, 31, 0.5); }
+#login.done #login-google, #login.done #login-email, #login.done #login-password, #login.done #login-problem, #login.done #login-submit, #login.done #login-reset { display: none; }
 #settings-address { margin-top: 16px; }
 
 #settings #version { width: 860px; min-height: 0; margin-top: 14px; padding: 16px; font-size: 32px; color: white; opacity: 0.8; background-image: none; }

@@ -1,5 +1,7 @@
 The icons in this folder are from Phosphor Icons 2.1.1 (https://github.com/phosphor-icons/core), drawn white as PNG.
 Coin, Ramp, Rock, Rail and the slash in VibrationOff are our own.
+Google is Google's logo from the files for its login button (https://developers.google.com/identity/branding-guidelines) and a trademark of
+Google. Its colours and shape must stay as they are.
 
 MIT License
 
