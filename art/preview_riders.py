@@ -15,8 +15,8 @@ LOOKS = {
     "woman": ("woman", "jacket_puffer trousers_stripe boots_dial gloves_yellow hat_beanie goggles_wide hair_ponytail", "snowboard"),
     "guard_man": ("man", "jacket_guard trousers_guard boots_guard gloves_guard hat_guard goggles_guard", "snowboard_guard"),
     "guard_woman": ("woman", "jacket_guard trousers_guard boots_guard gloves_guard hat_guard goggles_guard", "snowboard_guard"),
-    "summer_man": ("man", "jacket_short_sunset trousers_short_flowers goggles_sunglasses", "snowboard"),
-    "summer_woman": ("woman", "jacket_short_sunset trousers_short_flowers goggles_sunglasses hair_ponytail", "snowboard"),
+    "summer_man": ("man", "jacket_short_sunset trousers_short_flowers goggles_sunglasses", "snowboard_surf"),
+    "summer_woman": ("woman", "jacket_short_sunset trousers_short_flowers goggles_sunglasses hair_ponytail", "snowboard_surf"),
     "under_man": ("man", "", "snowboard"),
     "under_woman": ("woman", "hair_ponytail", "snowboard"),
 }

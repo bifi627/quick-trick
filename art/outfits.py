@@ -689,6 +689,44 @@ def board_shorts(material, main="teal", trim="white", dark="teal_dark"):
     return m.finish(material, 2200)
 
 
+def surfboard(material):
+    """The snowboard of the summer skin, in the shape of a surfboard: a pointed nose, a swallow tail and three fins, which run in the snow.
+    Without bindings. As long as props.snowboard, at its back foot as wide, and as thick as that one is with its bindings: the game puts the feet and the grabbing hand there."""
+    m, half, free = Clothes("snowboard_surf"), 0.75, lambda p: {}
+    bend = lambda y: 0.11 * max(0, (y - 0.35) / 0.4) ** 2 + 0.07 * max(0, (-y - 0.4) / 0.35) ** 2
+    thick = lambda y: 0.075 - 0.03 * max(0, (abs(y) - 0.34) / 0.41)
+    wide = lambda y: 0.185 * ((1 - (y / half) ** 2.6) ** 0.75 if y > 0 else 1 - 0.6 * (-y / half) ** 2.2)
+    ys = [-0.75, -0.7, -0.62, -0.54, -0.52, -0.4, -0.26, -0.1, 0.06, 0.22, 0.34, 0.42, 0.44, 0.52, 0.54, 0.61, 0.63, 0.69, 0.725, 0.744]
+    # The colours change where the rows are; each one is from there on, towards the nose. The first is of the deck, the second of the underside.
+    bands = [(-0.75, "red_light", "teal"), (-0.62, "orange", "teal"), (-0.54, "white", "white"), (-0.52, "teal", "yellow"), (0.34, "yellow", "yellow"),
+             (0.42, "white", "white"), (0.44, "orange", "orange"), (0.52, "white", "white"), (0.54, "red_light", "red_light"), (0.61, "white", "white"), (0.63, "pink", "pink")]
+    rings = []
+    for y in ys:
+        w, z, t = wide(y), bend(y), thick(y)
+        s = min(0.011, 0.4 * w)  # half the line down the middle
+        ahead = 0.07 if y == ys[0] else 0 if y == ys[-1] else min(0.035, 0.6 * (half - y))  # the middle runs ahead: the bands are arrows, and the tail is notched
+        rings.append([Vector((x, y + (ahead if abs(x) == s else 0), z + up)) for x, up in (
+            (-0.8 * w, 0.004), (-s, 0), (s, 0), (0.8 * w, 0.004), (w, 0.5 * t), (0.88 * w, t - 0.003), (s, t), (-s, t), (-0.88 * w, t - 0.003), (-w, 0.5 * t))])
+
+    def colour(row, i):
+        _, deck, under = [band for band in bands if band[0] <= ys[row] + 1e-6][-1]
+        return "white" if i in (3, 4, 6, 8, 9) else under if i < 3 else deck
+    m.loft(rings, colour, free)
+    m.bm.verts.ensure_lookup_table()
+    tail = m.bm.verts[:10]
+    m.bm.faces.remove(m.bm.faces.get(tail))  # one flat face would fill the notch
+    for corners in ((1, 2, 6, 7), (0, 1, 7, 8, 9), (2, 3, 4, 5, 6)):
+        m.bm.faces.new([tail[i] for i in corners])[m.colour] = NAMES.index("white")
+    deck = lambda x0, y0, size: lambda x, y, lift: Vector((x0 + x * size, y0 + y * size, bend(y0 + y * size) + thick(y0 + y * size) - 0.002 + lift * 0.35))
+    under = lambda x0, y0, size: lambda x, y, lift: Vector((x0 + x * size, y0 + y * size, bend(y0 + y * size) + 0.001 - lift * 0.35))
+    for place in (deck(0, 0, 0.1), deck(0.08, -0.41, 0.05), under(0, 0.12, 0.12), under(-0.068, -0.1, 0.065), under(0.045, -0.26, 0.08)):
+        flower(m, place, free)
+    for x, y, long, deep in ((0, -0.6, 0.085, 0.066), (-0.08, -0.47, 0.07, 0.046), (0.08, -0.47, 0.07, 0.046)):
+        outline = [(0.5, 0.012), (0.1, -0.6), (-0.45, -1), (-0.6, -0.95), (-0.35, -0.4), (-0.4, 0.012)]  # swept back
+        m.loft([[Vector((x + side * 0.005, y + a * long, bend(y) + (b * deep if b < 0 else 0.012))) for a, b in outline] for side in (-1, 1)], lambda r, i: "orange", free)
+    return Model.finish(m, material, (None, 1.5, None), 1400, below=0.045, smooth=40)
+
+
 def sunglasses(material, frame="red", lens="black", glint="white"):
     """Two rounded lenses, a bridge and the arms that run back to the ears."""
     m, on_head = Clothes("goggles_sunglasses"), only("Head")
@@ -939,8 +977,9 @@ if __name__ == "__main__":
     second = bpy.data.materials.new("Cloth2")
     more = second_pieces(second)
     guard_board = props.snowboard(second, "snowboard_guard", "pink", "black", "white", "pink", sign="white")
-    bake(more + [guard_board], second)
+    surf = surfboard(second)
+    bake(more + [guard_board, surf], second)
     for piece in clothes + more:
         export(piece.name, skeleton, [piece])
-    props.export(board)
-    props.export(guard_board)
+    for made in (board, guard_board, surf):
+        props.export(made)

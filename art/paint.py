@@ -19,10 +19,11 @@ CELLS = {
     "trousers_cargo": (1024, 1536, 512), "trousers_stripe": (1536, 1536, 512), "boots_dial": (1024, 1024, 512),
     "hat_helmet": (1536, 1024, 512), "hat_beanie": (1024, 512, 512), "snowboard": (1536, 512, 512),
     "gloves_orange": (1024, 256, 256), "gloves_yellow": (1280, 256, 256), "goggles_wide": (1024, 0, 256), "hair_ponytail": (1280, 0, 256),
-    # The second picture, cloth2.png. Free in it: 1024 x 512 from (0, 1536), but for the sunglasses; 256 at (1536, 768) and (1792, 768).
+    # The second picture, cloth2.png. Free in it: 256 at (256, 1536), 512 x 256 at (0, 1792); 256 at (1536, 768) and (1792, 768).
     "jacket_guard": (0, 0, 1024), "hat_guard": (1024, 0, 512), "trousers_guard": (1536, 0, 512), "boots_guard": (1024, 512, 512),
     "gloves_guard": (1536, 512, 256), "goggles_guard": (1792, 512, 256), "snowboard_guard": (0, 1024, 512),
     "jacket_short_sunset": (1024, 1024, 1024), "trousers_short_flowers": (512, 1024, 512), "goggles_sunglasses": (0, 1536, 256),
+    "snowboard_surf": (512, 1536, 512),
 }
 SMOOTH = ("hat_helmet", "goggles", "boots", "hair")  # no folds on these
 
@@ -33,8 +34,8 @@ def linear(name):
 
 
 def paint(tree, look, image, flat=None):
-    """The picture as shader nodes. look: "cloth", "smooth" or "wood", or "folds": only the folds of cloth, over the picture flat."""
-    nodes, links = tree.nodes, tree.links
+    """The picture as shader nodes. look: "cloth", "smooth", "wood" or "gloss" (smooth, for a board), or "folds": only the folds of cloth, over the picture flat."""
+    nodes, links, thin = tree.nodes, tree.links, look in ("wood", "gloss")
     nodes.clear()
 
     def node(kind, inputs=(), **settings):
@@ -72,8 +73,8 @@ def paint(tree, look, image, flat=None):
 
     colour = node("TexImage", image=flat).outputs["Color"] if flat else node("Attribute", attribute_name="paint").outputs["Color"]
     normal = node("NewGeometry").outputs["Normal"]
-    open_ = node("AmbientOcclusion", {"Distance": 0.22 if look != "wood" else 0.12}, samples=16, only_local=True).outputs["AO"]
-    round_ = node("Bevel", {"Radius": 0.022 if look != "wood" else 0.012}, samples=8).outputs[0]
+    open_ = node("AmbientOcclusion", {"Distance": 0.12 if thin else 0.22}, samples=16, only_local=True).outputs["AO"]
+    round_ = node("Bevel", {"Radius": 0.012 if thin else 0.022}, samples=8).outputs[0]
     edge = calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", 1.0, dot(round_, normal)), 5.0, True), steps(open_, (0.45, 0), (0.8, 1)))
 
     if look == "wood":
@@ -88,7 +89,7 @@ def paint(tree, look, image, flat=None):
             fold = calc("MULTIPLY", dot(node("VectorMath", {0: bump, 1: normal}, operation="SUBTRACT").outputs[0], (-0.45, -0.35, 0.8)), 2.1)
             colour = mix("MIX", calc("MULTIPLY", fold, 1.6, True), colour, mix("SCREEN", 0.75, colour, colour))
             colour = mix("MIX", calc("MULTIPLY", fold, -1.8, True), colour, mix("MULTIPLY", 1.0, colour, (0.42, 0.36, 0.55)))
-        colour = mix("OVERLAY", 0.05 if look == "smooth" else 0.16, colour, mix("MIX", noise(16, 3, (1, 1, 0.5)), (0.2, 0.2, 0.2), (0.8, 0.8, 0.8)))
+        colour = mix("OVERLAY", 0.05 if look in ("smooth", "gloss") else 0.16, colour, mix("MIX", noise(16, 3, (1, 1, 0.5)), (0.2, 0.2, 0.2), (0.8, 0.8, 0.8)))
         if look != "folds":
             colour = mix("MIX", calc("MULTIPLY", edge, 0.6), colour, mix("SCREEN", 1.0, colour, mix("MIX", 0.5, colour, (0.35, 0.33, 0.3))))
     if look != "folds":
@@ -137,7 +138,7 @@ def bake(pieces, material):
                 corners[i].color = (*colour, 1)
         image = bpy.data.images.new(piece.name, 2 * size, 2 * size)  # twice as fine and then halved, or the edge between two colours has teeth
         paper = bpy.data.materials.new(piece.name)
-        look = "wood" if piece.name.startswith("snowboard") else "smooth" if piece.name.startswith(SMOOTH) else "cloth"
+        look = "gloss" if piece.name == "snowboard_surf" else "wood" if piece.name.startswith("snowboard") else "smooth" if piece.name.startswith(SMOOTH) else "cloth"
         paint(paper.node_tree, look, image)
         data.materials.clear()
         data.materials.append(paper)
