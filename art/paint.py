@@ -19,9 +19,10 @@ CELLS = {
     "trousers_cargo": (1024, 1536, 512), "trousers_stripe": (1536, 1536, 512), "boots_dial": (1024, 1024, 512),
     "hat_helmet": (1536, 1024, 512), "hat_beanie": (1024, 512, 512), "snowboard": (1536, 512, 512),
     "gloves_orange": (1024, 256, 256), "gloves_yellow": (1280, 256, 256), "goggles_wide": (1024, 0, 256), "hair_ponytail": (1280, 0, 256),
-    # The second picture, cloth2.png. Of its upper half, 512 are taken.
+    # The second picture, cloth2.png. Free in it: 1024 x 512 from (0, 1536), but for the sunglasses; 256 at (1536, 768) and (1792, 768).
     "jacket_guard": (0, 0, 1024), "hat_guard": (1024, 0, 512), "trousers_guard": (1536, 0, 512), "boots_guard": (1024, 512, 512),
     "gloves_guard": (1536, 512, 256), "goggles_guard": (1792, 512, 256), "snowboard_guard": (0, 1024, 512),
+    "jacket_short_sunset": (1024, 1024, 1024), "trousers_short_flowers": (512, 1024, 512), "goggles_sunglasses": (0, 1536, 256),
 }
 SMOOTH = ("hat_helmet", "goggles", "boots", "hair")  # no folds on these
 
@@ -149,8 +150,15 @@ def bake(pieces, material):
         bpy.ops.mesh.select_all(action="SELECT")
         bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=4 / size, margin_method="FRACTION")
         bpy.ops.object.mode_set(mode="OBJECT")
+        points = np.empty(3 * len(data.vertices), np.float32)
+        data.vertices.foreach_get("co", points)
+        if "_short_" in piece.name:  # sleeves and legs are painted a little away from the rest: where they meet, it would be dark, and that shows on light cloth once they move
+            aside = {group.index: 1 if group.name.startswith("Left") else -1 for group in piece.vertex_groups if group.name.endswith(("Arm", "UpLeg"))}
+            for v in data.vertices:
+                v.co.x += sum(aside.get(g.group, 0) for g in v.groups if g.weight > 0.95)
         bpy.ops.object.bake(type="EMIT", margin=128, margin_type="EXTEND")  # no gap stays black, or it would shine through at the seams from a distance
         scene.collection.objects.unlink(piece)
+        data.vertices.foreach_set("co", points)
 
         pixels = np.empty(16 * size * size, np.float32)
         image.pixels.foreach_get(pixels)

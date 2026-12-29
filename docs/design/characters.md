@@ -10,7 +10,7 @@ What Dennis decided in an interview on 26 December 2026, for #26 and what follow
 | Riders | Two bodies to dress, a man and a woman, without names or a story for now. From Kenney's pack: `character-large` and `character-feminine`. The man comes into the game first. |
 | Body shapes | Later a few fixed bodies (for example small, tall, broad). No sliders. |
 | Outfit | Single parts that can be mixed, and every part fits every body. |
-| Slots | Jacket, trousers, boots, gloves, headwear (helmet or hat), goggles. A slot can be empty, so every part of an outfit can be taken off. Under it is underwear, painted on the body: a light sleeveless top and shorts with navy edges. Arms, legs and feet are bare, so that T-shirts and shorts can become pieces later. No rider is ever naked (29 December 2026). |
+| Slots | Jacket, trousers, boots, gloves, headwear (helmet or hat), goggles. A slot can be empty, so every part of an outfit can be taken off. Under it is underwear, painted on the body: a light sleeveless top and shorts with navy edges. Arms, legs and feet are bare, and stay so under a T-shirt and shorts. No rider is ever naked (29 December 2026). |
 | Skins and pieces | A full designed outfit, with its snowboard, is a **skin**. Players unlock it as a whole and wear it complete or in parts. Single pieces are unlocked too, for a lower price, so that players can put together outfits of their own (29 December 2026). |
 | Colours | Each colour is an item of its own: "jacket, orange" and "jacket, teal". |
 | The person | Skin tone and hair colour can be chosen. Hair belongs to the person, not to an outfit: taking off the clothes leaves the ponytail on. |

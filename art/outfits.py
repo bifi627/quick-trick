@@ -623,12 +623,96 @@ def guard_mask(material, main="black", frame="rock_dark"):
     return m.finish(material, 700, smooth=50)
 
 
+def tshirt(material, main="yellow", trim="orange", dark="black", lining="gold_dark"):
+    """A loose T-shirt with a sunset and a palm on the back, which the game's camera sees. Its sleeves are open, and the bare arms come out of them."""
+    m, n = Clothes("jacket_short_sunset"), 20
+    body = torso([(1.33, (0.35, 0.282, 0.255)), (1.46, (0.345, 0.285, 0.252)), (1.75, (0.305, 0.272, 0.228)), (2.05, (0.308, 0.272, 0.255)),
+                  (2.3, (0.32, 0.245, 0.262)), (2.42, (0.265, 0.18, 0.225)), (2.49, (0.165, 0.122, 0.17)), (2.54, (0.115, 0.09, 0.145))], 2.4)
+    m.loft([ring(lambda u, z: body(u, z, -0.03), n, 1.42)] + [ring(lambda u, z: body(u, z, -0.02), n, 1.335)] + [ring(body, n, z) for z in (1.33, 1.37, 1.5, 1.65, 1.8, 1.95, 2.1, 2.22, 2.32, 2.41, 2.475)]
+           + [ring(lambda u, z: body(u, z, lift), n, z, lambda u: -0.02 * math.cos(u)) for z, lift in ((2.475, 0.014), (2.52, 0.014), (2.525, 0.0))],
+           lambda r, i: lining if r == 0 else trim if r < 3 or r > 11 else main, torso_weights)
+    m.patch(body, spread(0.35, 0.95, 3), [2.0, 2.09, 2.17], 0.014, main, torso_weights, inset=0.012)  # pocket
+    m.patch(body, spread(0.33, 0.97, 3), [2.15, 2.19], 0.02, trim, torso_weights, inset=0.008)
+
+    place = lambda x, y, lift: body(BACK - x * 0.82, 1.93 + y * 0.24, lift)
+    sun = lambda u, v, lift: place(u * math.sqrt(1 - v * v), v, lift)
+    for low, high, colour in ((0.42, 0.97, "orange"), (0.05, 0.35, "orange_dark"), (-0.27, -0.03, "red_light"), (-0.52, -0.34, "red"), (-0.72, -0.59, "pink")):
+        m.patch(sun, spread(-1, 1, 8), [low, (low + high) / 2, high], 0.01, colour, torso_weights, inset=0.006)
+    m.patch(lambda u, v, lift: place(0.3 + u * (0.075 - 0.03 * v) - 0.28 * v * v, v * 1.15 - 0.85, lift), [-1, 1], spread(0, 1, 5), 0.02, dark, torso_weights, inset=0.004)  # trunk
+    for along, up, droop in ((-0.75, 0.05, 0.5), (-0.62, 0.42, 0.45), (-0.25, 0.6, 0.32), (0.3, 0.6, 0.36), (0.62, 0.36, 0.45), (0.72, 0.0, 0.5)):
+        size = math.hypot(along, up)
+
+        def leaf(u, v, lift):
+            wide = v * (0.012 + 0.1 * math.sin(math.pi * u ** 0.8))
+            return place(0.02 + along * u - up / size * wide, 0.3 + up * u - droop * u * u + along / size * wide, lift)
+        m.patch(leaf, spread(0, 1, 5), [-1, 1], 0.022, dark, torso_weights, inset=0.004)
+
+    for side in (-1, 1):
+        k = 12
+        arm = sleeve([(0, 0.17), (0.35, 0.165), (0.72, 0.178)], side)
+        weigh = sleeve_weights(side)
+        inside = [ring(lambda u, t: arm(u, t, -0.025), k, t) for t in (0.71, 0.5)]
+        m.loft(shoulder_cap(0.17, side, k) + [ring(arm, k, t) for t in (0, 0.2, 0.45, 0.62, 0.72)] + inside, lambda r, i: main if r < 6 else trim if r < 8 else lining, weigh)
+    return m.finish(material, 3200)
+
+
+def flower(m, place, weigh, petals="white", heart="yellow", n=20):
+    """A hibiscus printed on cloth: five petals and a heart. place(x, y, lift) as for the triangle."""
+    def round_(size, lift, count, wave=0.0):
+        points = []
+        for i in range(count):
+            a = i * math.tau / count
+            r = size * (1 - wave * (1 - abs(math.cos(2.5 * a)) ** 0.4))
+            points.append(place(math.sin(a) * r, math.cos(a) * r, lift))
+        return points
+    m.loft([round_(1, -0.012, n, 0.55), round_(0.97, 0.012, n, 0.55), round_(0.25, 0.012, n)], lambda r, i: petals, weigh)
+    m.loft([round_(0.27, 0.0, 8), round_(0.25, 0.022, 8), round_(0.13, 0.026, 8)], lambda r, i: heart, weigh)
+
+
+def board_shorts(material, main="teal", trim="white", dark="teal_dark"):
+    """Wide board shorts that end above the knee, with flowers. Like the trousers, their upper edge stays inside every jacket."""
+    m, n = Clothes("trousers_short_flowers"), 16
+    waist = torso([(1.24, (0.2, 0.15, 0.15)), (1.34, (0.325, 0.245, 0.225)), (1.5, (0.33, 0.255, 0.235)), (1.66, (0.27, 0.235, 0.215)), (1.7, (0.26, 0.225, 0.205))], 2.4)
+    m.loft([ring(waist, 18, z) for z in (1.24, 1.34, 1.5, 1.62, 1.7)], lambda r, i: trim if r == 3 else main, torso_weights)
+    for s in (-1, 1):
+        m.patch(waist, [s * 0.05, s * 0.1], [1.47, 1.55, 1.66], 0.02, "yellow", torso_weights, inset=0.005)  # drawstring
+    for side in (-1, 1):
+        weigh = only(("Left" if side > 0 else "Right") + "UpLeg")
+        cloth = leg([(0.97, (0.236, -0.05, 0.185, 0.198)), (1.15, (0.205, -0.06, 0.18, 0.195)), (1.32, (0.172, -0.069, 0.172, 0.185))], side)
+        cap = [[Vector((side * (HIP.x + math.sin(a) * 0.17 * math.cos(b)), HIP.y - math.cos(a) * 0.18 * math.cos(b), HIP.z + 0.175 * math.sin(b)))
+                for a in [i * math.tau / n for i in range(n)]] for b in (0.0, 0.5, 1.0)]
+        inside = [ring(lambda u, z: cloth(u, z, -0.025), n, z) for z in (1.07, 0.975)]
+        m.loft(inside + [ring(cloth, n, z) for z in (0.97, 1.005, 1.08, 1.2, 1.32)] + cap, lambda r, i: dark if r == 0 else trim if r < 3 else main, weigh)
+        m.patch(cloth, [LEFT - 0.17, LEFT + 0.17], [1.01, 1.1, 1.2, 1.31], 0.01, "yellow", weigh, inset=0.012)
+        for u, z, size in ((-0.05, 1.17, 0.085), (0.78, 1.08, 0.05), (2.35, 1.13, 0.085), (3.2, 1.22, 0.055)) if side > 0 else ((0.2, 1.1, 0.06), (0.75, 1.22, 0.08), (2.7, 1.12, 0.08)):
+            flower(m, lambda x, y, lift: cloth(u + x * size / 0.185, z + y * size, lift), weigh)
+    return m.finish(material, 2200)
+
+
+def sunglasses(material, frame="red", lens="black", glint="white"):
+    """Two rounded lenses, a bridge and the arms that run back to the ears."""
+    m, on_head = Clothes("goggles_sunglasses"), only("Head")
+    face = lifted(lambda u, z: Vector((math.sin(u) * 0.207, HEAD_Y - math.cos(u) * 0.252, z)))
+    for s in (-1, 1):
+        def eye(x, y, lift, size=1.0):
+            wide, high = x * math.sqrt(1 - 0.42 * y * y), y * math.sqrt(1 - 0.42 * x * x)  # a square with round corners
+            return face(s * (0.45 + 0.35 * size * wide), 2.81 + 0.068 * size * high + 0.008 * wide, lift)
+        grid = [-1, -0.62, 0, 0.62, 1]
+        m.patch(eye, grid, grid, 0.03, frame, on_head, inset=0.1, deep=0.0)
+        m.patch(lambda x, y, lift: eye(x, y, lift, 0.78), grid, grid, 0.038, lens, on_head, inset=0.1, deep=0.0)
+        m.patch(lambda x, y, lift: face(0.45 * s - 0.1 + x * 0.05 + y * 0.03, 2.83 + y * 0.02, lift), [-1, 1], [-1, 1], 0.041, glint, on_head, inset=0.01, deep=0.0)
+        m.patch(face, [s * u for u in (0.72, 1.1, 1.48, 1.85)], [2.822, 2.85], 0.016, frame, on_head, inset=0.004, deep=0.004)
+    m.patch(face, [-0.16, 0, 0.16], [2.815, 2.845], 0.03, frame, on_head, inset=0.006, deep=0.0)
+    return m.finish(material, 700, smooth=50)
+
+
 def second_pieces(m):
     """Painted into the second picture."""
     return [
         guard_jacket(m), guard_hood(m), guard_mask(m),
         trousers(m, "trousers_guard", "pink", "pink_dark", "black", cargo=True),
         boots(m, "boots_guard", "black", "rock", "pink", sole="rock"), gloves(m, "gloves_guard", "black", "rock", "pink"),
+        tshirt(m), board_shorts(m), sunglasses(m),
     ]
 
 
@@ -753,6 +837,8 @@ def skins(bodies):
         image.save()
 
 
+# Two slots have a second part, for what a T-shirt and shorts leave bare: a piece whose name goes on with "short" hides only the first.
+BARE = {"jacket": ("jacket_arms", lambda face: all(abs(p.x) > 0.42 for p in face)), "trousers": ("trousers_legs", lambda face: any(p.z < 1.09 for p in face))}
 SLOTS = {"head": ("Head", "Neck"), "boots": ("Foot", "Toes"), "trousers": ("UpLeg", "Leg", "Hips"), "gloves": ("Hand",),
          "jacket": ("Shoulder", "Arm", "ForeArm", "Spine", "Chest", "UpperChest")}
 
@@ -773,9 +859,11 @@ def body(name, mesh, normals, material):
         for v in face.vertices:
             for g in data.vertices[v].groups:
                 weight[groups[g.group]] = weight.get(groups[g.group], 0) + g.weight
-        return slot_of(max(weight, key=weight.get))
+        found = slot_of(max(weight, key=weight.get))
+        bare, is_bare = BARE.get(found, (found, all))
+        return bare if is_bare([data.vertices[v].co for v in face.vertices]) else found
     slots = [slot(f) for f in data.polygons]
-    for want in SLOTS:
+    for want in [*SLOTS, *(name for name, _ in BARE.values())]:
         part = mesh.copy()
         part.data = data.copy()
         part.name = part.data.name = want
@@ -784,7 +872,7 @@ def body(name, mesh, normals, material):
         kept = {f: [normals[l.index] for l in f.loops] for f in bm.faces}
         shins = set()
         if want == "boots":  # the feet go up under the trousers, or there would be a gap when the boots are off
-            shins = {f for f, s in zip(bm.faces, slots) if s == "trousers" and all(v.co.z < 0.5 for v in f.verts)}
+            shins = {f for f, s in zip(bm.faces, slots) if s == "trousers_legs" and all(v.co.z < 0.5 for v in f.verts)}
         bmesh.ops.delete(bm, geom=[f for f, s in zip(bm.faces, slots) if s != want and f not in shins], context="FACES")
         if shins:  # a little thinner than the legs, which may be drawn too
             for v, inward in [(v, -v.normal) for v in bm.verts if v.co.z > 0.25]:
