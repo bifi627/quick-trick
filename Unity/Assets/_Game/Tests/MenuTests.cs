@@ -45,7 +45,7 @@ public sealed class MenuTests
         RunLog.FilePath = LogFile;
         Leaderboard.Current = NoNetwork.Runs();
         Account.Current = new Account(AccountFile, Answer);
-        Account.Current.SetNameAsked();
+        Account.Current.SetOffered();
         LogAssert.ignoreFailingMessages = true;
     }
 
@@ -75,7 +75,7 @@ public sealed class MenuTests
         Object.Destroy(copy);
     }
 
-    private Task<(long, string)> Answer(string method, string url, string contentType, string body, string token)
+    private Task<(long, string)> Answer(string method, string url, string contentType, string body, string token, string replaced)
     {
         if (!online) return Task.FromResult((0L, (string)null));
         string answer = "{\"name\":\"Rider-4821\",\"tag\":1000}";
@@ -610,6 +610,39 @@ public sealed class MenuTests
             yield return null;
         }
         yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator After_the_tutorial_the_progress_can_be_linked_to_an_address()
+    {
+        File.Delete(AccountFile);
+        Account.Current = new Account(AccountFile, Answer); // was not offered it yet
+        QuestSave.FirstStart();
+        PlayerPrefs.SetString(QuestSave.Key, string.Join(",", Quests.Tutorial.Challenges.Select(c => c.Id).Where(id => id != "flip")));
+        yield return Load();
+        yield return Press("quests");
+        yield return Press("challenge-flip");
+        yield return RideToTheEnd();
+        Assert.That((Displayed("quest-done"), Shown("offer")), Is.EqualTo((true, false)), "the finished quest comes first");
+        for (float left = 3f; left > 0f; left -= Time.deltaTime) yield return null;
+        Assert.That((Shown("offer"), Seen("offer"), Seen("over")), Is.EqualTo((true, true, false)), "nothing shows behind it");
+
+        yield return Press("offer-login");
+        Assert.That((Shown("login"), Seen("login"), Seen("offer")), Is.EqualTo((true, true, false)));
+        yield return Back();
+        Assert.That((Shown("login"), Shown("offer")), Is.EqualTo((false, true)), "back from the form");
+        yield return Press("offer-login");
+        yield return Press("login-submit");
+        Assert.That(ui.Q<Label>("login-problem").text, Is.EqualTo("Enter your address and a password."));
+        ui.Q<TextField>("login-email").value = "rider@example.com";
+        ui.Q<TextField>("login-password").value = "secret-1";
+        yield return Press("login-submit");
+        Assert.That(ui.Q<Label>("login-note").text, Does.Contain("rider@example.com"));
+        Assert.That((Displayed("login-submit"), Displayed("login-email"), ui.Q<TextField>("login-password").value), Is.EqualTo((false, false, "")));
+        yield return Press("login-close");
+        Assert.That((Shown("login"), Shown("offer"), Shown("over"), Account.Current.Offered), Is.EqualTo((false, false, true, true)));
+        yield return Press("retry");
+        Assert.That(Shown("mode"), "on to endless");
     }
 
     private IEnumerator Abort()

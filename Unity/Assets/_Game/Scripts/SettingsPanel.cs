@@ -1,16 +1,19 @@
 using System.Collections.Generic;
+using Game.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-/// <summary>The settings: sound, vibration, the language, the player's name and the version. Covers whatever is on the screen and needs not know what that is.</summary>
-[RequireComponent(typeof(UIDocument), typeof(NamePrompt))]
+/// <summary>The settings: sound, vibration, the language, the player's name and login, and the version. Covers whatever is on the screen and needs not know what that is.</summary>
+[RequireComponent(typeof(UIDocument), typeof(NamePrompt), typeof(LoginScreen))]
 public sealed class SettingsPanel : MonoBehaviour
 {
     private const string SoundKey = "sound", VibrationKey = "vibration";
 
     private VisualElement screen;
     private List<Button> languages; // each named after its code, such as "lang-de"
-    private Button open, sound, vibration, rename, close, version;
+    private Button open, sound, vibration, rename, logIn, signOut, close, version;
+    private Label address, problem;
+    private bool sure; // SIGN OUT was tapped once
 
     private void OnEnable()
     {
@@ -20,6 +23,10 @@ public sealed class SettingsPanel : MonoBehaviour
         sound = root.Q<Button>("sound");
         vibration = root.Q<Button>("vibration");
         rename = root.Q<Button>("change-name");
+        logIn = root.Q<Button>("settings-login");
+        signOut = root.Q<Button>("sign-out");
+        address = root.Q<Label>("settings-address");
+        problem = root.Q<Label>("settings-problem");
         close = root.Q<Button>("settings-close");
         version = root.Q<Button>("version"); // SpeedMenu counts the taps on it
         languages = root.Q("languages").Query<Button>().ToList();
@@ -28,6 +35,8 @@ public sealed class SettingsPanel : MonoBehaviour
         sound.clicked += ToggleSound;
         vibration.clicked += ToggleVibration;
         rename.clicked += Rename;
+        logIn.clicked += LogIn;
+        signOut.clicked += SignOut;
         close.clicked += Close;
         if (Application.platform == RuntimePlatform.WebGLPlayer) vibration.style.display = DisplayStyle.None; // the game does not vibrate there
         Apply();
@@ -39,6 +48,8 @@ public sealed class SettingsPanel : MonoBehaviour
         sound.clicked -= ToggleSound;
         vibration.clicked -= ToggleVibration;
         rename.clicked -= Rename;
+        logIn.clicked -= LogIn;
+        signOut.clicked -= SignOut;
         close.clicked -= Close;
     }
 
@@ -48,6 +59,11 @@ public sealed class SettingsPanel : MonoBehaviour
         // The player only once the server has named them in this session, so a tester can see that it did.
         Player player = Account.Current.Player;
         rename.SetEnabled(player != null);
+        address.text = Account.Current.Email;
+        address.EnableInClassList("hide", address.text == "");
+        problem.EnableInClassList("hide", problem.text == "");
+        logIn.EnableInClassList("hide", !Account.Current.NeedsLogin);
+        signOut.EnableInClassList("hide", address.text == "");
         version.Say("version", Application.version + (player == null ? "" : " - " + player));
     }
 
@@ -56,13 +72,41 @@ public sealed class SettingsPanel : MonoBehaviour
     public void Open()
     {
         if (Account.Current.Player == null) _ = Account.Current.Connect(); // for the name
+        sure = false;
+        signOut.Say("sign-out");
+        problem.Say((string)null);
         screen.BringToFront(); // over the test menu's button, which is added later
         screen.AddToClassList("show");
     }
 
-    public void Close() => screen.RemoveFromClassList("show");
+    /// <summary>Closes the settings, unless signing out is under way: it would end a run that was started meanwhile.</summary>
+    public void Close()
+    {
+        if (signOut.enabledSelf) screen.RemoveFromClassList("show");
+    }
 
-    private void Rename() => GetComponent<NamePrompt>().Ask(() => { }); // the settings are still open under it
+    // The settings stay open under both.
+    private void Rename() => GetComponent<NamePrompt>().Ask();
+
+    private void LogIn() => GetComponent<LoginScreen>().OpenForm();
+
+    private async void SignOut()
+    {
+        if (!sure)
+        {
+            sure = true;
+            signOut.Say("sign-out-sure");
+            return;
+        }
+        signOut.SetEnabled(false);
+        Message answer = await Account.Current.SignOut();
+        if (this == null) return; // the scene is gone
+        signOut.SetEnabled(true);
+        sure = false;
+        signOut.Say("sign-out");
+        problem.Say(answer);
+        if (answer == null) GetComponent<MenuPages>().StartOver();
+    }
 
     private void ToggleSound() => Toggle(SoundKey);
 

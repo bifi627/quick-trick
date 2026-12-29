@@ -3523,8 +3523,6 @@ MonoBehaviour:
   runner: {fileID: 1211405893}
   hud: {fileID: 1364043078}
   seconds: 0.5
-  score: {x: 0.5, y: 0.93, z: 5}
-  aside: 0.5
   small: 0.3
   large: 1.35
   diamonds: {fileID: 1817715208}
@@ -3553,7 +3551,6 @@ MonoBehaviour:
   pulseSeconds: 0.4
   starRate: 55
   onGround: 1.6
-  score: {x: 0.5, y: 0.93, z: 5}
 --- !u!1 &1242226072
 GameObject:
   m_ObjectHideFlags: 0
@@ -3662,6 +3659,7 @@ GameObject:
   - component: {fileID: 1364043084}
   - component: {fileID: 1364043086}
   - component: {fileID: 1364043087}
+  - component: {fileID: 1364043088}
   m_Layer: 0
   m_Name: HUD
   m_TagString: Untagged
@@ -3682,7 +3680,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: QuickTrick.Game::Hud
   runner: {fileID: 1211405893}
-  popupSeconds: 0.9
+  landedSeconds: 0.55
+  countSeconds: 0.3
+  bonusSeconds: 0.9
 --- !u!114 &1364043079
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3735,7 +3735,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: QuickTrick.Game::EndScreen
   runner: {fileID: 1211405893}
-  namePrompt: {fileID: 1364043083}
 --- !u!114 &1364043082
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3813,6 +3812,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: QuickTrick.Game::PauseScreen
   runner: {fileID: 1211405893}
+--- !u!114 &1364043088
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1364043077}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c1783a54cf268145b6cdde06f488167, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: QuickTrick.Game::LoginScreen
+  runner: {fileID: 1211405893}
+  offerDelay: 2
+  offerHold: 0.6
 --- !u!1001 &1404364348
 PrefabInstance:
   m_ObjectHideFlags: 0

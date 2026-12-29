@@ -108,7 +108,8 @@ public sealed class PauseScreen : MonoBehaviour
         GetComponent<MenuPages>().Home();
     }
 
-    private void Close()
+    /// <summary>Lets go of the run, without a countdown.</summary>
+    public void Close()
     {
         runsAt = 0f;
         screen.RemoveFromClassList("show");

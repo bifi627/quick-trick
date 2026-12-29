@@ -123,6 +123,30 @@ MonoBehaviour:
   - rid: 8028862082195915157
   - rid: 8028862082195915158
   - rid: 8028862082195915159
+  - rid: 8028862174259839024
+  - rid: 8028862174259839025
+  - rid: 8028862174259839026
+  - rid: 8028862174259839027
+  - rid: 8028862174259839028
+  - rid: 8028862174259839029
+  - rid: 8028862174259839030
+  - rid: 8028862174259839031
+  - rid: 8028862174259839032
+  - rid: 8028862174259839033
+  - rid: 8028862174259839034
+  - rid: 8028862174259839035
+  - rid: 8028862174259839036
+  - rid: 8028862174259839037
+  - rid: 8028862174259839038
+  - rid: 8028862174259839039
+  - rid: 8028862174259839040
+  - rid: 8028862174259839041
+  - rid: 8028862174259839042
+  - rid: 8028862174259839043
+  - rid: 8028862174259839044
+  - rid: 8028862174259839045
+  - rid: 8028862174259839046
+  - rid: 8028862174259839047
   references:
     version: 2
     RefIds:
@@ -874,3 +898,171 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Rampe
+    - rid: 8028862174259839024
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716111343616
+        m_Metadata:
+          m_Items: []
+        m_Value: SPIELSTAND SICHERN
+    - rid: 8028862174259839025
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537920
+        m_Metadata:
+          m_Items: []
+        m_Value: Mit einem Konto findest du Name, Punkte und Quests wieder, auf einem anderen Handy oder im Browser.
+    - rid: 8028862174259839026
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537921
+        m_Metadata:
+          m_Items: []
+        m_Value: E-MAIL VERBINDEN
+    - rid: 8028862174259839027
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537922
+        m_Metadata:
+          m_Items: []
+        m_Value: JETZT NICHT
+    - rid: 8028862174259839028
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537923
+        m_Metadata:
+          m_Items: []
+        m_Value: E-MAIL
+    - rid: 8028862174259839029
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537924
+        m_Metadata:
+          m_Items: []
+        m_Value: "Neu: W\xE4hl ein Passwort. Schon verbunden: Gib deins ein."
+    - rid: 8028862174259839030
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537925
+        m_Metadata:
+          m_Items: []
+        m_Value: E-Mail-Adresse
+    - rid: 8028862174259839031
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537926
+        m_Metadata:
+          m_Items: []
+        m_Value: Passwort
+    - rid: 8028862174259839032
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537927
+        m_Metadata:
+          m_Items: []
+        m_Value: WEITER
+    - rid: 8028862174259839033
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537928
+        m_Metadata:
+          m_Items: []
+        m_Value: "PASSWORT ZUR\xDCCKSETZEN"
+    - rid: 8028862174259839034
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537929
+        m_Metadata:
+          m_Items: []
+        m_Value: "Zu diesem Konto gibt es schon einen Spielstand. Er ersetzt Name, Punkte und Quests auf diesem Ger\xE4t f\xFCr immer."
+    - rid: 8028862174259839035
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537930
+        m_Metadata:
+          m_Items: []
+        m_Value: LADEN - NOCHMAL TIPPEN
+    - rid: 8028862174259839036
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537931
+        m_Metadata:
+          m_Items: []
+        m_Value: "Verbunden. Bitte best\xE4tige deine Adresse mit dem Link, den wir an {0} geschickt haben."
+    - rid: 8028862174259839037
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537932
+        m_Metadata:
+          m_Items: []
+        m_Value: "Willkommen zur\xFCck, {0}!"
+    - rid: 8028862174259839038
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537933
+        m_Metadata:
+          m_Items: []
+        m_Value: Gib deine Adresse und ein Passwort ein.
+    - rid: 8028862174259839039
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537934
+        m_Metadata:
+          m_Items: []
+        m_Value: Gib zuerst deine Adresse ein.
+    - rid: 8028862174259839040
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537935
+        m_Metadata:
+          m_Items: []
+        m_Value: Das ist keine E-Mail-Adresse.
+    - rid: 8028862174259839041
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537936
+        m_Metadata:
+          m_Items: []
+        m_Value: Das Passwort braucht mindestens {0} Zeichen.
+    - rid: 8028862174259839042
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537937
+        m_Metadata:
+          m_Items: []
+        m_Value: Diese Adresse hat schon ein Konto mit einem anderen Passwort.
+    - rid: 8028862174259839043
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537938
+        m_Metadata:
+          m_Items: []
+        m_Value: Zu viele Versuche. Warte ein paar Minuten.
+    - rid: 8028862174259839044
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537939
+        m_Metadata:
+          m_Items: []
+        m_Value: "Wenn diese Adresse ein Konto hat, kommt gleich eine Mail mit einem Link f\xFCr ein neues Passwort."
+    - rid: 8028862174259839045
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537940
+        m_Metadata:
+          m_Items: []
+        m_Value: "Das hat nicht geklappt. Versuch es sp\xE4ter noch einmal."
+    - rid: 8028862174259839046
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537941
+        m_Metadata:
+          m_Items: []
+        m_Value: ABMELDEN
+    - rid: 8028862174259839047
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1472716115537942
+        m_Metadata:
+          m_Items: []
+        m_Value: "GER\xC4T F\xC4NGT NEU AN - NOCHMAL TIPPEN"

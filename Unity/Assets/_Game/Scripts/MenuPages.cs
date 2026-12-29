@@ -11,6 +11,7 @@ using UnityEngine.UIElements;
 /// </summary>
 [RequireComponent(typeof(UIDocument), typeof(NamePrompt), typeof(SettingsPanel))]
 [RequireComponent(typeof(BoardScreen), typeof(SpeedMenu), typeof(PauseScreen))]
+[RequireComponent(typeof(LoginScreen))]
 public sealed class MenuPages : MonoBehaviour
 {
     [SerializeField] private GameRunner runner;
@@ -100,9 +101,10 @@ public sealed class MenuPages : MonoBehaviour
         mode.EnableInClassList("show", waiting && page == Page.Endless);
         questPage.EnableInClassList("show", waiting && page == Page.Quests);
         rider.FacesCamera = waiting && page == Page.Landing;
-        bool named = GetComponent<NamePrompt>().Shown;
-        root.EnableInClassList("named", named);
-        root.EnableInClassList("covered", named || GetComponent<SettingsPanel>().Shown || GetComponent<BoardScreen>().Shown);
+        var login = GetComponent<LoginScreen>();
+        bool asked = GetComponent<NamePrompt>().Shown || login.FormShown;
+        root.EnableInClassList("asked", asked);
+        root.EnableInClassList("covered", asked || login.OfferShown || GetComponent<SettingsPanel>().Shown || GetComponent<BoardScreen>().Shown);
         corner.EnableInClassList("show", waiting || over);
         corner.SetEnabled(waiting || runner.CanRestart); // a late steering tap must not open anything
         board.EnableInClassList("hide", waiting ? page != Page.Endless : runner.Challenge != null); // only endless has one
@@ -121,6 +123,14 @@ public sealed class MenuPages : MonoBehaviour
     {
         if (runner.Challenge == null) OpenEndless();
         else Open(page);
+        runner.ShowWaiting();
+    }
+
+    /// <summary>Another player has taken over this device: drops the run, which was the old one's, and shows the landing page.</summary>
+    public void StartOver()
+    {
+        GetComponent<PauseScreen>().Close();
+        OpenLanding();
         runner.ShowWaiting();
     }
 
@@ -229,7 +239,7 @@ public sealed class MenuPages : MonoBehaviour
         if (runner.CanRank) runner.Practice = true; // a tap on the locked toggle is no choice
     }
 
-    private void Play() => GetComponent<NamePrompt>().Before(runner.NextIsRanked, () => runner.StartRun());
+    private void Play() => runner.StartRun();
 
     /// <summary>One step back from whatever is on top. From the landing page it leaves the app; during a run it pauses.</summary>
     private void Back()
@@ -238,7 +248,10 @@ public sealed class MenuPages : MonoBehaviour
         var settings = GetComponent<SettingsPanel>();
         var list = GetComponent<BoardScreen>();
         var test = GetComponent<SpeedMenu>();
+        var login = GetComponent<LoginScreen>();
         if (prompt.Shown) prompt.Cancel();
+        else if (login.FormShown) login.CloseForm();
+        else if (login.OfferShown) login.CloseOffer();
         else if (settings.Shown) settings.Close();
         else if (list.Shown) list.Close();
         else if (test.Shown) test.Close();

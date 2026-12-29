@@ -14,7 +14,7 @@ public static class QuestSave
     public static string Key = "quests";
 
     private static Task syncing;
-    private static Account syncedWith; // whose server progress is known to hold the text below
+    private static string syncedWith; // the uid whose progress on the server is known to hold the text below
     private static string synced;
 
     /// <summary>Counts up when progress of another device came in, so that a page knows it has to show it.</summary>
@@ -50,6 +50,9 @@ public static class QuestSave
         return true;
     }
 
+    /// <summary>The server is not known to have all of the progress.</summary>
+    public static bool Unsent => Account.Current.Uid == null || Account.Current.Uid != syncedWith || Text != synced;
+
     /// <summary>
     /// Sends the progress to the server and adds what the player's other devices have done. Nothing is ever taken away on either side. Cheap when
     /// the server has everything; what fails is left for the next call.
@@ -60,7 +63,7 @@ public static class QuestSave
     {
         Account account = Account.Current;
         string sent = Text;
-        if (account == syncedWith && sent == synced) return;
+        if (!Unsent) return;
         var (status, body) = await account.Send("PUT", "/v1/player/quests", JsonUtility.ToJson(new Entries { quests = Split(sent) }));
         if (status != 200 || Account.Parse<Entries>(body)?.quests is not { } stored || account != Account.Current) return;
 
@@ -72,8 +75,18 @@ public static class QuestSave
             Received++;
         }
         if (before != sent) return; // the next call sends the rest
-        syncedWith = account;
+        syncedWith = account.Uid;
         synced = after;
+    }
+
+    /// <summary>Another player takes over this device and starts without progress. Theirs comes with the next <see cref="Sync"/>.</summary>
+    public static void Forget()
+    {
+        syncedWith = null; // who comes back later has to ask again: another device may have added something
+        syncing = null; // Account does not let the answer to an earlier player through
+        PlayerPrefs.DeleteKey(Key);
+        PlayerPrefs.Save();
+        Received++;
     }
 
     private static string[] Split(string text) => text.Split(',', StringSplitOptions.RemoveEmptyEntries);

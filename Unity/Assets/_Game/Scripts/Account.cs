@@ -7,14 +7,17 @@ using UnityEngine;
 using UnityEngine.Networking;
 
 /// <summary>
-/// Who this install is: an anonymous Firebase account and the player our server keeps for it. Nothing here may hold up the game:
-/// every call answers null or false without a connection and is simply tried again by the next one. Call it from the main thread.
+/// Who this install is: a Firebase account, anonymous until the player links an email address to it, and the player our server keeps for it.
+/// Nothing here may hold up the game: every call answers null, false or a message without a connection and is simply tried again by the next
+/// one. Call it from the main thread.
 /// </summary>
 public sealed class Account
 {
     // Not a secret: it only names the Firebase project, and it is restricted to the two sign-in services below.
     private const string ApiKey = "AIzaSyAbOzw74l2Or2QbwgufBV7f2mu7o3aZnWU";
-    private const string SignUpUrl = "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + ApiKey;
+    private const string Firebase = "https://identitytoolkit.googleapis.com/v1/accounts:";
+    private const string SignUpUrl = Firebase + "signUp?key=" + ApiKey, PasswordUrl = Firebase + "signInWithPassword?key=" + ApiKey;
+    private const string MailUrl = Firebase + "sendOobCode?key=" + ApiKey, DeleteUrl = Firebase + "delete?key=" + ApiKey;
     private const string RefreshUrl = "https://securetoken.googleapis.com/v1/token?key=" + ApiKey;
     private const string ServerUrl = "https://api.quicktrick.bifigames.dev";
 
@@ -23,7 +26,8 @@ public sealed class Account
     private static readonly TimeSpan Margin = TimeSpan.FromMinutes(5); // a token about to expire is not worth sending
 
     /// <summary>Sends one request. Status 0 means that no answer came.</summary>
-    public delegate Task<(long Status, string Body)> Http(string method, string url, string contentType, string body, string token);
+    /// <param name="replaced">The token of the player who gives way to the one of <paramref name="token"/>, for the one request that needs it.</param>
+    public delegate Task<(long Status, string Body)> Http(string method, string url, string contentType, string body, string token, string replaced);
 
     private static Account current;
 
@@ -37,16 +41,32 @@ public sealed class Account
     private readonly string file;
     private readonly Http http;
     private readonly Func<DateTime> now;
-    private readonly Stored stored;
+    private Stored stored;
     private string idToken;
     private DateTime idTokenEnd;
     private Task<string> signingIn;
+    private int session;           // counts up when another player takes the place of this one: what the old one asked for must not reach the new one
+    private bool refused;          // Firebase does not accept the stored sign-in any more, such as after a new password on another device
+    private SignInAnswer waiting;  // an existing save, signed in to but not taken yet
+    private string waitingEmail;
 
     /// <summary>The player as the server last described them in this session, null before that.</summary>
     public Player Player { get; private set; }
 
-    /// <summary>True once the player has chosen a name or decided to keep the generated one.</summary>
-    public bool NameAsked => stored.nameAsked;
+    /// <summary>Firebase's id of the account, null before the first sign-in.</summary>
+    public string Uid => stored.uid.Length > 0 ? stored.uid : null;
+
+    /// <summary>The linked address, or empty.</summary>
+    public string Email => stored.email;
+
+    /// <summary>There is no login, or it has to be entered again.</summary>
+    public bool NeedsLogin => stored.email.Length == 0 || refused;
+
+    /// <summary><see cref="LogIn"/> found another save. <see cref="TakeSave"/> changes to it.</summary>
+    public bool SaveWaiting => waiting != null;
+
+    /// <summary>True once the player was offered to choose a name and link a login, whatever they answered.</summary>
+    public bool Offered => stored.offered;
 
     public Account(string file, Http http, Func<DateTime> now = null)
     {
@@ -71,25 +91,156 @@ public sealed class Account
         return Texts.Has(key) ? new Message(key, problem.numbers) : new Message("problem-other");
     }
 
-    /// <summary>Do not ask for the name again.</summary>
-    public void SetNameAsked()
+    /// <summary>Do not offer it again.</summary>
+    public void SetOffered()
     {
-        stored.nameAsked = true;
+        stored.offered = true;
         Save();
     }
+
+    /// <summary>
+    /// Links the address to this player, or signs in if it already has an account. Null if the player is connected now, else what to tell them.
+    /// "login-has-save" means that the address belongs to another player: nothing has changed yet, see <see cref="TakeSave"/>.
+    /// </summary>
+    public async Task<Message> LogIn(string email, string password)
+    {
+        DropSave();
+        email = email.Trim();
+        if (email.Length == 0 || password.Length == 0) return new Message("login-incomplete");
+        string token = await IdToken();
+        if (token == null && !refused) return new Message("no-connection");
+        if (token != null)
+        {
+            // Linking keeps the uid, so our server sees the same player. It ends the old refresh token, which Take replaces at once.
+            var linked = await http("POST", SignUpUrl, Json, JsonUtility.ToJson(new LinkRequest { idToken = token, email = email, password = password }), null, null);
+            if (linked.Status == 200)
+            {
+                var account = Parse<SignInAnswer>(linked.Body);
+                if (Take(account?.idToken, account?.refreshToken, account?.expiresIn, account?.localId, email) == null) return new Message("login-other");
+                _ = http("POST", MailUrl, Json, JsonUtility.ToJson(new ConfirmMail { idToken = idToken }), null, null);
+                return null;
+            }
+            if (ErrorCode(linked) != "EMAIL_EXISTS") return Explain(linked);
+        }
+
+        var known = await http("POST", PasswordUrl, Json, JsonUtility.ToJson(new PasswordRequest { email = email, password = password }), null, null);
+        if (known.Status != 200) return Explain(known);
+        var save = Parse<SignInAnswer>(known.Body);
+        if (string.IsNullOrEmpty(save?.localId)) return new Message("login-other");
+        if (save.localId == Uid) // this player: the password was changed, or the answer to an earlier linking got lost
+        {
+            if (Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, email) == null) return new Message("login-other");
+            await Connect(); // for the name
+            return null;
+        }
+        waiting = save;
+        waitingEmail = email;
+        return new Message("login-has-save");
+    }
+
+    /// <summary>Forgets a save that <see cref="LogIn"/> has found.</summary>
+    public void DropSave() => waiting = null;
+
+    /// <summary>
+    /// Changes to the save that <see cref="LogIn"/> has found. This device's name, runs and quests are given up: its player stays on the
+    /// server, but nobody can sign in as them again. Null if it worked, else what to tell the player.
+    /// </summary>
+    public async Task<Message> TakeSave()
+    {
+        await Leaderboard.Current.Sync(); // the last runs, as long as we are still the one who rode them
+        idToken = null; // the server needs to see from the token that this player has no login, and an old one could be out of date
+        string old = await IdToken();
+        if (waiting == null || (old == null && !refused)) return new Message("no-connection");
+        SignInAnswer save = waiting;
+        (long Status, string Body) answer = default;
+        if (old != null)
+        {
+            answer = await http("PUT", ServerUrl + "/v1/player/replaced", Json, null, save.idToken, old);
+            // 400: this player has a login after all, and can be signed in to with that.
+            if (answer.Status is not (200 or 400))
+            {
+                if (answer.Status == 401) DropSave(); // it has waited for too long
+                return new Message("no-connection");
+            }
+        }
+        StartOver(new Stored { offered = true });
+        if (Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, waitingEmail) == null) return new Message("login-other");
+        if (answer.Status == 200) _ = http("POST", DeleteUrl, Json, JsonUtility.ToJson(new TokenRequest { idToken = old }), null, null); // of no use to anybody now
+        if (!TakePlayer(answer)) await Connect();
+        _ = Leaderboard.Current.Sync(); // the next run needs a ticket of the new player
+        await QuestSave.Sync();
+        return null;
+    }
+
+    /// <summary>Leaves the save on the server and starts as a new player. Null if it worked, else what to tell the player.</summary>
+    public async Task<Message> SignOut()
+    {
+        bool connected = await Connect();
+        await Task.WhenAll(Leaderboard.Current.Sync(), QuestSave.Sync());
+        await QuestSave.Sync(); // the first call may have joined one that was on its way with older progress
+        // What the server does not have yet would be lost. If the sign-in has ended, there is no way to send it.
+        if (!refused && (!connected || Leaderboard.Current.Unsent || QuestSave.Unsent)) return new Message("no-connection");
+        StartOver(new Stored());
+        RunLog.Clear(); // the next player may be somebody else
+        _ = Connect();
+        _ = Leaderboard.Current.Sync();
+        return null;
+    }
+
+    /// <summary>Has Firebase send a mail with a link to choose a new password. Returns what to tell the player.</summary>
+    public async Task<Message> ResetPassword(string email)
+    {
+        email = email.Trim();
+        if (email.Length == 0) return new Message("login-no-address");
+        var answer = await http("POST", MailUrl, Json, JsonUtility.ToJson(new ResetMail { email = email }), null, null);
+        // Firebase does not say whether the address has an account, so neither do we.
+        return answer.Status == 200 || ErrorCode(answer) == "EMAIL_NOT_FOUND" ? new Message("login-reset-sent") : Explain(answer);
+    }
+
+    private void StartOver(Stored next)
+    {
+        session++;
+        stored = next;
+        idToken = null;
+        signingIn = null;
+        waiting = null;
+        refused = false;
+        Player = null;
+        Save();
+        QuestSave.Forget();
+        Leaderboard.Current.Forget();
+    }
+
+    /// <summary>What went wrong at Firebase, for the player.</summary>
+    private static Message Explain((long Status, string Body) answer) => answer.Status == 0 ? new Message("no-connection") : ErrorCode(answer) switch
+    {
+        "INVALID_EMAIL" => new Message("login-bad-address"),
+        "WEAK_PASSWORD" => new Message("login-weak", 6),
+        "INVALID_LOGIN_CREDENTIALS" => new Message("login-wrong"), // only asked for an address that has an account
+        "TOO_MANY_ATTEMPTS_TRY_LATER" => new Message("login-too-often"),
+        _ => new Message("login-other"),
+    };
+
+    /// <summary>Firebase's code of an error, without the sentence that can follow it. Null if there is none.</summary>
+    private static string ErrorCode((long Status, string Body) answer) =>
+        answer.Status == 400 ? Parse<ErrorAnswer>(answer.Body)?.error?.message?.Split(' ')[0] : null;
 
     /// <summary>A request to our server in the player's name. Status 0 if the player could not be signed in or no answer came.</summary>
     public async Task<(long Status, string Body)> Send(string method, string path, string json = null)
     {
         string token = await IdToken();
         if (token == null) return (0, null);
-        var answer = await http(method, ServerUrl + path, Json, json, token);
+        int asked = session;
+        var answer = await http(method, ServerUrl + path, Json, json, token, null);
+        if (asked != session) return (0, null);
         if (answer.Status != 401) return answer;
 
         // The phone's clock may be wrong, so that the token looked fresh here. Once more with a new one.
         if (idToken == token) idToken = null;
         token = await IdToken();
-        return token == null ? (0, null) : await http(method, ServerUrl + path, Json, json, token);
+        if (token == null || asked != session) return (0, null);
+        answer = await http(method, ServerUrl + path, Json, json, token, null);
+        return asked == session ? answer : (0, null);
     }
 
     /// <summary>Firebase's proof of who we are, good for an hour. Callers at the same time share one sign-in, or a first start would make two players.</summary>
@@ -102,43 +253,54 @@ public sealed class Account
 
     private async Task<string> SignIn()
     {
-        if (stored.refreshToken.Length > 0)
+        int asked = session;
+        string old = stored.refreshToken;
+        if (old.Length > 0)
         {
             var answer = await http("POST", RefreshUrl, "application/x-www-form-urlencoded",
-                "grant_type=refresh_token&refresh_token=" + UnityWebRequest.EscapeURL(stored.refreshToken), null);
+                "grant_type=refresh_token&refresh_token=" + UnityWebRequest.EscapeURL(old), null, null);
+            if (asked != session) return null;
+            if (stored.refreshToken != old) return idToken; // linked meanwhile: this answer belongs to a sign-in that has ended
             if (answer.Status == 200)
             {
                 var fresh = Parse<RefreshAnswer>(answer.Body);
-                return Take(fresh?.id_token, fresh?.refresh_token, fresh?.expires_in);
+                return Take(fresh?.id_token, fresh?.refresh_token, fresh?.expires_in, fresh?.user_id, stored.email);
             }
+            refused = answer.Status == 400;
             // Only a deleted account starts over. After any other refusal the player may still exist and must not be lost.
             if (answer.Status != 400 || Parse<ErrorAnswer>(answer.Body)?.error?.message != "USER_NOT_FOUND")
             {
                 Debug.LogWarning($"Sign-in failed: {answer.Status} {answer.Body}");
                 return null;
             }
-            stored.nameAsked = false;
+            session = ++asked; // somebody else from here on
+            stored = new Stored();
             Player = null;
         }
 
-        var created = await http("POST", SignUpUrl, Json, "{\"returnSecureToken\":true}", null);
+        var created = await http("POST", SignUpUrl, Json, "{\"returnSecureToken\":true}", null, null);
+        if (asked != session) return null;
         if (created.Status != 200)
         {
             Debug.LogWarning($"Sign-up failed: {created.Status} {created.Body}");
             return null;
         }
-        var account = Parse<SignUpAnswer>(created.Body);
-        return Take(account?.idToken, account?.refreshToken, account?.expiresIn);
+        var account = Parse<SignInAnswer>(created.Body);
+        return Take(account?.idToken, account?.refreshToken, account?.expiresIn, account?.localId, "");
     }
 
-    private string Take(string id, string refresh, string seconds)
+    private string Take(string id, string refresh, string seconds, string uid, string email)
     {
         if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(refresh) || !int.TryParse(seconds, out int lifetime)) return null;
         idToken = id;
         idTokenEnd = now().AddSeconds(lifetime);
-        if (stored.refreshToken != refresh)
+        refused = false;
+        uid ??= "";
+        if (stored.refreshToken != refresh || stored.uid != uid || stored.email != email)
         {
             stored.refreshToken = refresh;
+            stored.uid = uid;
+            stored.email = email;
             Save();
         }
         return id;
@@ -197,19 +359,26 @@ public sealed class Account
 #endif
     }
 
-    private static async Task<(long, string)> SendWebRequest(string method, string url, string contentType, string body, string token)
+    private static async Task<(long, string)> SendWebRequest(string method, string url, string contentType, string body, string token, string replaced)
     {
         using var request = new UnityWebRequest(url, method) { downloadHandler = new DownloadHandlerBuffer(), timeout = TimeoutSeconds };
         if (body != null) request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body)) { contentType = contentType };
         if (token != null) request.SetRequestHeader("Authorization", "Bearer " + token);
+        if (replaced != null) request.SetRequestHeader("Replaced-Player", replaced);
+        if (url.StartsWith(Firebase)) request.SetRequestHeader("X-Firebase-Locale", Texts.Language); // of the mails
         await request.SendWebRequest();
         return (request.responseCode, request.downloadHandler.text);
     }
 
     // The field names are those of the JSON: JsonUtility cannot map them.
-    [Serializable] private sealed class Stored { public string refreshToken = ""; public bool nameAsked; }
-    [Serializable] private sealed class SignUpAnswer { public string idToken, refreshToken, expiresIn; }
-    [Serializable] private sealed class RefreshAnswer { public string id_token, refresh_token, expires_in; }
+    [Serializable] private sealed class Stored { public string refreshToken = "", uid = "", email = ""; public bool offered; }
+    [Serializable] private sealed class SignInAnswer { public string idToken, refreshToken, expiresIn, localId; }
+    [Serializable] private sealed class RefreshAnswer { public string id_token, refresh_token, expires_in, user_id; }
+    [Serializable] private sealed class LinkRequest { public string idToken, email, password; public bool returnSecureToken = true; }
+    [Serializable] private sealed class PasswordRequest { public string email, password; public bool returnSecureToken = true; }
+    [Serializable] private sealed class ConfirmMail { public string requestType = "VERIFY_EMAIL", idToken; }
+    [Serializable] private sealed class ResetMail { public string requestType = "PASSWORD_RESET", email; }
+    [Serializable] private sealed class TokenRequest { public string idToken; }
     [Serializable] private sealed class ErrorAnswer { public Error error; }
     [Serializable] private sealed class Error { public string message; }
     [Serializable] private sealed class NameRequest { public string name; }

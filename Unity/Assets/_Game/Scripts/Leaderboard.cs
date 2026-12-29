@@ -156,6 +156,29 @@ public sealed class Leaderboard
         return Task.WhenAll(fetching, uploading);
     }
 
+    /// <summary>A run still waits for the server.</summary>
+    public bool Unsent
+    {
+        get
+        {
+            bool unsent = false;
+            Try(() => unsent = Directory.Exists(uploads) && Directory.GetFiles(uploads, "*.json").Length > 0);
+            return unsent;
+        }
+    }
+
+    /// <summary>Another player takes over this device: the ticket and the runs that still wait belong to the one before, and the server would refuse them.</summary>
+    public void Forget()
+    {
+        ticket = null;
+        Board = null;
+        lastRanked = lastPractice = false;
+        boardWanted++;
+        fetching = uploading = null; // Account does not let the answers to an earlier player through
+        Try(() => File.Delete(ticketFile));
+        Try(() => { if (Directory.Exists(uploads)) Directory.Delete(uploads, true); });
+    }
+
     /// <summary>Fetches the board. False without an answer.</summary>
     public async Task<bool> FetchBoard()
     {
