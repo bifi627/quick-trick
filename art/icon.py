@@ -11,7 +11,6 @@ Phones that colour all icons alike use only how opaque the third layer is, so th
 """
 import math
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -46,14 +45,13 @@ def render(path):
         shader.inputs["Specular IOR Level"].default_value = 0.25
         return m
 
-    def load(file, look):
+    def load(file):
         before = set(bpy.data.objects)
         bpy.ops.import_scene.fbx(filepath=os.path.join(GAME, "Models", file + ".fbx"))
         new = [o for o in bpy.data.objects if o not in before]
         for o in new:
             if o.type == "MESH":
-                o.data.materials.clear()
-                o.data.materials.append(look)
+                o.data.materials[0] = looks[o.data.materials[0].name.split(".")[0]]
         return new
 
     def joint(a, c, first, second, pole):
@@ -133,20 +131,21 @@ def render(path):
         light.rotation_euler = Vector(at).to_track_quat("Z", "Y").to_euler()
         link(light)
 
-    cloth, skin = material("cloth.png", 0.16), material("skin_man.png", 0.12)
+    looks = {"Cloth": material("cloth.png", 0.16), "Cloth2": material("cloth2.png", 0.16), "Skin": material("skin_man.png", 0.12)}
     rider = bpy.data.objects.new("Rider", None)
     link(rider)
-    slots = {piece.split("_")[0] for piece in WEAR}
+    short = {piece.split("_")[0] for piece in WEAR if "_short_" in piece}
+    covered = {piece.split("_")[0] for piece in WEAR}
     for piece in WEAR:
         body = piece.startswith("body")
-        for o in load("Riders/" + piece, skin if body else cloth):
+        for o in load("Riders/" + piece):
             if o.type == "ARMATURE":
                 pose(o)
                 o.parent = rider
-            elif body and re.split("[._]", o.name)[0] in slots:
+            elif body and (part := o.name.split(".")[0].split("_"))[0] in covered and not (len(part) > 1 and part[0] in short):
                 o.hide_render = True  # covered by clothes, as Outfit.cs does it
 
-    board, = load("snowboard", cloth)
+    board, = load("snowboard")
     board.data.transform((turned(0, 0, 90).to_matrix() @ board.rotation_euler.to_matrix()).to_4x4() @ Matrix.Scale(1 / BODY, 4))
     board.matrix_world = Matrix()
     hit, deck, _, _ = board.ray_cast(Vector((0, 0, 3)), Vector((0, 0, -1)))

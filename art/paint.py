@@ -130,6 +130,7 @@ def bake(pieces, material):
     whole = np.ones((SIZE, SIZE, 4), np.float32)
     for piece in pieces:
         x, y, size = CELLS[piece.name]
+        assert (whole[y:y + size, x:x + size] == 1).all(), f"the cell of {piece.name} is taken in {material.name}"
         data = piece.data
         of_face = [linear(NAMES[one.value]) for one in data.attributes["colour"].data]
         corners = data.color_attributes.new("paint", "FLOAT_COLOR", "CORNER").data

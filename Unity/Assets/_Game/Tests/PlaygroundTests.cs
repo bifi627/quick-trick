@@ -398,11 +398,12 @@ public sealed class PlaygroundTests
         pieces.FindProperty("pieces").GetArrayElementAtIndex(0).objectReferenceValue = null;
         pieces.ApplyModifiedPropertiesWithoutUndo();
 
-        for (int i = 0; i < look.childCount; i++)
+        for (int i = 0; i <= look.childCount; i++)
         {
-            Object.FindObjectsByType<Variants>().Single(v => v.name == "Rider look").Show(i);
+            int shown = i % look.childCount; // the first one again at the end, after one with a board of its own
+            Object.FindObjectsByType<Variants>().Single(v => v.name == "Rider look").Show(shown);
             yield return new WaitForEndOfFrame();
-            Transform figure = look.GetChild(i);
+            Transform figure = look.GetChild(shown);
             SkinnedMeshRenderer[] drawn = figure.GetComponentsInChildren<SkinnedMeshRenderer>();
             bool summer = figure.name.EndsWith("in summer");
             string[] slots = drawn.Where(r => r.transform.parent == figure).Select(r => r.name.Split('_')[0]).ToArray();
