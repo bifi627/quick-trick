@@ -9,19 +9,35 @@ builder.Services.AddDbContext<ServerDb>(options => options.UseNpgsql(builder.Con
 // Every token is signed for one Firebase project. Signature and expiry are checked by default, with the keys Google publishes under the authority.
 var firebaseProject = builder.Configuration["Firebase:ProjectId"];
 if (string.IsNullOrWhiteSpace(firebaseProject)) throw new InvalidOperationException("Firebase:ProjectId is not set, see docs/server.md.");
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+void CheckFirebaseToken(JwtBearerOptions options)
 {
     options.Authority = $"https://securetoken.google.com/{firebaseProject}";
     options.TokenValidationParameters.ValidIssuer = options.Authority;
     options.Audience = firebaseProject;
     options.MapInboundClaims = false; // keeps the claim name "sub"
-});
+}
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(CheckFirebaseToken)
+    // The same check for a second token, which one endpoint asks for by itself.
+    .AddJwtBearer(PlayerEndpoints.Replaced, options =>
+    {
+        CheckFirebaseToken(options);
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                context.Token = context.Request.Headers[PlayerEndpoints.Replaced];
+                if (string.IsNullOrEmpty(context.Token)) context.NoResult(); // or it would take the one in Authorization
+                return Task.CompletedTask;
+            },
+        };
+    });
 builder.Services.AddAuthorization();
 
 // Browsers let the web version read our answers only if we allow its address. Apps do not ask.
 var webOrigin = builder.Configuration["WebOrigin"] ?? "https://play.quicktrick.bifigames.dev";
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.WithOrigins(webOrigin)
-    .WithMethods("GET", "POST", "PUT").WithHeaders("Authorization", "Content-Type").SetPreflightMaxAge(TimeSpan.FromHours(2))));
+    .WithMethods("GET", "POST", "PUT", "DELETE").WithHeaders("Authorization", "Content-Type", PlayerEndpoints.Replaced).SetPreflightMaxAge(TimeSpan.FromHours(2))));
 
 var limits = builder.Configuration.GetSection("Runs").Get<RunLimits>() ?? new RunLimits();
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = limits.RequestBytes);

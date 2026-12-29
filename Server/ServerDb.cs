@@ -16,6 +16,8 @@ public sealed class ServerDb(DbContextOptions<ServerDb> options) : DbContext(opt
             player.HasIndex(p => p.FirebaseUid).IsUnique();
             player.Property(p => p.Name).HasMaxLength(PlayerName.MaxLength);
             player.Property(p => p.Created).HasDefaultValueSql("now()");
+            player.Property(p => p.Quests).HasDefaultValueSql("'{}'");
+            player.HasOne<Player>().WithMany().HasForeignKey(p => p.ReplacedById).OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<Ticket>(ticket =>
