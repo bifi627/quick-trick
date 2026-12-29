@@ -11,15 +11,17 @@ using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// Pictures of every skin in art/skins.json in the real game, for looking at: tools/unity.sh test SkinShots writes them to art/out/shots, two per skin.
-/// A row is a moment of the ride. The first four pictures in it are close, from four sides; the last is what the game's camera shows on a phone, at its real size.
+/// Pictures of every skin in art/skins.json in the real game, for looking at: tools/unity.sh test SkinShots writes them to art/out/shots, four per skin.
+/// A row is a moment of the ride. The first four pictures in it are from four sides; the last is what the game's camera shows on a phone, at its real size.
+/// "close" has the same moments: the head, the front foot and the back foot, each from two sides.
 /// </summary>
 [Explicit("Makes pictures and checks nothing. Run it when clothes, boards or the riders' poses change.")]
 public sealed class SkinShots
 {
     private const int Width = 380, Height = 420, PhoneWidth = 1080, PhoneHeight = 2400;
     private static readonly string[] Ground = { "ride", "ramp", "rail", "fall" }, Air = { "jump", "grab", "flip", "spin" };
-    // Where the close camera is, in metres from the middle of the rider.
+    private static readonly string[] Parts = { "Head", "LeftFoot", "RightFoot" };
+    // Where the camera beside the rider is, in metres from the middle of the rider.
     private static readonly Vector3[] Sides = { new(3.2f, 1.2f, 3f), new(-1.5f, 1.8f, -4f), new(4.2f, -0.55f, 0.1f), new(-4.2f, -0.3f, 0.6f) };
 
     private Playground playground;
@@ -53,7 +55,8 @@ public sealed class SkinShots
         Skins.List list = Skins.Read();
         GameObject[] figures = list.artTest.Concat(list.onlyPictures).Select(skin => Skins.Figure(skin, looks)).ToArray();
         string[] moments = part == "ground" ? Ground : Air;
-        Texture2D[] sheets = figures.Select(_ => new Texture2D(Width * (Sides.Length + 1), Height * moments.Length, TextureFormat.RGB24, false)).ToArray();
+        Texture2D[] Sheets(int columns) => figures.Select(_ => new Texture2D(Width * columns, Height * moments.Length, TextureFormat.RGB24, false)).ToArray();
+        Texture2D[] sheets = Sheets(Sides.Length + 1), details = Sheets(2 * Parts.Length);
         for (int row = 0; row < moments.Length; row++)
         {
             yield return RideTo(moments[row]);
@@ -67,15 +70,19 @@ public sealed class SkinShots
                 figures[i].SetActive(true);
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame(); // the first one puts the clothes on
-                Vector3 middle = figures[i].GetComponentsInChildren<Transform>().First(bone => bone.name == "Spine").position;
-                for (int side = 0; side < Sides.Length; side++)
+                Transform[] bones = figures[i].GetComponentsInChildren<Transform>();
+                Vector3 At(string bone) => bones.First(one => one.name == bone).position;
+                void Shoot(Vector3 what, Vector3 from, Texture2D sheet, int column)
                 {
-                    Vector3 from = middle + Sides[side];
+                    from += what;
                     close.transform.position = new Vector3(from.x, Mathf.Max(from.y, 0.6f), from.z); // over the snow, also beside a rider who lies in it
-                    close.transform.LookAt(middle);
+                    close.transform.LookAt(what);
                     close.Render();
-                    Copy(small, 0, 0, sheets[i], side * Width, bottom);
+                    Copy(small, 0, 0, sheet, column * Width, bottom);
                 }
+                Vector3 middle = At("Spine");
+                for (int side = 0; side < Sides.Length; side++) Shoot(middle, Sides[side], sheets[i], side);
+                for (int column = 0; column < 2 * Parts.Length; column++) Shoot(At(Parts[column / 2]), Sides[column % 2] * 0.36f, details[i], column);
                 game.transform.SetPositionAndRotation(at, turn);
                 game.targetTexture = phone;
                 game.Render();
@@ -89,7 +96,11 @@ public sealed class SkinShots
 
         string folder = Path.Combine(Application.dataPath, "../../art/out/shots");
         Directory.CreateDirectory(folder);
-        for (int i = 0; i < figures.Length; i++) File.WriteAllBytes(Path.Combine(folder, $"{figures[i].name} {part}.png"), sheets[i].EncodeToPNG());
+        for (int i = 0; i < figures.Length; i++)
+        {
+            File.WriteAllBytes(Path.Combine(folder, $"{figures[i].name} {part}.png"), sheets[i].EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(folder, $"{figures[i].name} {part} close.png"), details[i].EncodeToPNG());
+        }
     }
 
     private IEnumerator RideTo(string moment)

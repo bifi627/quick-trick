@@ -124,6 +124,17 @@ for row, pose in (("stand", STAND), ("crouch", CROUCH)):
             show((-0.7, -0.9, 0), (0.7, wide + 0.9, 3.4), (-1, 0, -0.1), 30)
         scene.render.filepath = os.path.join(OUT, f"riders_{row}_{view}.png")
         bpy.ops.render.render(write_still=True)
+    if pose is STAND:  # the head and the feet of each, large
+        size = scene.render.resolution_x, scene.render.resolution_y
+        scene.render.resolution_x = scene.render.resolution_y = 800
+        sun.rotation_euler = (math.radians(45), 0, math.radians(-55))
+        for i, (look, rider) in enumerate(zip(looks, riders)):
+            rider.location.x, rider.location.y = i * 2.1, 0
+            for part, low, high, way in (("head", (-0.35, -0.4, 2.4), (0.35, 0.4, 3.4), (0.4, 1, -0.15)), ("feet", (-0.6, -0.4, 0), (0.6, 0.4, 0.5), (0.4, 1, -0.7))):
+                show((low[0] + i * 2.1, *low[1:]), (high[0] + i * 2.1, *high[1:]), way, 30)
+                scene.render.filepath = os.path.join(OUT, f"{look} {part}.png")
+                bpy.ops.render.render(write_still=True)
+        scene.render.resolution_x, scene.render.resolution_y = size
     for o in [o for o in bpy.data.objects if o.type in ("MESH", "ARMATURE")]:
         bpy.data.objects.remove(o)
 

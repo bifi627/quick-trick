@@ -3,10 +3,10 @@ name: design-outfit
 description: >-
   Use whenever Dennis wants something for the riders to wear or ride designed,
   changed or recoloured: clothing, clothes, an outfit, a costume, a skin, or a
-  single piece (jacket, T-shirt, trousers, shorts, shoes, boots, gloves, hat,
-  helmet, hood, mask, goggles, sunglasses, hair), or a snowboard. Also in
-  German: Kleidung, Klamotten, Outfit, Jacke, Hose, Schuhe, Mütze, Brille,
-  Brett. Covers the way from references to pictures from the real game, without
+  single piece (jacket, T-shirt, trousers, shorts, shoes, boots, sneakers,
+  sandals, flip-flops, gloves, hat, helmet, hood, mask, goggles, sunglasses,
+  hair), or a snowboard. Also in German: Kleidung, Klamotten, Outfit, Jacke,
+  Hose, Schuhe, Mütze, Brille, Brett. Covers the way from references to pictures from the real game, without
   hand work in Unity. Not for ramps, scenery, menus or the app's icon.
 ---
 
@@ -29,28 +29,33 @@ Work in your own worktree. Steps 1 to 3 need only Blender, no editor.
 
 1. Write the piece as a function in `art/outfits.py`, near one that is like it. Reuse the
    shapes that are there (`torso`, `sleeve`, `leg`, `trousers`, `boots`, `gloves`, `flower`).
+   The number in `finish` is the most triangles it may have: take that of a piece like it.
 2. Add it to `pieces()` or `second_pieces()`, and a cell in the same picture in
-   `art/paint.py`. A jacket needs 1024, most others 512, small ones 256. If no cell is big
-   enough, a third picture is due: `docs/architecture.md` says what it needs.
+   `art/paint.py`. A jacket needs 1024, most others 512, small ones 256. The comments there
+   say which cells are free: correct them. If none is big enough, a third picture is due.
 3. Add the skin to `art/skins.json`: in `artTest` for one that Dennis should try, in
    `onlyPictures` for the other body and for two or three mixes with pieces of other skins.
 4. `art/build.sh draft PIECE...` (about 20 seconds), then
    `art/build.sh preview "SKIN" "SKIN"...` (about 10). Look at every picture in
-   `art/out/preview`, fix, and repeat. The poses there are only roughly the game's.
+   `art/out/preview`, also the large ones of the head and the feet, fix, and repeat. The
+   poses there are only roughly the game's.
 
 ## 3. Show it
 
 Show Dennis front, back, crouch and the board, and name what you are not sure about. Repeat
-until he likes it. He often marks changes in a picture. Commit only when he says so.
+until he likes it. He often marks changes in a picture. Commit only when he says so. If the
+editor is open anyway, do step 4 first and show him the real game: it takes 3 minutes more.
 
 ## 4. In the game
 
-1. `art/build.sh riders`. `git status` may list only your new files, the pictures they are
+1. `art/build.sh riders` (2 minutes). `git status` may list only your new files, the pictures they are
    painted into, and what you changed on purpose. Anything else that changed is a mistake.
-2. `tools/unity.sh skins` puts the list into the art test.
-3. `tools/unity.sh test SkinShots` writes two sheets per skin to `art/out/shots`. The last
-   column is the game's camera at the size of a phone. Look at every sheet of your skins and
-   mixes, enlarge the grab, the flip and the fall, and compare with `man`.
+2. `tools/unity.sh skins` puts the list into the art test. Hundreds of changed lines in
+   `Playground.unity` are normal.
+3. `tools/unity.sh test SkinShots` writes four sheets per skin to `art/out/shots`: `ground`
+   and `air`, whose last column is the game's camera at the size of a phone, and the same
+   moments `close`, with the head and the feet. Look at every sheet of your skins and mixes,
+   most of all at the grab, the flip and the fall, and compare with `man`.
 4. `tools/unity.sh test PlaygroundTests`, then on as `CLAUDE.md` says.
 
 Show Dennis the sheets and list every flaw you saw, also the ones you would accept: he
@@ -66,6 +71,12 @@ decides which are fine. "Looks right in every pose" is a claim about pictures yo
   apart (`bake` in `art/paint.py`). For another light piece look there first.
 - **The grab** is the hardest pose: the raised arm goes through a wide hood, and wide legs
   open so that one can look into them. Give the inside a colour.
+- **A piece that shows the body under it** (shorts, sandals, an open helmet): the name
+  decides what stays visible, so far only `_short_` and `hat_hood_`. A new rule goes into
+  `Outfit.cs`, `art/preview_riders.py`, the outfit test in `PlaygroundTests.cs` and
+  `docs/architecture.md`.
+- **Straps on bare skin** sink in or float if placed by eye. Find the skin with a ray onto the
+  body's mesh (`BVHTree.ray_cast`), and test both bodies.
 - **Mixes** fail at the head and the waist: hood with helmet, collar with ponytail, a short
   shirt over low trousers.
 - **Colours are paler or darker in the game** than in the preview, most of all in shadow.
