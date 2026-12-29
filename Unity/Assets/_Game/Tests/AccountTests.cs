@@ -163,6 +163,14 @@ public sealed class AccountTests
         }
         if (url.StartsWith(firebase + "sendOobCode?key=")) { calls.Add("mail " + Field("requestType")); return (200, "{}"); }
         if (url.StartsWith(firebase + "delete?key=")) { calls.Add("delete " + Field("idToken").Split('-')[1]); return (200, "{}"); }
+        if (url.StartsWith(firebase + "signUp?key=") && Field("email") != "")
+        {
+            calls.Add("sign up with address");
+            await linkWait;
+            if (logins.ContainsKey(Field("email"))) return Refuse("EMAIL_EXISTS");
+            logins[Field("email")] = (++accounts, Field("password"));
+            return SignedIn(accounts);
+        }
         if (url.StartsWith(firebase + "signUp?key="))
         {
             calls.Add("sign up");
@@ -302,7 +310,7 @@ public sealed class AccountTests
     /// <summary>A save with a finished tutorial that another device has linked to the address, as account 1.</summary>
     private async Task OtherDevice()
     {
-        Account other = Current(Start());
+        Account other = WithPlayer();
         await other.Connect();
         Assert.That(await other.LogIn(Address, Password), Is.Null);
         quests[1] = new List<string> { "steer", "-tutorial" };
@@ -310,27 +318,34 @@ public sealed class AccountTests
         calls.Clear();
     }
 
-    /// <summary>As in the app, where quests, tickets and runs belong to the one account there is.</summary>
-    private static Account Current(Account account)
+    /// <summary>A device with an anonymous account and no progress. Versions before #120 created it at the start.</summary>
+    private Account WithPlayer()
+    {
+        if (!File.Exists(file)) File.WriteAllText(file, $"{{\"refreshToken\":\"refresh-{++accounts}\",\"uid\":\"uid-{accounts}\"}}");
+        return Installed();
+    }
+
+    /// <summary>As in the app, where quests, tickets and runs belong to the one account there is. Without a file there is none yet, as after the installation.</summary>
+    private Account Installed()
     {
         RunLog.FilePath = Path.Combine(Application.temporaryCachePath, "account-test", "runs.jsonl");
         Directory.CreateDirectory(Path.GetDirectoryName(RunLog.FilePath));
         RunLog.Clear();
         QuestSave.Forget();
         NoNetwork.NewPlayer();
-        return Account.Current = account;
+        return Account.Current = Start();
     }
 
     [Test]
     public async Task Linking_an_address_keeps_the_player()
     {
-        Account account = Current(Start());
+        Account account = WithPlayer();
         await account.Connect();
 
         Assert.That(await account.LogIn($" {Address} ", Password), Is.Null);
 
         Assert.That((account.Email, account.NeedsLogin, account.SaveWaiting), Is.EqualTo((Address, false, false)));
-        Assert.That(calls, Is.EqualTo(new[] { "sign up", "/v1/player", "link", "mail VERIFY_EMAIL" }));
+        Assert.That(calls, Is.EqualTo(new[] { "refresh", "/v1/player", "link", "mail VERIFY_EMAIL" }));
         account = Start();
         Assert.That(await account.Connect(), "the old sign-in has ended, the new one is saved");
         Assert.That((account.Player.tag, account.Email), Is.EqualTo((1001, Address)));
@@ -340,7 +355,7 @@ public sealed class AccountTests
     public async Task A_sign_in_that_was_on_its_way_while_the_address_was_linked_does_not_undo_it()
     {
         await Start().Connect();
-        Account account = Current(Start());
+        Account account = WithPlayer();
         await account.Connect();
         TaskCompletionSource<bool> link = new(), refresh = new();
         (linkWait, refreshWait) = (link.Task, refresh.Task);
@@ -362,7 +377,7 @@ public sealed class AccountTests
     public async Task An_address_with_a_save_replaces_this_device_only_after_a_second_yes()
     {
         await OtherDevice();
-        Account account = Current(Start());
+        Account account = WithPlayer();
         await account.Connect();
         QuestSave.Complete("steer");
         RunLog.Add(new RunRecord { Score = 5, EndedBy = "Bail" });
@@ -398,7 +413,7 @@ public sealed class AccountTests
     public async Task A_save_that_cannot_be_taken_now_changes_nothing()
     {
         await OtherDevice();
-        Account account = Current(Start());
+        Account account = WithPlayer();
         await account.Connect();
         QuestSave.Complete("steer");
         await account.LogIn(Address, Password);
@@ -416,7 +431,7 @@ public sealed class AccountTests
     public async Task What_the_old_player_asked_for_does_not_reach_the_new_one()
     {
         await OtherDevice();
-        Account account = Current(Start());
+        Account account = WithPlayer();
         await account.Connect();
         await account.LogIn(Address, Password);
         var gate = new TaskCompletionSource<bool>();
@@ -432,7 +447,7 @@ public sealed class AccountTests
     [TestCase("/v1/player/quests")]
     public async Task Signing_out_waits_until_the_server_has_everything(string part)
     {
-        Account account = Current(Start());
+        Account account = WithPlayer();
         await account.Connect();
         await account.LogIn(Address, Password);
         busy = part;
@@ -453,7 +468,7 @@ public sealed class AccountTests
     public async Task A_new_player_gets_a_ticket_at_once()
     {
         await OtherDevice();
-        Account account = Current(Start());
+        Account account = WithPlayer();
         await account.Connect();
         await account.LogIn(Address, Password);
         Assert.That(await account.TakeSave(), Is.Null);
@@ -461,15 +476,104 @@ public sealed class AccountTests
         Assert.That(calls.IndexOf("/v1/player/replaced"), Is.LessThan(calls.LastIndexOf("/v1/tickets")));
 
         Assert.That(await account.SignOut(), Is.Null);
-        await account.Connect();
+        Assert.That(Leaderboard.Current.HasTicket, Is.False);
+        QuestSave.Complete("steer");
         Assert.That(Leaderboard.Current.HasTicket, "of the player after signing out");
         Assert.That(calls.LastIndexOf("sign up"), Is.LessThan(calls.LastIndexOf("/v1/tickets")));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task An_account_is_created_with_the_first_progress_and_not_before(bool skip)
+    {
+        Account account = Installed();
+        Assert.That(await account.Connect(), Is.False);
+        await Leaderboard.Current.Sync();
+        await QuestSave.Sync();
+        Assert.That(calls, Is.Empty);
+
+        if (skip) QuestSave.Skip(Quests.Tutorial);
+        else QuestSave.Complete("steer");
+
+        Assert.That((account.Player?.tag, accounts), Is.EqualTo(((int?)1001, 1)));
+        Assert.That(Leaderboard.Current.HasTicket, "the next run can be ranked");
+        Assert.That(quests[1], Is.Not.Empty);
+    }
+
+    [Test]
+    public async Task Progress_made_offline_gets_its_account_later()
+    {
+        online = false;
+        LogAssert.ignoreFailingMessages = true; // warns about the sign-up
+        Installed();
+        QuestSave.Complete("steer");
+        online = true;
+        Account account = Account.Current = Start();
+        Assert.That(await account.Connect());
+        await QuestSave.Sync();
+        Assert.That(quests[1], Is.EqualTo(new[] { "steer" }));
+    }
+
+    [TestCase("")]
+    [TestCase("steer")] // played offline, so there is no account for it yet
+    public async Task Without_an_account_a_login_opens_the_save_without_a_question(string offline)
+    {
+        await OtherDevice();
+        quests[1] = new List<string> { "-tutorial" };
+        Account account = Installed();
+        online = false;
+        LogAssert.ignoreFailingMessages = true; // warns about the sign-up
+        if (offline != "") QuestSave.Complete(offline);
+        online = true;
+
+        Assert.That((await account.LogIn(Address, "something else")).Key, Is.EqualTo("login-wrong"));
+        Assert.That((account.Email, account.Uid), Is.EqualTo(("", (string)null)));
+        Assert.That(await account.LogIn(Address, Password), Is.Null);
+
+        Assert.That((account.Player.tag, account.Email, account.MailSent, accounts), Is.EqualTo((1001, Address, false, 1)));
+        Assert.That(replaced, Is.Empty);
+        Assert.That(quests[1], Is.EquivalentTo(new[] { "-tutorial", offline }.Where(q => q != "")));
+        Assert.That(PlayerPrefs.GetString(QuestSave.Key).Split(','), Is.EquivalentTo(quests[1]));
+        Assert.That(Leaderboard.Current.HasTicket);
+    }
+
+    [Test]
+    public async Task Without_an_account_a_new_address_creates_only_one()
+    {
+        Account account = Installed();
+        var gate = new TaskCompletionSource<bool>();
+        linkWait = gate.Task;
+        Task<Message> login = account.LogIn(Address, Password);
+        QuestSave.Complete("steer"); // would create an account
+        Task<bool> meanwhile = account.Connect();
+        gate.SetResult(true);
+
+        Assert.That(await login, Is.Null);
+        Assert.That(await meanwhile);
+        Assert.That((account.Player.tag, account.Email, account.MailSent, accounts), Is.EqualTo((1001, Address, true, 1)));
+        Assert.That(calls, Has.No.Member("sign up"));
+        Assert.That((await Reconnected()).Email, Is.EqualTo(Address));
+    }
+
+    [Test]
+    public async Task A_login_waits_for_an_account_that_is_being_created()
+    {
+        await OtherDevice();
+        Account account = Installed();
+        var gate = new TaskCompletionSource<bool>();
+        wait = gate.Task;
+        QuestSave.Complete("steer");
+        Task<bool> connecting = account.Connect();
+        Task<Message> login = account.LogIn(Address, Password);
+        gate.SetResult(true);
+        Assert.That(await connecting);
+        Assert.That((await login)?.Key, Is.EqualTo("login-has-save"), "there is a player to give up now");
     }
 
     [Test]
     public async Task Signing_out_starts_a_new_player_and_signing_in_again_brings_the_save_back()
     {
-        Account account = Current(Start());
+        Account account = WithPlayer();
         await account.Connect();
         await account.LogIn(Address, Password);
         QuestSave.Complete("steer");
@@ -483,32 +587,30 @@ public sealed class AccountTests
         online = true;
 
         Assert.That(await account.SignOut(), Is.Null);
-        await account.Connect();
-        Assert.That((account.Player.tag, account.Email, account.Offered), Is.EqualTo((1002, "", false)));
+        Assert.That(await account.Connect(), Is.False, "as after the installation: no player yet");
+        Assert.That((account.Player, account.Uid, account.Email, account.Offered), Is.EqualTo(((Player)null, (string)null, "", false)));
         Assert.That((PlayerPrefs.GetString(QuestSave.Key, ""), RunLog.Runs.Count), Is.EqualTo(("", 0)));
 
-        await account.LogIn(Address, Password);
-        Assert.That(await account.TakeSave(), Is.Null);
+        Assert.That(await account.LogIn(Address, Password), Is.Null);
         Assert.That((account.Player.tag, PlayerPrefs.GetString(QuestSave.Key)), Is.EqualTo((1001, "steer")));
     }
 
     [Test]
     public async Task Signing_in_again_brings_what_was_done_elsewhere_meanwhile()
     {
-        Account account = Current(Start());
+        Account account = WithPlayer();
         await account.Connect();
         await account.LogIn(Address, Password);
         Assert.That(await account.SignOut(), Is.Null);
         quests[1] = new List<string> { "steer" };
-        await account.LogIn(Address, Password);
-        Assert.That(await account.TakeSave(), Is.Null);
+        Assert.That(await account.LogIn(Address, Password), Is.Null);
         Assert.That(PlayerPrefs.GetString(QuestSave.Key), Is.EqualTo("steer"));
     }
 
     [Test]
     public async Task After_a_new_password_elsewhere_the_same_player_signs_in_again_without_a_question()
     {
-        Account account = Current(Start());
+        Account account = WithPlayer();
         await account.Connect();
         await account.LogIn(Address, Password);
         QuestSave.Complete("steer");
@@ -538,7 +640,7 @@ public sealed class AccountTests
     public async Task A_refused_login_is_explained_and_changes_nothing(string address, string password, string expected)
     {
         await OtherDevice();
-        Account account = Current(Start());
+        Account account = WithPlayer();
         await account.Connect();
         Assert.That((await account.LogIn(address, password)).Key, Is.EqualTo(expected));
         Assert.That((account.Email, account.SaveWaiting, account.Player.tag), Is.EqualTo(("", false, 1002)));
@@ -588,7 +690,7 @@ public sealed class AccountTests
     [UnityTest]
     public IEnumerator The_offer_comes_once_after_the_first_ranked_run_and_never_before_a_run()
     {
-        Current(Start());
+        WithPlayer();
         NoNetwork.TutorialDone();
         Leaderboard.Current = NoNetwork.Runs();
         yield return Load();
@@ -629,7 +731,7 @@ public sealed class AccountTests
     {
         Task other = OtherDevice();
         while (!other.IsCompleted) yield return null;
-        Current(Start());
+        WithPlayer();
         QuestSave.FirstStart();
         yield return Load();
         yield return Press(ui.Q("settings-open"));
@@ -660,7 +762,7 @@ public sealed class AccountTests
         yield return Press(ui.Q("sign-out"));
         yield return null;
         yield return null;
-        Assert.That((Account.Current.Email, Account.Current.Player.tag), Is.EqualTo(("", 1003)));
+        Assert.That((Account.Current.Email, Account.Current.Player), Is.EqualTo(("", (Player)null)));
         yield return Press(ui.Q("settings-close"));
         Assert.That(Shown("landing"));
         yield return Press(ui.Q("endless"));
@@ -668,9 +770,31 @@ public sealed class AccountTests
     }
 
     [UnityTest]
+    public IEnumerator Looking_at_the_game_creates_no_account_and_skipping_the_tutorial_opens_ranked()
+    {
+        Installed();
+        yield return Load();
+        Assert.That(runner.Challenge?.Id, Is.EqualTo(Quests.Tutorial.Challenges[0].Id));
+        yield return Press(ui.Q("pause"));
+        yield return Press(ui.Q("abort"));
+        yield return Press(ui.Q("abort"));
+        yield return Press(ui.Q("settings-open"));
+        Assert.That((ui.Q("change-name").enabledSelf, ui.Q("settings-login").resolvedStyle.display), Is.EqualTo((false, DisplayStyle.Flex)));
+        yield return Press(ui.Q("settings-close"));
+        yield return Press(ui.Q("endless"));
+        Assert.That(calls, Is.Empty);
+
+        yield return Press(ui.Q("warning-skip"));
+        yield return Press(ui.Q("warning-skip"));
+        Assert.That((accounts, Shown("mode"), runner.NextIsRanked), Is.EqualTo((1, true, true)));
+        yield return Press(ui.Q("play"));
+        Assert.That(calls.Count(call => call == "/v1/tickets"), Is.EqualTo(2), "the first one is used, the next is fetched");
+    }
+
+    [UnityTest]
     public IEnumerator Signing_out_in_a_paused_run_drops_the_run()
     {
-        Account account = Current(Start());
+        Account account = WithPlayer();
         NoNetwork.TutorialDone();
         Task<bool> connected = account.Connect();
         while (!connected.IsCompleted) yield return null;

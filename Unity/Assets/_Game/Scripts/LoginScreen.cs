@@ -135,7 +135,7 @@ public sealed class LoginScreen : MonoBehaviour
     private async void Submit()
     {
         Account account = Account.Current;
-        bool taking = account.SaveWaiting, again = account.Email != "";
+        bool taking = account.SaveWaiting;
         SetEnabled(false);
         Message answer = taking ? await account.TakeSave() : await account.LogIn(email.value, password.value);
         if (this == null) return; // the scene is gone
@@ -150,8 +150,8 @@ public sealed class LoginScreen : MonoBehaviour
         if (OfferShown) CloseOffer();
         form.AddToClassList("done");
         problem.Say((string)null);
-        if (taking || again) note.Say("login-welcome", account.Player?.name ?? "");
-        else note.Say("login-linked", account.Email);
+        if (account.MailSent) note.Say("login-linked", account.Email);
+        else note.Say("login-welcome", account.Player?.name ?? account.Email);
     }
 
     private async void ResetPassword()

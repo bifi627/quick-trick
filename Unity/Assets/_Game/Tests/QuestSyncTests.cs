@@ -25,13 +25,13 @@ public sealed class QuestSyncTests
     public void SetUp()
     {
         file = Path.Combine(Application.temporaryCachePath, "test-quest-account.json");
-        File.Delete(file);
         NoNetwork.NewPlayer();
         server = new List<string>();
         sent = new List<string>();
         online = true;
         uid = System.Guid.NewGuid().ToString();
         wait = Task.CompletedTask;
+        File.WriteAllText(file, "{\"refreshToken\":\"refresh\",\"uid\":\"" + uid + "\"}"); // has an account: without progress none would be created
         Account.Current = new Account(file, Answer);
     }
 
@@ -45,7 +45,7 @@ public sealed class QuestSyncTests
 
     private async Task<(long, string)> Answer(string method, string url, string contentType, string body, string token, string replaced)
     {
-        if (url.Contains("accounts:signUp")) return (200, "{\"idToken\":\"id\",\"refreshToken\":\"refresh\",\"expiresIn\":\"3600\",\"localId\":\"" + uid + "\"}");
+        if (url.Contains("securetoken")) return (200, "{\"id_token\":\"id\",\"refresh_token\":\"refresh\",\"expires_in\":\"3600\",\"user_id\":\"" + uid + "\"}");
         if (!url.EndsWith("/v1/player/quests")) return (0, null);
         if (!online) return (0, null);
         Assert.That(method, Is.EqualTo("PUT"));
