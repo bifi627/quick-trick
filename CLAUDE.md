@@ -51,10 +51,10 @@ One milestone step (or part of one) is one branch and one pull request, sized so
 
 - **Done means:** `dotnet test` ran and its output was read; when `Unity/` or `Game.Core/` changed, the Play Mode tests ran too, as the next point says; the changed behaviour was actually driven (test output, a simulated run, the editor or the phone) and the result is shown; docs the change made wrong are updated in the same diff. "It should work" is not evidence. Run `dotnet test` again after any later commit that touches more than docs; the pull request names the commit each suite last ran on.
 - **Play Mode tests** run through `tools/unity.sh test`. Nobody repeats your run: CI does not run those tests, and neither does the review.
-  - While you work and after review fixes: only the groups that cover the change, such as `tools/unity.sh test Menu Texts`.
+  - While you work and after review fixes: only the groups that cover the change, such as `tools/unity.sh test MenuTests TextTests`.
   - All of them (`tools/unity.sh test`) once per pull request: after the last review round, just before you open it. If some fail, fix that and run the failed groups again; run all again only if the fix changed game code, not just a test.
   - A change to nothing but images, icons or their import settings needs none of them: make a build and look at it.
-  - `PlaygroundTests` are not part of a full run. Name them when you change the art test scene or what it shows: the riders, their outfits, the scenery, the light.
+  - `PlaygroundTests` are not part of a full run. Name them when you change the art test scene or what it shows: the riders, their outfits, the scenery, the light. Also when you change how a run starts, pauses or takes touches (`GameRunner`, `PauseScreen`): the art test uses them too.
   - "Another editor is running the Play Mode tests" means wait and try again, not work around it.
 - **Proof kinds.** Every "Done when" is proven by a named kind: `unit`, `golden` (the cases in `reference/golden/`), `sim` (the simulated player groups), `run` (a command's output) or `manual: <what Dennis does, in the editor or on the phone>`. Say before starting which criteria are `manual`: each one is a run Dennis has to do.
 - **Never satisfy a check by weakening it.** A diff that touches tests, the golden cases or CI says why in its commit message (the review reads it) and is called out in the pull request.

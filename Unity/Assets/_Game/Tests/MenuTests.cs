@@ -132,7 +132,7 @@ public sealed class MenuTests
         Assert.That((runner.Sim, runner.Waiting), Is.EqualTo((run, false)), "the run is still there");
         Assert.That(Shown("pause-screen") && runner.Paused, "back pauses it");
         yield return Back();
-        yield return Countdown(0.5f);
+        yield return Countdown(1f);
         yield return Quickly(() => runner.Sim.State == RiderState.Over);
         yield return null;
         yield return Press("settings-open");
@@ -241,7 +241,7 @@ public sealed class MenuTests
         Assert.That(far, Is.GreaterThan(close + 3f), "a pause during the move does not hold the camera");
         Assert.That(runner.Sim.StateHash(), Is.EqualTo(still), "but it holds the run");
         yield return Press("resume");
-        yield return Countdown(0.5f);
+        yield return Countdown(1f);
 
         yield return Quickly(() => runner.CanRestart);
         yield return null;
@@ -1115,7 +1115,7 @@ public sealed class MenuTests
         yield return Press("pause");
         still = runner.Sim.StateHash();
         yield return Press("resume");
-        yield return Countdown(0.5f);
+        yield return Countdown(1f);
     }
 
     private static bool FinishShown() => GameObject.Find("Finish").GetComponentsInChildren<Renderer>().Any(r => r.enabled);
@@ -1324,7 +1324,7 @@ public sealed class MenuTests
     }
 
     /// <summary>For tests of something else. <see cref="Touches_during_a_pause_and_the_countdown_reach_neither_the_run_nor_its_replay"/> waits for the real one.</summary>
-    private static void ShortCountdown() => Object.FindAnyObjectByType<PauseScreen>().CountdownSeconds = 0.5f;
+    private static void ShortCountdown() => Object.FindAnyObjectByType<PauseScreen>().CountdownSeconds = 1f;
 
     /// <summary>Waits until the countdown is over, and checks that the run stands still meanwhile.</summary>
     private IEnumerator Countdown(float seconds = 3f)

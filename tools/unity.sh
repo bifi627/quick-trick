@@ -3,7 +3,7 @@
 #   tools/unity.sh open               starts the editor if it is not open, and waits for it
 #   tools/unity.sh close              closes it; refuses if something in it is not saved
 #   tools/unity.sh test               imports changes, then runs all Play Mode tests except those marked [Explicit]
-#   tools/unity.sh test Menu Texts    only the tests with one of these words in their name, one run per word
+#   tools/unity.sh test MenuTests TextTests   only the tests with one of these words in their name, one run per word
 # Ends with an error if the scripts do not compile, a test fails, or a word matches no test.
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.." || exit 1
@@ -33,7 +33,7 @@ import() {
     "$unity" status --project-path Unity --until-ready --timeout 300 >/dev/null
   fi
   state=$(ask script recompile_status)
-  echo "$state" | grep -q '^compilationFailed: false' || { echo "$state" | grep '^errors:'; return 1; }
+  echo "$state" | grep -q '^compilationFailed: false' && echo "$state" | grep -q '^failed: false' || { echo "$state" | grep '^errors:'; return 1; }
 }
 
 run() {
