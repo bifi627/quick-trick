@@ -21,6 +21,7 @@ using Object = UnityEngine.Object;
 [SetUpFixture]
 public sealed class NoNetwork
 {
+    private static FileStream testLock;
     private string language; // the player's own choice
 #if UNITY_EDITOR
     private bool muted;
@@ -32,6 +33,11 @@ public sealed class NoNetwork
     [OneTimeSetUp]
     public void Off()
     {
+        // The editors of all checkouts share PlayerPrefs and the folder of the test files: a second run would break both. The system frees the
+        // file when an editor dies. Not in temporaryCachePath: that one is different while the test build's profile is active.
+        try { testLock = new FileStream(Path.Combine(Path.GetTempPath(), "quick-trick-play-mode-tests.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+        catch (IOException) { Assert.Fail("Another editor is running the Play Mode tests. Wait until it is done, then try again."); }
+        Application.quitting += Unlock; // Play Mode ends, also when the run is cancelled: On does not come then
         Account.Current = Offline();
         Leaderboard.Current = Runs();
         QuestSave.Key = "test-quests";
@@ -60,6 +66,7 @@ public sealed class NoNetwork
     [OneTimeTearDown]
     public void On()
     {
+        if (testLock == null) return; // Off changed nothing, and the key below would still be that of the player's own progress
         Account.Current = null;
         Leaderboard.Current = null;
         NewPlayer();
@@ -69,6 +76,14 @@ public sealed class NoNetwork
 #if UNITY_EDITOR
         UnityEditor.EditorUtility.audioMasterMute = muted;
 #endif
+        Unlock();
+    }
+
+    private static void Unlock()
+    {
+        Application.quitting -= Unlock;
+        testLock?.Dispose();
+        testLock = null;
     }
 
     /// <summary>An empty queue in a folder of its own, so that no run of a test is ever uploaded.</summary>
@@ -1089,6 +1104,7 @@ public sealed class AccountTests
     /// <summary>Hands off, every track ends the run sooner or later.</summary>
     private static IEnumerator EndRun(GameRunner runner)
     {
+        Time.captureDeltaTime = 0.1f; // the longest frame the game takes at once, so the fewest frames
         while (!runner.CanRestart) yield return null;
         yield return null;
     }

@@ -315,7 +315,9 @@ public sealed class LeaderboardTests
         yield return Press(ui.Q("play"));
         Assert.That(runner.Record.Seed, Is.EqualTo(4000000001), "the ticket's track");
 
+        Time.captureDeltaTime = 0.1f; // the longest frame the game takes at once, so the fewest frames
         while (!runner.CanRestart) yield return null;
+        Time.captureDeltaTime = 1f / 30f;
         Assert.That((RunLog.Runs.Count, Waiting, uploads.Count), Is.EqualTo((1, 1, 0)));
         yield return null;
         Assert.That(ui.Q<Label>("rank").text, Is.EqualTo("Not sent yet: your place comes with the connection"));
@@ -327,8 +329,11 @@ public sealed class LeaderboardTests
 
         runner.Paused = true; // the second run must not end: that sends what is waiting, too
         online = true;
+        for (int i = 0; i < 5; i++) yield return null;
+        Assert.That((runner.SyncSeconds, uploads.Count), Is.EqualTo((30f, 0)), "nothing else sends it, and the retry comes after half a minute");
+        runner.SyncSeconds = 1f; // not waited for in real time
         float start = Time.unscaledTime;
-        while (uploads.Count == 0 && Time.unscaledTime < start + 35f) yield return null; // by itself, within the retry time
+        while (uploads.Count == 0 && Time.unscaledTime < start + 5f) yield return null;
         Assert.That(uploads, Is.Not.Empty, "sent by itself within the retry time");
         yield return null;
         Replay sent = uploads.Select(u => Sent(u.Body)).Single(r => r.Setup.TicketId == "t1");

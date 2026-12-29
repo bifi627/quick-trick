@@ -9,9 +9,10 @@ using UnityEngine.UIElements;
 [RequireComponent(typeof(UIDocument), typeof(SettingsPanel))]
 public sealed class PauseScreen : MonoBehaviour
 {
-    private const float CountdownSeconds = 3f; // one per number shown
-
     [SerializeField] private GameRunner runner;
+
+    /// <summary>One per number shown. Only a test changes it.</summary>
+    public float CountdownSeconds { get; set; } = 3f;
 
     private VisualElement screen;
     private Label count;

@@ -96,6 +96,7 @@ public sealed class MenuTests
     public IEnumerator The_pages_lead_into_a_run_and_home_and_the_back_gesture_lead_back()
     {
         yield return Load();
+        ShortCountdown();
         Assert.That(Shown("landing") && !Shown("mode"));
         Assert.That((Displayed("settings-open"), Displayed("board-open"), Displayed("hud")), Is.EqualTo((true, false, false)));
 
@@ -131,8 +132,8 @@ public sealed class MenuTests
         Assert.That((runner.Sim, runner.Waiting), Is.EqualTo((run, false)), "the run is still there");
         Assert.That(Shown("pause-screen") && runner.Paused, "back pauses it");
         yield return Back();
-        yield return Countdown();
-        while (runner.Sim.State != RiderState.Over) yield return null;
+        yield return Countdown(0.5f);
+        yield return Quickly(() => runner.Sim.State == RiderState.Over);
         yield return null;
         yield return Press("settings-open");
         yield return Back();
@@ -147,7 +148,7 @@ public sealed class MenuTests
         Assert.That((float)runner.Sim.Distance, Is.EqualTo(still), "the scene stands still again");
 
         yield return Press("play");
-        while (!runner.CanRestart) yield return null;
+        yield return Quickly(() => runner.CanRestart);
         yield return Back();
         Assert.That(Shown("mode"), "back from the end screen");
     }
@@ -206,6 +207,7 @@ public sealed class MenuTests
     public IEnumerator The_camera_stays_close_on_the_menu_pages_and_moves_only_between_them_and_a_run()
     {
         yield return Load();
+        ShortCountdown();
         Transform rider = GameObject.Find("Rider").transform, head = rider.GetComponentsInChildren<Transform>().Single(t => t.name == "Head");
         var end = new WaitForEndOfFrame(); // after the camera has moved
         float Distance() => Vector3.Distance(Camera.main.transform.position, rider.position);
@@ -239,16 +241,16 @@ public sealed class MenuTests
         Assert.That(far, Is.GreaterThan(close + 3f), "a pause during the move does not hold the camera");
         Assert.That(runner.Sim.StateHash(), Is.EqualTo(still), "but it holds the run");
         yield return Press("resume");
-        yield return Countdown();
+        yield return Countdown(0.5f);
 
-        while (!runner.CanRestart) yield return null;
+        yield return Quickly(() => runner.CanRestart);
         yield return null;
         yield return Press("retry");
         yield return end;
         Assert.That(runner.Paused, Is.False);
         Assert.That(Distance(), Is.EqualTo(far).Within(0.5f), "retry starts in the run's view");
 
-        while (!runner.CanRestart) yield return null;
+        yield return Quickly(() => runner.CanRestart);
         yield return null;
         yield return Press("home");
         yield return end;
@@ -271,7 +273,7 @@ public sealed class MenuTests
         for (int run = 0; run < 2; run++)
         {
             uploaded = null;
-            while (!runner.CanRestart) yield return null;
+            yield return Quickly(() => runner.CanRestart);
             yield return null;
             Assert.That(uploaded, Is.Not.Null, "the server gets it");
             Assert.That(Uploaded().Setup.TicketId, Is.Empty);
@@ -374,7 +376,7 @@ public sealed class MenuTests
 
         yield return Press("play");
         Assert.That(runner.Paused, Is.False);
-        while (!runner.CanRestart) yield return null;
+        yield return Quickly(() => runner.CanRestart);
         Assert.That(Uploaded().Setup.TicketId, Is.EqualTo("t2"), "the first ticket went with the dropped run");
         Assert.That(RunLog.Runs.Count, Is.EqualTo(1));
     }
@@ -416,7 +418,7 @@ public sealed class MenuTests
         Assert.That(run.Hearts, Is.EqualTo(runner.Config.Hearts), "costs no heart");
         Assert.That(Look("goals"), Is.EqualTo("[Coin] 5 / 20"));
         Assert.That(new[] { Trick.Grab, Trick.SpinLeft, Trick.SpinRight, Trick.Flip }.Any(run.Allows), Is.False);
-        while (!runner.CanRestart) yield return null;
+        yield return Quickly(() => runner.CanRestart);
         yield return null;
         Assert.That(run.Distance, Is.InRange(460, 461), "ends at the finish line");
         Assert.That(run.Completed, Is.False);
@@ -441,7 +443,7 @@ public sealed class MenuTests
         yield return Press("play");
         Assert.That((runner.Challenge, runner.Record.Seed, Displayed("goals")), Is.EqualTo(((Challenge)null, 7u, false)));
         Assert.That(FinishShown(), Is.False, "endless has no finish line");
-        while (!runner.CanRestart) yield return null;
+        yield return Quickly(() => runner.CanRestart);
         yield return null;
         Assert.That(Look("outcome"), Is.EqualTo("[Trophy]"), "a quest run was not one");
         Assert.That((Look("retry"), Displayed("final-score"), RunLog.Runs.Count), Is.EqualTo(("[Retry]", true, 1)));
@@ -915,7 +917,7 @@ public sealed class MenuTests
 
         Assert.That((runner.Challenge?.Id, Displayed("hearts"), ui.Q("hearts").childCount), Is.EqualTo(("real-run", true, 3)));
         Simulation run = runner.Sim;
-        while (!runner.CanRestart) yield return null; // hands off, to the end
+        yield return Quickly(() => runner.CanRestart); // hands off, to the end
         yield return null;
         Assert.That((run.Hearts, run.Completed), Is.EqualTo((0, false)));
         Assert.That((Look("outcome"), Look("why"), Look("missing"), Look("retry")), Is.EqualTo(("", "[HeartBreak]", "[Snowboarder] 0 / 10000", "[Retry]")));
@@ -1061,6 +1063,7 @@ public sealed class MenuTests
     public IEnumerator A_prompt_holds_the_run_through_a_pause_until_its_input_is_made_and_that_input_steers()
     {
         yield return Load();
+        ShortCountdown();
         yield return Press("quests");
         yield return Press("challenge-steer");
         while (runner.Prompt == null) yield return null;
@@ -1112,7 +1115,7 @@ public sealed class MenuTests
         yield return Press("pause");
         still = runner.Sim.StateHash();
         yield return Press("resume");
-        yield return Countdown();
+        yield return Countdown(0.5f);
     }
 
     private static bool FinishShown() => GameObject.Find("Finish").GetComponentsInChildren<Renderer>().Any(r => r.enabled);
@@ -1183,39 +1186,42 @@ public sealed class MenuTests
     }
 
     [UnityTest]
-    public IEnumerator On_a_short_screen_nothing_of_the_end_screen_is_cut_off([Values(true, false)] bool practice, [Values("en", "de", "ru")] string language)
+    public IEnumerator On_a_short_screen_nothing_of_the_end_screen_is_cut_off([Values(true, false)] bool practice)
     {
-        Texts.Language = language;
         yield return Load();
         yield return ShortScreen();
         runner.Practice = practice; // the text about the place with the most lines, or without a connection the one with the longest line
         runner.StartRun();
         online = practice;
-        while (!runner.CanRestart) yield return null;
-        yield return null;
-        yield return null;
-
-        Assert.That(Look("rank") + Look("place"), practice ? Does.StartWith(Texts.Get("practice-unranked") + "[Pedestal]") : Does.StartWith(Texts.Get("last-not-sent")));
-        Rect screen = ui.worldBound, icons = ui.Q("corner").worldBound, stats = ui.Q("stats").worldBound;
-        Assert.That((screen.width, screen.height), Is.EqualTo((1080f, 1920f)));
-        foreach (VisualElement part in ui.Q("over").Children().Append(ui.Q("corner")).Append(ui.Q("home")).Append(ui.Q("share")))
+        yield return Quickly(() => runner.CanRestart);
+        foreach (string language in new[] { "en", "de", "ru" })
         {
-            Rect r = part.worldBound;
-            Assert.That(r.yMin >= 0f && r.yMax <= screen.yMax && r.xMin >= 0f && r.xMax <= screen.xMax, $"{part.name} {r}");
+            Texts.Language = language; // as the settings do it
+            Texts.SayAgain(ui);
+            yield return null;
+            yield return null;
+            Assert.That(Look("rank") + Look("place"), practice ? Does.StartWith(Texts.Get("practice-unranked") + "[Pedestal]") : Does.StartWith(Texts.Get("last-not-sent")));
+            Rect screen = ui.worldBound, icons = ui.Q("corner").worldBound, stats = ui.Q("stats").worldBound;
+            Assert.That((screen.width, screen.height), Is.EqualTo((1080f, 1920f)));
+            foreach (VisualElement part in ui.Q("over").Children().Append(ui.Q("corner")).Append(ui.Q("home")).Append(ui.Q("share")))
+            {
+                Rect r = part.worldBound;
+                Assert.That(r.yMin >= 0f && r.yMax <= screen.yMax && r.xMin >= 0f && r.xMax <= screen.xMax, $"{part.name} {r}");
+            }
+            // A text on one line can be wider than its label. One in a hidden line has no size.
+            List<TextElement> texts = ui.Q("over").Query<TextElement>().Where(t => t.resolvedStyle.whiteSpace == WhiteSpace.NoWrap && !Hidden(t)).ToList();
+            Assert.That(texts.Count, Is.GreaterThan(20), "the score, the rows of numbers and more");
+            foreach (TextElement text in texts)
+            {
+                float width = text.MeasureTextSize(text.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+                Assert.That(width, Is.LessThanOrEqualTo(text.contentRect.width + 1f), text.text);
+            }
+            Assert.That(ui.Q("stats").Children().Last().worldBound.yMax, Is.LessThanOrEqualTo(stats.yMax + 0.5f), "all rows of numbers");
+            Assert.That(ui.Q("over-title").worldBound.Overlaps(icons), Is.False, "the title is clear of the icons");
+            Assert.That(Look("outcome"), Is.EqualTo("[Trophy]"));
+            Assert.That(ui.Q("outcome").worldBound.Overlaps(icons), Is.False, "the trophy too");
+            Assert.That(ui.Q("final-score").worldBound.Overlaps(icons), Is.False, "the score too");
         }
-        // A text on one line can be wider than its label. One in a hidden line has no size.
-        List<TextElement> texts = ui.Q("over").Query<TextElement>().Where(t => t.resolvedStyle.whiteSpace == WhiteSpace.NoWrap && !Hidden(t)).ToList();
-        Assert.That(texts.Count, Is.GreaterThan(20), "the score, the rows of numbers and more");
-        foreach (TextElement text in texts)
-        {
-            float width = text.MeasureTextSize(text.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
-            Assert.That(width, Is.LessThanOrEqualTo(text.contentRect.width + 1f), text.text);
-        }
-        Assert.That(ui.Q("stats").Children().Last().worldBound.yMax, Is.LessThanOrEqualTo(stats.yMax + 0.5f), "all rows of numbers");
-        Assert.That(ui.Q("over-title").worldBound.Overlaps(icons), Is.False, "the title is clear of the icons");
-        Assert.That(Look("outcome"), Is.EqualTo("[Trophy]"));
-        Assert.That(ui.Q("outcome").worldBound.Overlaps(icons), Is.False, "the trophy too");
-        Assert.That(ui.Q("final-score").worldBound.Overlaps(icons), Is.False, "the score too");
     }
 
     /// <summary>Lays the UI out at 1080 x 1920, whatever the size of the Game view.</summary>
@@ -1308,10 +1314,22 @@ public sealed class MenuTests
 
     private static void SendToBackground() => Object.FindAnyObjectByType<PauseScreen>().SendMessage("OnApplicationPause", true);
 
-    /// <summary>Waits until the countdown is over, and checks that the run stands still meanwhile.</summary>
-    private IEnumerator Countdown()
+    /// <summary>Waits in the longest frames that the game takes at once, so in the fewest. For a part of a run where nobody touches the screen.</summary>
+    private static IEnumerator Quickly(System.Func<bool> until)
     {
-        Assert.That(ui.Q<Label>("countdown").text, Is.EqualTo("3"));
+        float frame = Time.captureDeltaTime;
+        Time.captureDeltaTime = 0.1f;
+        while (!until()) yield return null;
+        Time.captureDeltaTime = frame;
+    }
+
+    /// <summary>For tests of something else. <see cref="Touches_during_a_pause_and_the_countdown_reach_neither_the_run_nor_its_replay"/> waits for the real one.</summary>
+    private static void ShortCountdown() => Object.FindAnyObjectByType<PauseScreen>().CountdownSeconds = 0.5f;
+
+    /// <summary>Waits until the countdown is over, and checks that the run stands still meanwhile.</summary>
+    private IEnumerator Countdown(float seconds = 3f)
+    {
+        Assert.That(ui.Q<Label>("countdown").text, Is.EqualTo(Mathf.CeilToInt(seconds).ToString()));
         ulong still = runner.Sim.StateHash();
         float start = Time.unscaledTime;
         while (Shown("pause-screen"))
@@ -1319,7 +1337,7 @@ public sealed class MenuTests
             Assert.That(runner.Paused && runner.Sim.StateHash() == still);
             yield return null;
         }
-        Assert.That(Time.unscaledTime - start, Is.EqualTo(3f).Within(0.5f));
+        Assert.That(Time.unscaledTime - start, Is.EqualTo(seconds).Within(0.5f));
         Assert.That(runner.Paused, Is.False);
     }
 

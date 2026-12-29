@@ -39,7 +39,6 @@ public sealed class GameRunner : MonoBehaviour
     private const float MaxJumpPitch = 35f; // degrees; only a rider who is slow after a crash would point up more
     private const float RailRise = 25f; // how fast the board climbs onto a rail; higher is quicker
     private const float DropGravity = 30f; // m/s², for a rider who slides off the side of a ramp
-    private const float SyncSeconds = 30f; // how often to try again what the server has not got yet
     // When a swipe prompt holds a jump. The first comes early; later ones as late as the trick still fits, so the player has time to do it unasked.
     private const double FirstSwipePrompt = 0.75; // share of the jump that is left
     private const double SwipePromptSpare = 0.02; // seconds that are left beside the trick
@@ -104,6 +103,9 @@ public sealed class GameRunner : MonoBehaviour
     /// <summary>True once the run is over and <see cref="Restart"/> would start a new one.</summary>
     public bool CanRestart => Sim.State == RiderState.Over && overSeconds >= restartDelay;
 
+    /// <summary>How often to try again what the server has not got yet. Only a test changes it.</summary>
+    public float SyncSeconds { get; set; } = 30f;
+
     private bool paused;
     private int promptsShown; // of this run's challenge; where the multiplier is taught, a bit per multiplier
     private int jumpTricks; // done in this jump, or a prompt has asked for them; a bit per trick
@@ -121,7 +123,7 @@ public sealed class GameRunner : MonoBehaviour
     private Quaternion previousPose, currentPose;
     private float overSeconds;
     private bool saved;
-    private float nextSync;
+    private float lastSync = float.NegativeInfinity;
     private readonly HashSet<int> swiped = new HashSet<int>(); // touches that already queued their trick
     private readonly HashSet<int> down = new HashSet<int>();   // touches whose finger down is in this run's replay
     private readonly HashSet<int> moved = new HashSet<int>();  // touches whose swipe start is in the replay
@@ -281,9 +283,9 @@ public sealed class GameRunner : MonoBehaviour
             if (Counts && replayable) Leaderboard.Current.Add(recorder.Replay, Practice);
             if (Challenge != null && Sim.Completed) FinishedQuest = QuestSave.Complete(Challenge.Id);
         }
-        if (Time.unscaledTime >= nextSync)
+        if (Time.unscaledTime >= lastSync + SyncSeconds)
         {
-            nextSync = Time.unscaledTime + SyncSeconds;
+            lastSync = Time.unscaledTime;
             Leaderboard.Current.Sync();
             QuestSave.Sync();
             if (Account.Current.Player == null) _ = Account.Current.Connect();
