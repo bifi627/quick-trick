@@ -15,11 +15,12 @@ build() {
     --python-exit-code 1 --python "$1" -- "${@:2}"
 }
 riders() {
-  rm -rf out/draft out/riders out/snowboard*.fbx # or a piece that has a new name would come back under the old one, and a draft hide the real one
+  rm -rf out/riders out/snowboard*.fbx # or a piece that has a new name would come back under the old one
   build outfits.py "$out"
   mkdir -p $models/Riders
   cp out/snowboard*.fbx $models/
   cp out/riders/*.fbx out/riders/*.png $models/Riders/
+  rm -rf out/draft # or the preview would show a draft instead of the real one
 }
 case "${1:-all}" in
   all)
@@ -35,6 +36,7 @@ case "${1:-all}" in
     mkdir -p out/draft
     declare -A jobs
     for piece; do # each with a folder and a picture of its own, so a new draft of one leaves the others alone
+      rm -rf "out/draft/${piece:?}" # or the preview would show the last draft after one that failed
       build outfits.py "$out/draft/$piece" "$piece" > "out/draft/$piece.log" 2>&1 & jobs[$piece]=$!
     done
     failed=0

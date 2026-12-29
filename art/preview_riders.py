@@ -66,6 +66,8 @@ def dress(look, x, pose):
         slot, _, bare = part.name.split(".")[0].partition("_")
         part.hide_render = any(name.split("_")[0] == slot and not (bare and name.split("_")[1] == "short") for name in names.split())
     for name in names.split():
+        if name.startswith("hair_") and "hat_hood_" in names:
+            continue  # the ponytail is inside the raised hood
         own, (piece,) = load(name)
         piece.modifiers[0].object = skeleton
         place = piece.matrix_world.copy()

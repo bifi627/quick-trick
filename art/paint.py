@@ -2,6 +2,7 @@
 
 The colours still come from the palette, with a few of them lighter: black cloth would hide its own shape.
 """
+import itertools
 import math
 import os
 
@@ -124,13 +125,19 @@ def crease(body, flat):
     return pixels.reshape(size, size, 4)
 
 
+def check_cells(names):
+    """Stops if two of the pieces that share a picture have cells that overlap."""
+    for a, b in itertools.combinations(names, 2):
+        (x, y, size), (left, bottom, wide) = CELLS[a], CELLS[b]
+        assert x >= left + wide or left >= x + size or y >= bottom + wide or bottom >= y + size, f"the cells of {a} and {b} overlap"
+
+
 def bake(pieces, material):
     """Unwraps the pieces into their cells, paints the picture with the material's name and gives them the material."""
     scene = cycles()
     whole = np.ones((SIZE, SIZE, 4), np.float32)
     for piece in pieces:
         x, y, size = CELLS[piece.name]
-        assert (whole[y:y + size, x:x + size] == 1).all(), f"the cell of {piece.name} is taken in {material.name}"
         data = piece.data
         of_face = [linear(NAMES[one.value]) for one in data.attributes["colour"].data]
         corners = data.color_attributes.new("paint", "FLOAT_COLOR", "CORNER").data

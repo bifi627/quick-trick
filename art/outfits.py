@@ -17,7 +17,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # Blender does not look beside the script
 import props
-from paint import bake, crease
+from paint import bake, check_cells, crease
 from props import NAMES, OUT, Model, steady_files
 
 SHOULDER, ELBOW, WRIST = Vector((0.251, -0.03, 2.315)), Vector((0.764, -0.02, 2.27)), Vector((1.125, -0.055, 2.225))
@@ -979,6 +979,7 @@ if __name__ == "__main__":
     unknown = set(WANTED) - {"body"} - {made.name for made in first + more}
     assert not unknown, f"no such piece: {unknown}"
     for made, material in ((first, cloth), (more, second)):
+        check_cells([one.name for one in made])  # all of them, also for a draft of one
         made = [one for one in made if not WANTED or one.name in WANTED]
         if made:
             bake(made, material)
