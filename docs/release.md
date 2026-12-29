@@ -47,7 +47,7 @@ The app asks Play for an update when it starts and when it comes back from the b
 
 ## Release notes
 
-CI fills in the title of the last commit. For a release that collects several merges, ask an agent for the notes with the version testers have now: `/release-notes 0.1.52`. It reads the commits between that version and the draft and gives you the text. Paste it in Play Console (Internal testing, Releases, Edit on the draft) right before publishing: the next merge that changes the game uploads a new draft with its own title.
+CI fills in the title of the last commit. For a release that collects several merges, ask an agent for the notes with the version testers have now: `/release-notes 0.1.52`. It reads the commits between that version and the draft and gives you the text. Paste it in Play Console (Internal testing, Releases, Edit on the draft) right before publishing: the next merge that changes the game uploads a new draft with its own title. This needs drafts: once `PLAY_RELEASE_STATUS` is `completed` (see "Draft or completed"), every merge goes out at once with that title.
 
 ## Secrets
 

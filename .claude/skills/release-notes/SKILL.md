@@ -23,21 +23,23 @@ matter: it also covers the web version, and a merge that changes only `Web/` upl
 published=52 # the third number of the version
 
 git fetch -q origin
-runs() { gh run list --workflow release.yml --branch main --limit 200 --json number,databaseId,headSha,status --jq "$1"; }
+runs() { gh run list --workflow release.yml --branch main --limit 200 --json number,databaseId,headSha,status --jq "$@"; }
 echo "published: $(runs ".[] | select(.number == $published) | .headSha")"
 runs '.[] | "\(.number) \(.databaseId) \(.headSha) \(.status)"' | while read -r n id sha status; do
-  upload=$(gh run view "$id" --json jobs --jq '.jobs[] | select(.name == "upload") | .conclusion' < /dev/null)
-  echo "run $n $sha $status, upload: ${upload:-not yet}"
+  jobs=$(gh run view "$id" --json jobs --jq '.jobs[] | "\(.name)=\(.conclusion)"' < /dev/null)
+  upload=$(sed -n 's/^upload=//p' <<< "$jobs")
+  echo "run $n $sha $status, upload: ${upload:-not yet}, failed: $(grep -E '=(failure|cancelled|timed_out)$' <<< "$jobs" | xargs)"
   [ "$upload" = success ] && break # this one is the draft
 done
 ```
 
 - No commit for the published version: say so and stop.
 - The draft is the published version: there is nothing to publish; say so and stop.
-- A run above the draft is not `completed`: its upload will replace the draft and its text.
-  Tell Dennis to wait for it, and offer to write the notes then.
-- A run above the draft has a failed `upload`, or none because an earlier job failed: its
-  changes are not in the draft. Say so.
+- A run above the draft is not `completed` and its upload is "not yet": it will replace the
+  draft and its text. Tell Dennis to wait for it, and offer to write the notes then.
+- A run above the draft where `test`, `check`, `build` or `upload` failed: its changes are
+  not in the draft. Say so. Upload `skipped` and none of these failed: the merge changed
+  only `Web/`, nothing to say.
 
 ## 2. Read what changed
 
