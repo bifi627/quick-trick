@@ -285,6 +285,7 @@ public sealed class GameRunner : MonoBehaviour
         {
             nextSync = Time.unscaledTime + SyncSeconds;
             Leaderboard.Current.Sync();
+            QuestSave.Sync();
         }
 
         Draw((float)(accumulator / Simulation.FixedStepSeconds));
