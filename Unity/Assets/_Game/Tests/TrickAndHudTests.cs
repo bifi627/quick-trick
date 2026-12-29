@@ -52,6 +52,7 @@ public sealed class TrickAndHudTests
         {
             InputSettings copy = InputSystem.settings;
             InputSystem.settings = savedSettings;
+            savedSettings = null; // or the clean-up of a test that swaps nothing destroys them
             Object.Destroy(copy);
         }
     }
