@@ -150,6 +150,12 @@ MonoBehaviour:
   - rid: 8028862174259839126
   - rid: 8028862174259839127
   - rid: 8028862174259839130
+  - rid: 8028862180566499340
+  - rid: 8028862180566499341
+  - rid: 8028862180566499342
+  - rid: 8028862180566499343
+  - rid: 8028862180566499344
+  - rid: 8028862180566499345
   references:
     version: 2
     RefIds:
@@ -1090,3 +1096,45 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: "Dieses Google-Konto hat keinen Spielstand. Melde dich so an wie bisher auf diesem Ger\xE4t."
+    - rid: 8028862180566499340
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1573625176780800
+        m_Metadata:
+          m_Items: []
+        m_Value: "KONTO L\xD6SCHEN"
+    - rid: 8028862180566499341
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1573625180975104
+        m_Metadata:
+          m_Items: []
+        m_Value: "Das l\xF6scht Name, Punkte und Quests f\xFCr immer, hier und in der Bestenliste."
+    - rid: 8028862180566499342
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1573625180975105
+        m_Metadata:
+          m_Items: []
+        m_Value: "Das l\xF6scht Name, Punkte und Quests f\xFCr immer. Melde dich zur Best\xE4tigung noch einmal an."
+    - rid: 8028862180566499343
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1573625180975106
+        m_Metadata:
+          m_Items: []
+        m_Value: "ENDG\xDCLTIG L\xD6SCHEN"
+    - rid: 8028862180566499344
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1573625180975107
+        m_Metadata:
+          m_Items: []
+        m_Value: "Das ist ein anderes Konto. Melde dich mit dem von diesem Ger\xE4t an."
+    - rid: 8028862180566499345
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1573625180975108
+        m_Metadata:
+          m_Items: []
+        m_Value: "Alles ist gel\xF6scht. Dieses Ger\xE4t f\xE4ngt neu an."

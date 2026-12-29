@@ -150,6 +150,12 @@ MonoBehaviour:
   - rid: 8028862174259839120
   - rid: 8028862174259839121
   - rid: 8028862174259839128
+  - rid: 8028862180566499328
+  - rid: 8028862180566499329
+  - rid: 8028862180566499330
+  - rid: 8028862180566499331
+  - rid: 8028862180566499332
+  - rid: 8028862180566499333
   references:
     version: 2
     RefIds:
@@ -1094,3 +1100,45 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: This Google account has no save. Log in the way you did before on this device.
+    - rid: 8028862180566499328
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1573625176780800
+        m_Metadata:
+          m_Items: []
+        m_Value: DELETE ACCOUNT
+    - rid: 8028862180566499329
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1573625180975104
+        m_Metadata:
+          m_Items: []
+        m_Value: This deletes your name, scores and quests for good, here and on the leaderboard.
+    - rid: 8028862180566499330
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1573625180975105
+        m_Metadata:
+          m_Items: []
+        m_Value: This deletes your name, scores and quests for good. To confirm, log in again.
+    - rid: 8028862180566499331
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1573625180975106
+        m_Metadata:
+          m_Items: []
+        m_Value: DELETE FOR GOOD
+    - rid: 8028862180566499332
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1573625180975107
+        m_Metadata:
+          m_Items: []
+        m_Value: This is another account. Log in with the one of this device.
+    - rid: 8028862180566499333
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1573625180975108
+        m_Metadata:
+          m_Items: []
+        m_Value: Everything is deleted. This device starts anew.

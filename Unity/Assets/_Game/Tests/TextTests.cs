@@ -205,7 +205,7 @@ public sealed class TextTests
         var settings = Object.FindAnyObjectByType<SettingsPanel>();
         settings.enabled = false;
         ui.Q("settings").AddToClassList("show");
-        foreach (string name in new[] { "settings-address", "settings-login", "sign-out", "settings-problem" }) ui.Q(name).RemoveFromClassList("hide");
+        foreach (string name in new[] { "settings-address", "settings-login", "sign-out", "delete-account", "settings-problem" }) ui.Q(name).RemoveFromClassList("hide");
         ui.Q<Label>("settings-address").text = address;
         ui.Q<Label>("settings-problem").Say("no-connection");
         foreach (string key in new[] { "sign-out", "sign-out-sure" })
@@ -220,7 +220,7 @@ public sealed class TextTests
         yield return Fits("login");
         foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("login-") && key != "login-title"))
         {
-            bool button = key == "login-sure", above = key is "login-note" or "login-linked" or "login-google-linked" or "login-welcome";
+            bool button = key is "login-sure" or "login-delete-sure", above = key is "login-note" or "login-linked" or "login-google-linked" or "login-welcome" or "login-delete-note" or "login-delete-again" or "login-delete-done";
             if (button) ui.Q<Button>("login-submit").Say(key);
             else ui.Q<Label>(above ? "login-note" : "login-problem").Say(key, key switch { "login-weak" => 6, "login-welcome" => "WWWWWWWWWWWWWWWW", _ => address });
             yield return Fits(key);

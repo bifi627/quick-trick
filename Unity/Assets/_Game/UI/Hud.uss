@@ -262,6 +262,7 @@ Button.i-check .pic, Button.i-done .pic { -unity-background-image-tint-color: rg
 #login-google Label { color: rgb(31, 31, 31); }
 #login-google:disabled Label { color: rgba(31, 31, 31, 0.5); }
 #login.done #login-google, #login.done #login-email, #login.done #login-password, #login.done #login-problem, #login.done #login-submit, #login.done #login-reset { display: none; }
+#login.confirm #login-google, #login.confirm #login-email, #login.confirm #login-password, #login.confirm #login-reset { display: none; }
 #settings-address { margin-top: 16px; }
 
 #settings #version { width: 860px; min-height: 0; margin-top: 14px; padding: 16px; font-size: 32px; color: white; opacity: 0.8; background-image: none; }

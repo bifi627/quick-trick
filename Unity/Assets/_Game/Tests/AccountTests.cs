@@ -177,7 +177,11 @@ public sealed class AccountTests
             return (status, answer.Replace("}", $",\"email\":\"{address}\"{(known || linking ? "" : ",\"isNewUser\":true")}}}"));
         }
         if (url.StartsWith(firebase + "sendOobCode?key=")) { calls.Add("mail " + Field("requestType")); return (200, "{}"); }
-        if (url.StartsWith(firebase + "delete?key=")) { calls.Add("delete " + Field("idToken").Split('-')[1]); return (200, "{}"); }
+        if (url.StartsWith(firebase + "delete?key="))
+        {
+            calls.Add("delete " + Field("idToken").Split('-')[1]);
+            return busy == "Firebase's deletion" ? (0, null) : (200, "{}");
+        }
         if (url.StartsWith(firebase + "signUp?key=") && Field("email") != "")
         {
             calls.Add("sign up with address");
@@ -204,10 +208,11 @@ public sealed class AccountTests
             if (!linked && logins.Values.Any(l => l.Account == int.Parse(number))) return Refuse("TOKEN_EXPIRED"); // as Firebase does
             return (200, $"{{\"id_token\":\"id-{number}-{++tokens}\",\"refresh_token\":\"refresh-{number}{(linked ? "-login" : "")}\",\"expires_in\":\"3600\",\"user_id\":\"uid-{number}\"}}");
         }
-        calls.Add(url.Substring(url.IndexOf("/v1", StringComparison.Ordinal)));
+        calls.Add((method == "DELETE" ? "DELETE " : "") + url.Substring(url.IndexOf("/v1", StringComparison.Ordinal)));
         if (url.EndsWith("/v1/tickets")) return (200, $"{{\"ticketId\":\"t\",\"board\":\"test\",\"mode\":\"endless\",\"seed\":1,\"rulesVersion\":{GameConfig.RulesVersion}}}");
         if (serverDown || (busy != null && url.Contains(busy))) return (503, "");
         if (token == revoked) return (401, "");
+        if (method == "DELETE") return (204, "");
         if (url.EndsWith("/v1/player")) await playerWait;
         if (url.EndsWith("/v1/player/replaced")) this.replaced.Add($"{replaced} by {token}");
         if (url.EndsWith("/v1/player/quests"))
@@ -610,6 +615,54 @@ public sealed class AccountTests
         Assert.That((account.Player.tag, PlayerPrefs.GetString(QuestSave.Key)), Is.EqualTo((1001, "steer")));
     }
 
+    [TestCase(null)]
+    [TestCase("Google")]
+    [TestCase("password")]
+    public async Task Deleting_the_account_leaves_nothing_and_asks_for_the_login_again(string login)
+    {
+        Account account = WithPlayer();
+        await account.Connect();
+        if (login == "Google") await account.LogInWithGoogle(Google);
+        if (login == "password") await account.LogIn(Address, Password);
+        QuestSave.Complete("steer");
+        RunLog.Add(new RunRecord { Score = 5, EndedBy = "Bail" });
+        Task<Message> Delete() => login switch { null => account.Delete(), "Google" => account.DeleteWithGoogle(Google), _ => account.Delete($" {Address} ", Password) };
+
+        foreach (string part in new[] { "/v1/player", "Firebase's deletion" }) // each half can fail, and the player tries again
+        {
+            busy = part;
+            Assert.That((await Delete())?.Key, Is.EqualTo("no-connection"));
+            Assert.That((account.Uid, PlayerPrefs.GetString(QuestSave.Key), RunLog.Runs.Count), Is.EqualTo(("uid-1", "steer", 1)));
+        }
+        busy = null;
+        calls.Clear();
+        Assert.That(await Delete(), Is.Null);
+
+        var expected = new List<string> { "DELETE /v1/player", "delete 1" }; // in this order: without the login nobody could ask our server again
+        if (login != null) expected.Insert(0, login == "Google" ? "sign in with Google" : "log in");
+        Assert.That(calls, Is.EqualTo(expected));
+        Assert.That((account.Player, account.Uid, account.Email, account.Offered), Is.EqualTo(((Player)null, (string)null, "", false)));
+        Assert.That((PlayerPrefs.GetString(QuestSave.Key, ""), RunLog.Runs.Count), Is.EqualTo(("", 0)));
+        Assert.That(Start().Uid, Is.Null, "also after the next start of the app");
+    }
+
+    [Test]
+    public async Task Only_the_login_of_this_device_deletes_its_account()
+    {
+        await OtherDevice();
+        Account account = WithPlayer();
+        await account.Connect();
+        await account.LogIn("second@example.com", Password);
+        calls.Clear();
+
+        Assert.That((await account.Delete(Address, Password)).Key, Is.EqualTo("login-delete-other"));
+        Assert.That((await account.Delete("second@example.com", Password + "x")).Key, Is.EqualTo("login-wrong"));
+        Assert.That((await account.Delete("second@example.com", "")).Key, Is.EqualTo("login-incomplete"));
+        Assert.That((await account.DeleteWithGoogle("google:new@example.com")).Key, Is.EqualTo("login-delete-other"));
+        Assert.That(calls, Is.EqualTo(new[] { "log in", "log in", "sign in with Google", "delete 3" }), "only the account that Google's login has just made");
+        Assert.That((account.Email, account.Player.tag), Is.EqualTo(("second@example.com", 1002)));
+    }
+
     [Test]
     public async Task Signing_in_again_brings_what_was_done_elsewhere_meanwhile()
     {
@@ -952,6 +1005,44 @@ public sealed class AccountTests
         Assert.That((accounts, Shown("mode"), runner.NextIsRanked), Is.EqualTo((1, true, true)));
         yield return Press(ui.Q("play"));
         Assert.That(calls.Count(call => call == "/v1/tickets"), Is.EqualTo(2), "the first one is used, the next is fetched");
+    }
+
+    [UnityTest]
+    public IEnumerator The_settings_delete_the_account()
+    {
+        Account account = WithPlayer();
+        NoNetwork.TutorialDone();
+        yield return Load();
+        yield return Press(ui.Q("settings-open"));
+        yield return Press(ui.Q("delete-account"));
+        Assert.That(ui.Q<Label>("login-note").text, Does.StartWith("This deletes your name").And.EndsWith("leaderboard."));
+        Assert.That(ui.Q<Button>("login-submit").text, Is.EqualTo("DELETE FOR GOOD"));
+        Assert.That((ui.Q("login-email").resolvedStyle.display, ui.Q("login-reset").resolvedStyle.display), Is.EqualTo((DisplayStyle.None, DisplayStyle.None)), "no login to ask for");
+        yield return Press(ui.Q("login-close"));
+        Assert.That(account.Uid, Is.EqualTo("uid-1"), "nothing has happened");
+
+        yield return Press(ui.Q("settings-login"));
+        Assert.That((ui.Q<Button>("login-submit").text, ui.Q("login-email").resolvedStyle.display), Is.EqualTo(("CONTINUE", DisplayStyle.Flex)));
+        ui.Q<TextField>("login-email").value = Address;
+        ui.Q<TextField>("login-password").value = Password;
+        yield return Press(ui.Q("login-submit"));
+        yield return Press(ui.Q("login-close"));
+
+        yield return Press(ui.Q("delete-account"));
+        Assert.That(ui.Q<Label>("login-note").text, Does.EndWith("To confirm, log in again."));
+        Assert.That((ui.Q<TextField>("login-email").value, ui.Q<TextField>("login-password").value), Is.EqualTo((Address, "")));
+        yield return Press(ui.Q("login-submit"));
+        Assert.That((ui.Q<Label>("login-problem").text, account.Uid), Is.EqualTo(("Enter your address and a password.", "uid-1")));
+        ui.Q<TextField>("login-password").value = Password;
+        yield return Press(ui.Q("login-submit"));
+        yield return null;
+        Assert.That((ui.Q<Label>("login-note").text, ui.Q("login-submit").resolvedStyle.display), Is.EqualTo(("Everything is deleted. This device starts anew.", DisplayStyle.None)));
+        yield return Press(ui.Q("login-close"));
+        Assert.That((account.Uid, ui.Q("delete-account").resolvedStyle.display), Is.EqualTo(((string)null, DisplayStyle.None)), "nothing left to delete");
+        yield return Press(ui.Q("settings-close"));
+        Assert.That(Shown("landing"));
+        yield return Press(ui.Q("endless"));
+        Assert.That(Shown("warning"), "a new player has the tutorial before them");
     }
 
     [UnityTest]

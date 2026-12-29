@@ -5,7 +5,8 @@ using UnityEngine.UIElements;
 
 /// <summary>
 /// The offer to keep the progress safe, which comes once on the end screen, and the form for the login, with Google or an email address, which the
-/// offer and the settings open. It does not ask whether the login is new: <see cref="Account.LogIn"/> finds that out.
+/// offer and the settings open. It does not ask whether the login is new: <see cref="Account.LogIn"/> finds that out. The same form deletes the
+/// account, which needs a new login too, if there is one.
 /// </summary>
 [RequireComponent(typeof(UIDocument), typeof(NamePrompt))]
 public sealed class LoginScreen : MonoBehaviour
@@ -21,6 +22,7 @@ public sealed class LoginScreen : MonoBehaviour
     private TextField email, password;
     private Button offerName, offerLogin, offerClose, google, submit, reset, close;
     private float due; // seconds the offer has been due
+    private bool deleting; // what the form is open for
 
     private void OnEnable()
     {
@@ -107,8 +109,14 @@ public sealed class LoginScreen : MonoBehaviour
         due = 0f;
     }
 
-    public void OpenForm()
+    public void OpenForm() => Open(delete: false);
+
+    public void OpenDelete() => Open(delete: true);
+
+    private void Open(bool delete)
     {
+        deleting = delete;
+        form.EnableInClassList("confirm", delete && Account.Current.Email == ""); // no login to ask for
         email.textEdition.placeholder = Texts.Get("email");
         password.textEdition.placeholder = Texts.Get("password");
         email.value = Account.Current.Email;
@@ -140,7 +148,8 @@ public sealed class LoginScreen : MonoBehaviour
     private void Submit()
     {
         Account account = Account.Current;
-        if (account.SaveWaiting) Finish(account.TakeSave(), taking: true);
+        if (deleting) Finish(account.Email == "" ? account.Delete() : account.Delete(email.value, password.value));
+        else if (account.SaveWaiting) Finish(account.TakeSave(), taking: true);
         else Finish(account.LogIn(email.value, password.value));
     }
 
@@ -154,7 +163,8 @@ public sealed class LoginScreen : MonoBehaviour
         catch (System.Exception e) { Debug.LogException(e); } // from Java. The form must not stay locked
         if (this == null) return;
         if (token == "") SetEnabled(true); // closed by the player
-        else Finish(token == null ? Task.FromResult(new Message("login-other")) : Account.Current.LogInWithGoogle(token), google: true);
+        else if (token == null) Finish(Task.FromResult(new Message("login-other")));
+        else Finish(deleting ? Account.Current.DeleteWithGoogle(token) : Account.Current.LogInWithGoogle(token), google: true);
     }
 
     private async void Finish(Task<Message> login, bool taking = false, bool google = false)
@@ -170,11 +180,12 @@ public sealed class LoginScreen : MonoBehaviour
             return;
         }
         password.value = "";
-        if (taking) GetComponent<MenuPages>().StartOver();
+        if (taking || deleting) GetComponent<MenuPages>().StartOver();
         if (OfferShown) CloseOffer();
         form.AddToClassList("done");
         problem.Say((string)null);
-        if (account.Linked) note.Say(google ? "login-google-linked" : "login-linked", account.Email);
+        if (deleting) note.Say("login-delete-done");
+        else if (account.Linked) note.Say(google ? "login-google-linked" : "login-linked", account.Email);
         else note.Say("login-welcome", account.Player?.name ?? account.Email);
     }
 
@@ -190,9 +201,9 @@ public sealed class LoginScreen : MonoBehaviour
     /// <summary>The line above the fields, and the one below them. The button asks a second time before it replaces this device's progress.</summary>
     private void Say(string key, Message message)
     {
-        note.Say(key);
+        note.Say(!deleting ? key : Account.Current.Email == "" ? "login-delete-note" : "login-delete-again");
         problem.Say(message);
-        submit.Say(Account.Current.SaveWaiting ? "login-sure" : "continue");
+        submit.Say(deleting ? "login-delete-sure" : Account.Current.SaveWaiting ? "login-sure" : "continue");
     }
 
     private void SetEnabled(bool on)
