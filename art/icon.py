@@ -7,6 +7,7 @@ line around it, and saves every size. Clothes that change in the game change her
 
 Android gets two layers of 108 units and cuts them to the phone's own shape, which shows at most the middle 72. So the layers are the same drawing
 with half as much again around it, and the rider is a little smaller, to fit into a circle.
+Phones that colour all icons alike use only how opaque the third layer is, so there the bright parts are opaque and the dark ones are not.
 """
 import math
 import os
@@ -192,12 +193,21 @@ def rider(picture, size):
         <image href="{picture}" x="{corner + 10:.0f}" y="{corner - 22:.0f}" width="{size}" height="{size}" filter="url(#line)"/>'''
 
 
+def one_colour(picture, size):
+    corner = 512 - size / 2
+    return f'''<filter id="bright" color-interpolation-filters="sRGB"><feColorMatrix result="bright" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .5 .9 .2 0 -.32"/>
+        <feComposite in2="SourceAlpha" operator="in"/></filter>
+        <image href="{picture}" x="{corner + 10:.0f}" y="{corner - 22:.0f}" width="{size}" height="{size}" filter="url(#bright)"/>'''
+
+
 def main():
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         subprocess.run([os.environ.get("BLENDER", "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"), "--background", "--factory-startup",
                         "--python-exit-code", "1", "--python", os.path.abspath(__file__), "--", os.path.join(folder, "rider.png")], check=True, stdout=subprocess.DEVNULL)
 
         def save(target, size, drawing, around=0):
+            if os.path.exists(target):
+                os.remove(target)  # the browser says nothing when it cannot write, and the old picture would pass for the new one
             page = os.path.join(folder, "icon.html")
             with open(page, "w", encoding="utf8") as file:
                 file.write(f'<style>body{{margin:0}}svg{{display:block}}</style><svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
@@ -216,6 +226,7 @@ def main():
         save(os.path.join(WEB, "icon.png"), 192, whole)
         save(os.path.join(GAME, "Icon/IconBackground.png"), 432, background(), 256)
         save(os.path.join(GAME, "Icon/IconForeground.png"), 432, rider("rider.png", 860), 256)
+        save(os.path.join(GAME, "Icon/IconMonochrome.png"), 432, one_colour("rider.png", 860), 256)
 
 
 if __name__ == "__main__":
