@@ -1,16 +1,28 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
 using Game.Core;
 using UnityEngine;
 
 /// <summary>
-/// Keeps the player's quest progress on the phone. In PlayerPrefs like the settings: it is one short text, and Android's backup takes it
-/// to a new phone, unlike the account.
+/// Keeps the player's quest progress on the phone, and with the server for their other devices. In PlayerPrefs like the settings: it is one
+/// short text, and Android's backup takes it to a new phone, unlike the account.
 /// </summary>
 public static class QuestSave
 {
     /// <summary>Where it is kept. Tests use another place, so they never touch the player's progress.</summary>
     public static string Key = "quests";
 
-    public static QuestProgress Load() => new(Quests.All, PlayerPrefs.GetString(Key, ""));
+    private static Task syncing;
+    private static Account syncedWith; // whose server progress is known to hold the text below
+    private static string synced;
+
+    /// <summary>Counts up when progress of another device came in, so that a page knows it has to show it.</summary>
+    public static int Received { get; private set; }
+
+    public static QuestProgress Load() => new(Quests.All, Text);
+
+    private static string Text => PlayerPrefs.GetString(Key, "");
 
     /// <summary>Saves a challenge as done. Returns the quest it finished, or null.</summary>
     public static Quest Complete(string challengeId)
@@ -38,9 +50,45 @@ public static class QuestSave
         return true;
     }
 
+    /// <summary>
+    /// Sends the progress to the server and adds what the player's other devices have done. Nothing is ever taken away on either side. Cheap when
+    /// the server has everything; what fails is left for the next call.
+    /// </summary>
+    public static Task Sync() => syncing is { IsCompleted: false } ? syncing : syncing = Send();
+
+    private static async Task Send()
+    {
+        Account account = Account.Current;
+        string sent = Text;
+        if (account == syncedWith && sent == synced) return;
+        var (status, body) = await account.Send("PUT", "/v1/player/quests", JsonUtility.ToJson(new Entries { quests = Split(sent) }));
+        if (status != 200 || Account.Parse<Entries>(body)?.quests is not { } stored || account != Account.Current) return;
+
+        // Compared with the progress as it is now: a challenge may have ended meanwhile. The server leaves out what it does not know, so ours stays.
+        string before = Text, after = string.Join(",", Split(before).Union(stored));
+        if (after != before)
+        {
+            Save(after);
+            Received++;
+        }
+        if (before != sent) return; // the next call sends the rest
+        syncedWith = account;
+        synced = after;
+    }
+
+    private static string[] Split(string text) => text.Split(',', StringSplitOptions.RemoveEmptyEntries);
+
     private static void Save(QuestProgress progress)
     {
-        PlayerPrefs.SetString(Key, progress.ToString());
+        Save(progress.ToString());
+        _ = Sync();
+    }
+
+    private static void Save(string text)
+    {
+        PlayerPrefs.SetString(Key, text);
         PlayerPrefs.Save(); // at once: Android may end the app without telling it
     }
+
+    [Serializable] private sealed class Entries { public string[] quests; } // the names are those of the JSON
 }

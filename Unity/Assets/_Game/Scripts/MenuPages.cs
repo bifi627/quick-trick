@@ -23,6 +23,7 @@ public sealed class MenuPages : MonoBehaviour
     private Label note, questsNote;
     private Button sure; // the skip button that was tapped once
     private Page page;
+    private int received; // QuestSave.Received, as the page shows it
 
     private void OnEnable()
     {
@@ -92,6 +93,7 @@ public sealed class MenuPages : MonoBehaviour
     {
         bool waiting = runner.Waiting;
         bool over = runner.Sim.State == RiderState.Over;
+        if (waiting && received != QuestSave.Received) Open(page == Page.Warning && EndlessOpen ? Page.Endless : page);
         hud.EnableInClassList("hide", waiting || over);
         landing.EnableInClassList("show", waiting && page == Page.Landing);
         warning.EnableInClassList("show", waiting && page == Page.Warning);
@@ -142,6 +144,7 @@ public sealed class MenuPages : MonoBehaviour
     {
         page = next;
         sure = null;
+        received = QuestSave.Received;
         QuestProgress progress = QuestSave.Load();
         ShowCount(questsNote, progress, progress.Current);
         warningPlay.Say(progress.CountDone(Quests.Tutorial) == 0 ? "tutorial-play" : "tutorial-continue");
