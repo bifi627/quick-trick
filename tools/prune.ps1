@@ -27,6 +27,7 @@ $wt = $null
 foreach ($line in git worktree list --porcelain) {
     if ($line -like 'worktree *') { $wt = $line.Substring(9) }
     elseif ($line -like 'branch refs/heads/*' -and (Test-Path $wt)) { $paths[$line.Substring(18)] = $wt }
+    elseif ($line -eq 'detached') { Write-Host "skip  $wt (on no branch)" -ForegroundColor Yellow }
 }
 
 function Skip($why) { Write-Host "skip  $b ($why)" -ForegroundColor Yellow }
@@ -69,7 +70,7 @@ foreach ($b in git for-each-ref --format='%(refname:short)' refs/heads/) {
     if ($path) {
         # longpaths: Unity's Library has paths over 260 characters.
         $out = git -c core.longpaths=true worktree remove $path 2>&1
-        if ($LASTEXITCODE -ne 0) { Skip "removal failed: $out"; continue }
+        if ($LASTEXITCODE -ne 0) { Skip "removal failed, look at what is left in ${path}: $out"; continue }
     }
     git branch -D $b *> $null
     if ($LASTEXITCODE -ne 0) { Skip 'branch -D failed'; continue }
