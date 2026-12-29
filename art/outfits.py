@@ -589,7 +589,7 @@ def guard_jacket(material, main="pink", seam="pink_dark", dark="black", light="w
 
 def guard_hood(material, main="pink", seam="pink_dark", lining="black"):
     """A padded hood, worn up. It leaves an oval open for the mask and runs to a blunt point at the back."""
-    m, on_head = Clothes("hat_guard"), only("Head")
+    m, on_head = Clothes("hat_hood_guard"), only("Head")
     rim = lambda u: 2.99 - 0.57 * min(1.0, (around(u) / 1.12) ** 3)  # round above, straight down at the cheeks
     round_head = dome(rim, 3.2, 0.29, 0.325, 2.88, 0.02)
 

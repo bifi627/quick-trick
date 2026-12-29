@@ -11,6 +11,7 @@ Phones that colour all icons alike use only how opaque the third layer is, so th
 """
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -142,7 +143,7 @@ def render(path):
             if o.type == "ARMATURE":
                 pose(o)
                 o.parent = rider
-            elif body and o.name.split(".")[0] in slots:
+            elif body and re.split("[._]", o.name)[0] in slots:
                 o.hide_render = True  # covered by clothes, as Outfit.cs does it
 
     board, = load("snowboard", cloth)

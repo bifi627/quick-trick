@@ -13,8 +13,8 @@ OUT = os.path.abspath(OUT)
 LOOKS = {
     "man": ("man", "jacket_shell trousers_cargo boots_dial gloves_orange hat_helmet goggles_wide", "snowboard"),
     "woman": ("woman", "jacket_puffer trousers_stripe boots_dial gloves_yellow hat_beanie goggles_wide hair_ponytail", "snowboard"),
-    "guard_man": ("man", "jacket_guard trousers_guard boots_guard gloves_guard hat_guard goggles_guard", "snowboard_guard"),
-    "guard_woman": ("woman", "jacket_guard trousers_guard boots_guard gloves_guard hat_guard goggles_guard", "snowboard_guard"),
+    "guard_man": ("man", "jacket_guard trousers_guard boots_guard gloves_guard hat_hood_guard goggles_guard", "snowboard_guard"),
+    "guard_woman": ("woman", "jacket_guard trousers_guard boots_guard gloves_guard hat_hood_guard goggles_guard", "snowboard_guard"),
     "summer_man": ("man", "jacket_short_sunset trousers_short_flowers goggles_sunglasses", "snowboard_surf"),
     "summer_woman": ("woman", "jacket_short_sunset trousers_short_flowers goggles_sunglasses hair_ponytail", "snowboard_surf"),
     "under_man": ("man", "", "snowboard"),
@@ -66,7 +66,7 @@ def dress(look, x, pose):
     for part in parts:
         part.data.materials.clear()
         part.data.materials.append(material("skin_" + who))
-    for part in parts:  # what Outfit.cs has to do too: a short piece leaves the second part of its slot bare
+    for part in parts:  # as Outfit.cs does it: a short piece leaves the second part of its slot bare
         slot, _, bare = part.name.split(".")[0].partition("_")
         part.hide_render = any(name.split("_")[0] == slot and not (bare and name.split("_")[1] == "short") for name in names.split())
     for name in names.split():

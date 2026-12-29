@@ -20,7 +20,7 @@ CELLS = {
     "hat_helmet": (1536, 1024, 512), "hat_beanie": (1024, 512, 512), "snowboard": (1536, 512, 512),
     "gloves_orange": (1024, 256, 256), "gloves_yellow": (1280, 256, 256), "goggles_wide": (1024, 0, 256), "hair_ponytail": (1280, 0, 256),
     # The second picture, cloth2.png. Free in it: 256 at (256, 1536), 512 x 256 at (0, 1792); 256 at (1536, 768) and (1792, 768).
-    "jacket_guard": (0, 0, 1024), "hat_guard": (1024, 0, 512), "trousers_guard": (1536, 0, 512), "boots_guard": (1024, 512, 512),
+    "jacket_guard": (0, 0, 1024), "hat_hood_guard": (1024, 0, 512), "trousers_guard": (1536, 0, 512), "boots_guard": (1024, 512, 512),
     "gloves_guard": (1536, 512, 256), "goggles_guard": (1792, 512, 256), "snowboard_guard": (0, 1024, 512),
     "jacket_short_sunset": (1024, 1024, 1024), "trousers_short_flowers": (512, 1024, 512), "goggles_sunglasses": (0, 1536, 256),
     "snowboard_surf": (512, 1536, 512),
