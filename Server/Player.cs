@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using Game.Core;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 
 namespace Server;
@@ -10,6 +12,10 @@ public sealed class Player
     public required string FirebaseUid { get; init; }
     public required string Name { get; set; }
     public DateTime Created { get; init; }
+    /// <summary>The entries of the app's quest progress: done challenges, and finished or skipped tutorials with a minus before the id.</summary>
+    public string[] Quests { get; init; } = [];
+    /// <summary>The player whose login this one's device changed to. Nobody can sign in as this one any more; deleting the other deletes this one too.</summary>
+    public int? ReplacedById { get; init; }
 }
 
 /// <summary>What the app gets to see of a player.</summary>
@@ -17,11 +23,20 @@ public sealed record PlayerView(string Name, int Tag);
 
 public sealed record NameRequest(string? Name);
 
+/// <summary>Quest progress, in both directions.</summary>
+public sealed record QuestsView(string?[]? Quests);
+
 public static class PlayerEndpoints
 {
+    /// <summary>The scheme that checks the token of a player who is to be replaced, and the header it comes in.</summary>
+    public const string Replaced = "Replaced-Player";
+
+    /// <summary>Every entry that <see cref="QuestProgress"/> can save.</summary>
+    private static readonly string[] KnownQuests = [.. Quests.All.SelectMany(q => q.Challenges.Select(c => c.Id).Append("-" + q.Id))];
+
     public static void MapPlayer(this IEndpointRouteBuilder v1)
     {
-        // Both create the player if needed, so the app can call them in any order and repeat them.
+        // All but the last create the player if needed, so the app can call them in any order and repeat them.
         v1.MapPut("/player", async (ClaimsPrincipal user, ServerDb db) => View(await db.PlayerFor(user)));
 
         v1.MapPut("/player/name", async (NameRequest request, ClaimsPrincipal user, ServerDb db) =>
@@ -34,7 +49,47 @@ public static class PlayerEndpoints
             await db.SaveChangesAsync();
             return Results.Ok(View(player));
         });
+
+        // Adds to what is stored and answers with all of it. Nothing is ever taken away, so devices can send in any order.
+        v1.MapPut("/player/quests", async (QuestsView request, ClaimsPrincipal user, ServerDb db) =>
+        {
+            // Only what this server knows, which also limits what a player can store. An app that is ahead keeps the rest and sends it again.
+            var sent = KnownQuests.Intersect(request.Quests ?? []).ToArray();
+            var player = await db.PlayerFor(user);
+            // One statement, so that two devices at the same time do not lose an entry.
+            var all = await db.Database.SqlQuery<string[]>($"""
+                UPDATE "Players" SET "Quests" = "Quests" || ARRAY(SELECT unnest({sent}) EXCEPT SELECT unnest("Quests"))
+                WHERE "Id" = {player.Id} RETURNING "Quests" AS "Value"
+                """).ToListAsync();
+            return new QuestsView(all.Single());
+        });
+
+        // A device changes from its own anonymous player to the login's. It has to prove that it is both.
+        v1.MapPut("/player/replaced", async (HttpContext http, ClaimsPrincipal user, ServerDb db) =>
+        {
+            var replaced = (await http.AuthenticateAsync(Replaced)).Principal;
+            // Never a player with a login: somebody could still sign in as that one. It also rules out that two replace each other.
+            if (replaced is null || !IsAnonymous(replaced) || IsAnonymous(user))
+                return Results.Problem("Only a login can replace a player, and only an anonymous one.", statusCode: StatusCodes.Status400BadRequest);
+
+            var player = await db.PlayerFor(user);
+            var uid = replaced.FindFirstValue("sub");
+            await db.Players.Where(p => p.FirebaseUid == uid && p.Id != player.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(p => p.ReplacedById, player.Id));
+            return Results.Ok(View(player));
+        });
+
+        // The database deletes the player's runs and tickets with them, and the players they replaced with theirs.
+        v1.MapDelete("/player", async (ClaimsPrincipal user, ServerDb db) =>
+        {
+            var uid = user.FindFirstValue("sub");
+            await db.Players.Where(p => p.FirebaseUid == uid).ExecuteDeleteAsync();
+            return Results.NoContent();
+        });
     }
+
+    /// <summary>Firebase marks the tokens of an account without a login.</summary>
+    private static bool IsAnonymous(ClaimsPrincipal user) => user.FindFirstValue("provider_id") == "anonymous";
 
     /// <summary>The player behind a checked token. A new one gets a generated name, which stays if they decline to choose one.</summary>
     public static async Task<Player> PlayerFor(this ServerDb db, ClaimsPrincipal user)

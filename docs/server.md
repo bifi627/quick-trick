@@ -7,11 +7,20 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 | `GET /health` | no | `{"rulesVersion":2}`, the `GameConfig.RulesVersion` it was built with |
 | `PUT /v1/player` | yes | `{"name":"Rider-4821","tag":1000}`; creates the player on their first request |
 | `PUT /v1/player/name` with `{"name":"..."}` | yes | the same with the new name, or 400 with what is wrong as a code and its numbers: `{"code":"name-length","numbers":[2,16]}`, `name-characters` or `name-no-letter` with no numbers. The app has the sentence for each code in its languages, and a general one for a code it does not know |
+| `PUT /v1/player/quests` with `{"quests":["steer","-tutorial"]}` | yes | the same shape with everything stored for this player, the sent entries included |
+| `PUT /v1/player/replaced` with the old player's token in the header `Replaced-Player` | yes, of the login | the login's player as above, or 400 if it is not a login that replaces an anonymous player, or if the old token is expired or bad |
+| `DELETE /v1/player` | yes | 204, also if there is no such player (any more) |
 | `POST /v1/tickets` with `{"board":"endless"}` or `"test"` | yes | `{"ticketId":"...","board":"endless","mode":"endless","challengeId":"","seed":123,"rulesVersion":2}` |
 | `PUT /v1/runs/<run id>` with `{"board":"...","version":"...","platform":"...","replay":"<base64>"}` | yes | `{"score":4711,"ranked":true}`: the server's score |
 | `GET /v1/boards/endless` or `/test` | yes | `{"me":{"place":62,"run":"<run id>"},"rows":[{"place":1,"name":"Dennis","tag":1000,"score":4711}, ...]}`; `me` is null without a ranked run |
 
 **Players.** The app signs in with Firebase Authentication, anonymously, and sends the ID token as `Authorization: Bearer`. The server checks signature, issuer, audience and expiry with ASP.NET's JWT bearer handling, which fetches Google's keys itself, and answers 401 otherwise. It keeps one row per Firebase uid. A new player has a generated name, so declining the name prompt needs no request. The tag shown after a name ("Dennis #1000") is the row's id: unique, never changes, starts at 1000. Names are not unique; their rules (2 to 16 letters, digits, spaces and `- _ .`) are in `PlayerName`. There is no word filter for now (decided on 23 December 2026: a simple word list refuses harmless names and is easy to get around). Endpoints for the app go into the `/v1` group in `Program.cs`, which demands a token, and get the player with `db.PlayerFor(user)`.
+
+**Accounts** (#120). A player can link a Google or email login to their anonymous Firebase account. The uid stays the same, so the server notices nothing and needs no link endpoint.
+
+- **Quest progress** is a set of entries as `QuestProgress` saves them. The server only ever adds to it, so devices can send in any order and at the same time. It leaves out entries it does not know, so an app that is ahead of the server must keep its own and send them again. It believes what it is sent: quest runs are not uploaded.
+- **Replaced players.** A device with progress of its own that signs in to an existing save changes to that save's player. Its old player stays on the board with their runs (decided on 29 December 2026), and `ReplacedById` notes which player took over. The app has to send both tokens, before it forgets the old one, and fetches a fresh old token for it: one from before a login was linked still says anonymous for up to an hour. Only an anonymous player can be replaced (the token's claim `provider_id`), because nobody can sign in as them afterwards.
+- **Deletion** removes the player, the players they replaced, and the runs and tickets of all of them; the database does that through its foreign keys. The Firebase account is not the server's: the app deletes it afterwards. If it did so first, a failed request here could not be repeated.
 
 **Tickets.** A run is ranked only if the server gave out its seed first. A ticket belongs to one player and one board, is good for one run and for 24 hours. The app must not use one whose `rulesVersion` is not its own. Board `test` is for the editor and the test build, `endless` for the version from Play; the server treats both alike.
 
@@ -58,7 +67,7 @@ The game's release workflow has no part in this, and Railway's "Wait for CI" sta
 
 On its very first start the log shows an error about the missing table `__EFMigrationsHistory`, and on every start `Cannot load library libgssapi_krb5.so.2` (Kerberos sign-in, which we do not use). Both are harmless.
 
-## Removing a name or a score
+## Removing a name, a score or a player
 
 Open a connection: in Railway, service `Postgres`, Variables, copy `DATABASE_PUBLIC_URL` (it contains the password), then
 
@@ -66,7 +75,7 @@ Open a connection: in Railway, service `Postgres`, Variables, copy `DATABASE_PUB
 docker run --rm -it postgres:18-alpine psql "<DATABASE_PUBLIC_URL>"
 ```
 
-The number after a name on the board is the player's id. Both changes show the next time somebody opens the board.
+The number after a name on the board is the player's id. All changes show the next time somebody opens the board.
 
 - **A name**, here of player #1000. They can choose a new one in the app.
 
@@ -79,6 +88,13 @@ The number after a name on the board is the player's id. Both changes show the n
   ```sql
   SELECT "Id", "Score", "ReceivedAt" FROM "Runs" WHERE "PlayerId" = 1000 AND "Board" = 'endless' AND "Ranked" ORDER BY "Score" DESC LIMIT 10;
   UPDATE "Runs" SET "Ranked" = false WHERE "Id" = '<Id from the first statement>';
+  ```
+
+- **A player**, with their runs and the players they replaced, for somebody who asks for it and cannot do it in the app. Look at who that is first; there is no way back. Then delete the accounts of all listed uids in the Firebase console (Authentication, Users).
+
+  ```sql
+  SELECT "Id", "Name", "FirebaseUid", "ReplacedById" FROM "Players" WHERE 1000 IN ("Id", "ReplacedById");
+  DELETE FROM "Players" WHERE "Id" = 1000;
   ```
 
 ## Railway setup
@@ -118,7 +134,7 @@ The settings live in Railway's dashboard, because `railway.json` is not availabl
 Only for sign-in; the free Spark plan is enough. Checked against Firebase's documentation on 2026-12-23.
 
 1. **Project.** console.firebase.google.com, "Create a project", Google Analytics off. Ours has the id `quick-trick-75327`.
-2. **Anonymous sign-in.** Security, Authentication, "Get started", tab "Sign-in method", Anonymous, Enable, Save.
+2. **Sign-in methods.** Security, Authentication, "Get started", tab "Sign-in method": enable Anonymous, Google and Email/Password, and save each. Leave "Email link" off: the free plan sends 5 such emails a day.
 3. **API key.** Project settings, General, "Your apps", `</>`, register a web app. `apiKey` goes into the app. It is not a secret: it only names the project.
 4. **Restrict the key.** console.cloud.google.com/apis/credentials, the same project, "Browser key (auto created by Firebase)". Application restrictions: None, because the app's web requests carry nothing Google could check. API restrictions: "Restrict key", only `Identity Toolkit API` and `Token Service API`.
 

@@ -53,6 +53,8 @@ public partial class ServerTests
         .ConfigureLogging(logging => logging.AddProvider(_log))
         // Instead of downloading Google's keys. Everything else about the token check is the server's own.
         .ConfigureTestServices(services => services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
+            options => options.Configuration = new OpenIdConnectConfiguration { SigningKeys = { _googleKey } })
+            .Configure<JwtBearerOptions>(PlayerEndpoints.Replaced,
             options => options.Configuration = new OpenIdConnectConfiguration { SigningKeys = { _googleKey } })));
 
     [OneTimeTearDown]
@@ -104,6 +106,10 @@ public partial class ServerTests
 
         (await Client(token).PutAsync("/v1/player", null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await Client(token).PutAsJsonAsync("/v1/player/name", new { name = "Dennis" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Client(token).PutAsJsonAsync("/v1/player/quests", new { quests = new[] { "steer" } })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Replace(Client(token), Token("replaced by nobody", anonymous: true))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Replace(Client(Token("main save")), token)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client(token).DeleteAsync("/v1/player")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await Client(token).PostAsJsonAsync("/v1/tickets", new { board = "test" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await Client(token).PutAsJsonAsync($"/v1/runs/{Guid.NewGuid()}", new { board = "test" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await Client(token).GetAsync("/v1/boards/test")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -117,7 +123,7 @@ public partial class ServerTests
         client.DefaultRequestHeaders.Add("Origin", origin);
         var ask = new HttpRequestMessage(HttpMethod.Options, "/v1/player");
         ask.Headers.Add("Access-Control-Request-Method", "PUT");
-        ask.Headers.Add("Access-Control-Request-Headers", "authorization,content-type");
+        ask.Headers.Add("Access-Control-Request-Headers", "authorization,content-type,replaced-player");
         var preflight = await client.SendAsync(ask);
         var refused = await client.PutAsync("/v1/player", null); // the game must see a 401 to fetch a new token
 
@@ -125,8 +131,8 @@ public partial class ServerTests
         foreach (var answer in new[] { preflight, refused })
             (answer.Headers.TryGetValues("Access-Control-Allow-Origin", out var origins) ? origins : []).Should().Equal(allowed ? [origin] : []);
         if (!allowed) return;
-        preflight.Headers.GetValues("Access-Control-Allow-Methods").Single().Should().Contain("PUT");
-        preflight.Headers.GetValues("Access-Control-Allow-Headers").Single().Should().ContainAll("Authorization", "Content-Type");
+        preflight.Headers.GetValues("Access-Control-Allow-Methods").Single().Should().ContainAll("PUT", "DELETE");
+        preflight.Headers.GetValues("Access-Control-Allow-Headers").Single().Should().ContainAll("Authorization", "Content-Type", "Replaced-Player");
     }
 
     [Test]
@@ -188,9 +194,11 @@ public partial class ServerTests
     }
 
     /// <summary>A token as Firebase makes them, unless told otherwise.</summary>
-    private string Token(string uid = "somebody", string issuer = Issuer, string audience = Project, DateTime? expires = null, SecurityKey? key = null, bool signed = true)
+    private string Token(string uid = "somebody", string issuer = Issuer, string audience = Project, DateTime? expires = null, SecurityKey? key = null, bool signed = true, bool anonymous = false)
     {
         var end = expires ?? DateTime.UtcNow.AddHours(1);
+        var claims = new Dictionary<string, object> { ["sub"] = uid };
+        if (anonymous) claims["provider_id"] = "anonymous"; // seen in a real token on 29 December 2026; one with a login has no such claim
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
@@ -198,7 +206,7 @@ public partial class ServerTests
             IssuedAt = end.AddHours(-1),
             NotBefore = end.AddHours(-1),
             Expires = end,
-            Claims = new Dictionary<string, object> { ["sub"] = uid },
+            Claims = claims,
             SigningCredentials = signed ? new SigningCredentials(key ?? _googleKey, SecurityAlgorithms.RsaSha256) : null,
         });
     }

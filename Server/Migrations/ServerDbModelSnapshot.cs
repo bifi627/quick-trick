@@ -46,10 +46,21 @@ namespace Server.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.PrimitiveCollection<string[]>("Quests")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'");
+
+                    b.Property<int?>("ReplacedById")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("FirebaseUid")
                         .IsUnique();
+
+                    b.HasIndex("ReplacedById");
 
                     b.ToTable("Players");
                 });
@@ -237,6 +248,14 @@ namespace Server.Migrations
                     b.HasIndex("PlayerId");
 
                     b.ToTable("Tickets");
+                });
+
+            modelBuilder.Entity("Server.Player", b =>
+                {
+                    b.HasOne("Server.Player", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacedById")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("Server.Run", b =>
