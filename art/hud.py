@@ -170,6 +170,11 @@ def logo(e): return ''.join(f'<text x="{x}" y="{y}" {e if e else f'fill="{c}"'}>
 svg('Logo', 820, 460, f'<style>@font-face{{font-family:R;src:url(data:font/ttf;base64,{font})}}</style><g transform="rotate(-4 410 230)" font-family="R" font-size="186" text-anchor="middle">'
     + ''.join(at(0, y, logo(f'fill="{FRAME}" stroke="{FRAME}" stroke-width="40" stroke-linejoin="round"')) for y in (14, 0)) + logo('') + '</g>')
 
+# ---------------------------------------------------------------- the HUD again: last, so that the pictures above stay the same to the pixel
+# where the steering zone ends: a peg from beyond the left edge. Its tip is at half the height, which Hud.uss puts on the end of the zone.
+s = poly([(-8, 21), (74, 20), (100, 39), (75, 58), (-8, 57)]); svg('Peg', 84, 62, f'<g transform="scale({62/78})">' + board(s, 106, 78, WOOD, WI, 14, 4, step=10) + nail(78, 41, 3.5)
+    + snow(smooth([(-8, 28), (-8, 11), (12, 5), (32, 9), (54, 5), (72, 10), (84, 22), (80, 30), (70, 26), (60, 27), (52, 35), (43, 35), (35, 27), (22, 28), (12, 34), (2, 30)]), drop=3) + '</g>')
+
 # ---------------------------------------------------------------- all on one page, which is then cut
 page, y = '<style>body{margin:0;background:transparent}svg{position:absolute;left:0}</style>', 0
 places = {}

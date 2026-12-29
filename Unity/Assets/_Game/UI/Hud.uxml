@@ -31,7 +31,7 @@
         </ui:VisualElement>
         <ui:VisualElement name="steer-line" picking-mode="Ignore">
             <ui:VisualElement class="steer-mark" picking-mode="Ignore" />
-            <ui:VisualElement class="steer-mark" picking-mode="Ignore" />
+            <ui:VisualElement class="steer-mark right" picking-mode="Ignore" />
         </ui:VisualElement>
     </ui:VisualElement>
     <ui:VisualElement name="over" picking-mode="Ignore">

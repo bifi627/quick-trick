@@ -22,7 +22,7 @@ public sealed class Hud : MonoBehaviour
     public event Action<GameEvent> Paid;
 
     private Label score, multiplier, promptLine, lineBonus;
-    private VisualElement hearts, goals, goalRows, prompt, finger, combo, coin, boost;
+    private VisualElement hearts, goals, goalRows, prompt, finger, combo, coin, boost, steerLine;
     private Sign sign;
     private Simulation shownRun;
     private float bonusLeft;
@@ -52,7 +52,8 @@ public sealed class Hud : MonoBehaviour
         prompt = root.Q("prompt");
         promptLine = root.Q<Label>("prompt-line");
         finger = root.Q("finger");
-        root.Q("steer-line").style.bottom = Length.Percent(runner.SteerZone * 100f);
+        steerLine = root.Q("steer-line");
+        steerLine.style.bottom = Length.Percent(runner.SteerZone * 100f);
         shownRun = null;
     }
 
@@ -80,6 +81,7 @@ public sealed class Hud : MonoBehaviour
         goals.EnableInClassList("met", allMet && runner.Challenge != null && !double.IsInfinity(runner.Challenge.Rules.FinishAt));
         goals.EnableInClassList("hide", runner.Challenge == null);
         ShowPrompt();
+        steerLine.EnableInClassList("steering", runner.Steering);
 
         foreach (GameEvent e in sim.Events) Show(e);
         ShowCombo(sim);

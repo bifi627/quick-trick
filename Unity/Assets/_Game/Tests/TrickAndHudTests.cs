@@ -52,6 +52,7 @@ public sealed class TrickAndHudTests
         {
             InputSettings copy = InputSystem.settings;
             InputSystem.settings = savedSettings;
+            savedSettings = null; // or the clean-up of a test that swaps nothing destroys them
             Object.Destroy(copy);
         }
     }
@@ -59,17 +60,7 @@ public sealed class TrickAndHudTests
     [UnityTest]
     public IEnumerator A_swipe_held_through_takeoff_does_a_trick_the_hud_shows_and_the_end_screen_saves_the_run_and_restarts()
     {
-        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
-        Time.captureDeltaTime = 1f / 60f;
-        // The virtual touchscreen is a pointer, and by default pointer input reaches the game only while the Game view
-        // has focus, so the test failed whenever the editor's focus was elsewhere. A copy of the settings, as Unity's own
-        // InputTestFixture does, so the project's settings asset is never changed.
-        savedSettings = InputSystem.settings;
-        InputSettings settings = Object.Instantiate(savedSettings);
-        settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-        settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-        InputSystem.settings = settings;
-        screen = InputSystem.AddDevice<Touchscreen>();
+        yield return LoadWithFinger();
         var runner = Object.FindAnyObjectByType<GameRunner>();
         runner.StartRun(); // instead of PLAY
         Transform body = GameObject.Find("Rider").transform.Find("Body");
@@ -167,6 +158,45 @@ public sealed class TrickAndHudTests
         Assert.That(runner.Sim, Is.Not.SameAs(ended), "the tap started a new run");
         yield return null;
         Assert.That(ui.Q("over").ClassListContains("show"), Is.False);
+    }
+
+    [UnityTest]
+    public IEnumerator The_pegs_at_the_end_of_the_steering_zone_fade_only_while_a_finger_steers()
+    {
+        yield return LoadWithFinger();
+        Object.FindAnyObjectByType<GameRunner>().StartRun(new FixedTrack());
+        VisualElement[] pegs = Object.FindAnyObjectByType<UIDocument>().rootVisualElement.Query(className: "steer-mark").ToList().ToArray();
+        Assert.That(pegs, Has.Length.EqualTo(2));
+        IEnumerator BothAre(float opacity, string why)
+        {
+            yield return new WaitForSecondsRealtime(0.6f); // the fade is over
+            foreach (VisualElement peg in pegs) Assert.That(peg.resolvedStyle.opacity, Is.EqualTo(opacity).Within(0.01f), why);
+        }
+        yield return BothAre(1f, "no finger is down");
+
+        Touch(TouchPhase.Began, new Vector2(Screen.width * 0.5f, Screen.height * 0.6f));
+        yield return BothAre(1f, "a finger above the zone");
+        var thumb = new Vector2(Screen.width * 0.5f, Screen.height * 0.1f);
+        Touch(TouchPhase.Began, thumb, 2);
+        yield return BothAre(0.3f, "a finger steers");
+        Touch(TouchPhase.Ended, thumb, 2);
+        yield return BothAre(1f, "it has lifted, the other one is still down");
+    }
+
+    /// <summary>The real scene with a virtual touchscreen, at a fixed frame rate.</summary>
+    private IEnumerator LoadWithFinger()
+    {
+        yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
+        Time.captureDeltaTime = 1f / 60f;
+        // The virtual touchscreen is a pointer, and by default pointer input reaches the game only while the Game view
+        // has focus, so the test failed whenever the editor's focus was elsewhere. A copy of the settings, as Unity's own
+        // InputTestFixture does, so the project's settings asset is never changed.
+        savedSettings = InputSystem.settings;
+        InputSettings settings = Object.Instantiate(savedSettings);
+        settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        InputSystem.settings = settings;
+        screen = InputSystem.AddDevice<Touchscreen>();
     }
 
     /// <summary>

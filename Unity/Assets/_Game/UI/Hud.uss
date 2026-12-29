@@ -67,8 +67,10 @@ Label, Button, TextField { color: white; -unity-font-definition: url("Wood/Rubik
 #goals.met #finish { display: flex; }
 #goals.met #goal-rows { display: none; }
 /* Hud sets how high it is. */
-#steer-line { position: absolute; left: 0; right: 0; height: 16px; translate: 0 50%; flex-direction: row; justify-content: space-between; }
-.steer-mark { width: 72px; background-color: rgb(20, 28, 42); border-width: 3px; border-color: white; } /* two colours: shows on snow and beside it */
+#steer-line { position: absolute; left: 0; right: 0; height: 62px; translate: 0 50%; flex-direction: row; justify-content: space-between; }
+.steer-mark { width: 84px; background-image: url("Wood/Peg.png"); transition: opacity 0.3s; } /* the tip is at half its height: on the end of the zone */
+.steer-mark.right { scale: -1 1; }
+#steer-line.steering .steer-mark { opacity: 0.3; }
 
 /* Covers the steering zone, or for a swipe everything above it; Hud sets height and place. Touches go to GameRunner, which waits for the input. */
 #prompt { display: none; position: absolute; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; background-color: rgba(20, 28, 42, 0.6); }
