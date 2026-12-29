@@ -7,6 +7,7 @@ mergeInto(LibraryManager.library, {
     let token = "", closedByPlayer = 1;
     dialog.style.cssText = "border: 0; border-radius: 12px; padding: 8px 24px 32px; background: #fff; color-scheme: light";
     dialog.innerHTML = '<form method="dialog" style="text-align: right; margin-right: -16px"><button aria-label="Close" style="width: 44px; height: 44px; border: 0; background: none; color: #0b1c3a; font-size: 24px">&times;</button></form><div style="display: flex; justify-content: center; min-width: 200px; min-height: 44px"></div>';
+    dialog.onkeydown = event => { event.stopPropagation(); if (event.key === "Enter") dialog.close(); }; // Unity listens to the whole page and swallows Tab, and Enter on the X
     dialog.onclose = () => { // by the button, the back key or the code below
       dialog.remove();
       const answer = stringToNewUTF8(token);
