@@ -4,6 +4,7 @@
 #   tools/unity.sh close              closes it; refuses if something in it is not saved
 #   tools/unity.sh test               imports changes, then runs all Play Mode tests except those marked [Explicit]
 #   tools/unity.sh test MenuTests TextTests   only the tests with one of these words in their name, one run per word
+#   tools/unity.sh skins              makes the riders of the art test those in art/skins.json, and saves its scene
 # Ends with an error if the scripts do not compile, a test fails, or a word matches no test.
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.." || exit 1
@@ -61,6 +62,11 @@ run() {
 case "$1" in
   open) open ;;
   close) ask editor quit ;;
+  skins)
+    open && import || exit 1
+    said=$(ask script eval --code 'Skins.PutIntoArtTest(); return "in the art test";')
+    echo "$said" | cut -c1-600
+    echo "$said" | grep -q '^in the art test' ;;
   test)
     shift
     open && import || exit 1
@@ -68,5 +74,5 @@ case "$1" in
     [ $# -gt 0 ] || set -- ""
     for word; do run "$word" || failed=1; done
     exit $failed ;;
-  *) sed -n '2,7p' "$0"; exit 1 ;;
+  *) sed -n '2,8p' "$0"; exit 1 ;;
 esac

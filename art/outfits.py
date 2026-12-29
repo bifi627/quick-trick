@@ -953,6 +953,7 @@ def export(name, skeleton, parts):
 
 
 if __name__ == "__main__":
+    WANTED = sys.argv[sys.argv.index("--") + 2:]  # names of pieces and boards, or "body" for both bodies: only these are made, for a draft. Their picture lacks all the others
     os.makedirs(os.path.join(OUT, "riders"), exist_ok=True)
     steady_files()
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -967,19 +968,22 @@ if __name__ == "__main__":
         bone.matrix_basis.identity()  # the file has a pose in it, and SkeletonRider starts from the shape the clothes are made for
     bodies = {"man": man, "woman": woman}
     normals = {name: shorts(mesh.data) for name, mesh in bodies.items()}
-    skins(bodies)
-    for name, mesh in bodies.items():
+    if not WANTED or "body" in WANTED:
+        skins(bodies)
+    for name, mesh in bodies.items() if not WANTED or "body" in WANTED else ():
         export("body_" + name, skeleton, body(name, mesh, normals[name], bpy.data.materials.new("Skin")))
         bpy.data.materials.remove(bpy.data.materials["Skin"])
-    cloth = bpy.data.materials.new("Cloth")
-    clothes, board = pieces(cloth), props.snowboard(cloth)
-    bake(clothes + [board], cloth)
-    second = bpy.data.materials.new("Cloth2")
-    more = second_pieces(second)
-    guard_board = props.snowboard(second, "snowboard_guard", "pink", "black", "white", "pink", sign="white")
-    surf = surfboard(second)
-    bake(more + [guard_board, surf], second)
-    for piece in clothes + more:
-        export(piece.name, skeleton, [piece])
-    for made in (board, guard_board, surf):
-        props.export(made)
+    cloth, second = bpy.data.materials.new("Cloth"), bpy.data.materials.new("Cloth2")
+    first = pieces(cloth) + [props.snowboard(cloth)]
+    more = second_pieces(second) + [props.snowboard(second, "snowboard_guard", "pink", "black", "white", "pink", sign="white"), surfboard(second)]
+    unknown = set(WANTED) - {"body"} - {made.name for made in first + more}
+    assert not unknown, f"no such piece: {unknown}"
+    for made, material in ((first, cloth), (more, second)):
+        made = [one for one in made if not WANTED or one.name in WANTED]
+        if made:
+            bake(made, material)
+        for one in made:
+            if one.name.startswith("snowboard"):
+                props.export(one)
+            else:
+                export(one.name, skeleton, [one])

@@ -1,19 +1,50 @@
 #!/usr/bin/env bash
-# Builds the props and the riders into art/out (ignored by git): FBX files, textures, preview pictures, props.blend.
-# Then copies what Unity needs into Unity/Assets/_Game/Models, which is committed: CI has no Blender.
+# Builds the models in Blender and copies what Unity needs into Unity/Assets/_Game/Models, which is committed: CI has no Blender.
+#   art/build.sh                      everything: props, snow, riders and what is far away
+#   art/build.sh riders               only the riders, their clothes and the boards
+#   art/build.sh draft PIECE...       only these pieces or boards ("body": both bodies), into art/out/draft. Never goes into Unity
+#   art/build.sh preview [SKIN...]    pictures in art/out/preview of up to four skins of art/skins.json, with the drafts there are
+# art/out is ignored by git: FBX files, textures, pictures, props.blend.
 set -euo pipefail
 cd "$(dirname "$0")"
 out="$(pwd -W 2>/dev/null || pwd)/out"
+models=../Unity/Assets/_Game/Models
 # A fixed hash seed, because the FBX exporter makes its ids from Python's hashes: an unchanged model stays an unchanged file.
 build() {
   PYTHONHASHSEED=0 "${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.3/blender.exe}" --background --factory-startup --python-use-system-env \
-    --python-exit-code 1 --python "$1" -- "$out"
+    --python-exit-code 1 --python "$1" -- "${@:2}"
 }
-rm -f out/riders/* # or a piece that has a new name would come back under the old one
-build props.py
-build snow.py
-build outfits.py
-build far.py
-mkdir -p ../Unity/Assets/_Game/Models/Riders
-cp out/*.fbx out/palette.png out/snow_*.png ../Unity/Assets/_Game/Models/
-cp out/riders/*.fbx out/riders/*.png ../Unity/Assets/_Game/Models/Riders/
+riders() {
+  rm -rf out/draft out/riders out/snowboard*.fbx # or a piece that has a new name would come back under the old one, and a draft hide the real one
+  build outfits.py "$out"
+  mkdir -p $models/Riders
+  cp out/snowboard*.fbx $models/
+  cp out/riders/*.fbx out/riders/*.png $models/Riders/
+}
+case "${1:-all}" in
+  all)
+    build props.py "$out"
+    build snow.py "$out"
+    build far.py "$out"
+    riders
+    cp out/*.fbx out/palette.png out/snow_*.png $models/ ;;
+  riders) riders ;;
+  draft)
+    shift
+    [ $# -gt 0 ] || { echo "Which pieces?"; exit 1; }
+    mkdir -p out/draft
+    declare -A jobs
+    for piece; do # each with a folder and a picture of its own, so a new draft of one leaves the others alone
+      build outfits.py "$out/draft/$piece" "$piece" > "out/draft/$piece.log" 2>&1 & jobs[$piece]=$!
+    done
+    failed=0
+    for piece; do
+      wait "${jobs[$piece]}" || { failed=1; echo "== $piece failed"; grep -E "Error|line [0-9]" "out/draft/$piece.log" || tail -8 "out/draft/$piece.log"; }
+    done
+    exit $failed ;;
+  preview)
+    shift
+    mkdir -p out/preview
+    build preview_riders.py "$out/preview" "$@" ;;
+  *) sed -n '3,6p' "$(basename "$0")"; exit 1 ;;
+esac
