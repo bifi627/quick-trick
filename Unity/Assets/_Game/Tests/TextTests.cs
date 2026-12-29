@@ -214,7 +214,7 @@ public sealed class TextTests
             yield return Fits(key);
         }
         settings.enabled = true;
-        GoogleLogin.Ask = () => System.Threading.Tasks.Task.FromResult(""); // with the button that only the phone has
+        GoogleLogin.Ask = () => System.Threading.Tasks.Task.FromResult(""); // with the button that the editor does not have
         yield return Press("settings-login");
         GoogleLogin.Ask = null;
         yield return Fits("login");
