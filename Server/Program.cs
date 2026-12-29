@@ -34,9 +34,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddAuthorization();
 
-// Browsers let the web version read our answers only if we allow its address. Apps do not ask.
-var webOrigin = builder.Configuration["WebOrigin"] ?? "https://play.quicktrick.bifigames.dev";
-builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.WithOrigins(webOrigin)
+// Browsers let the web version and the page to delete an account read our answers only if we allow their addresses. Apps do not ask.
+string[] webOrigins = builder.Configuration["WebOrigin"] is { } own ? [own] : ["https://play.quicktrick.bifigames.dev", "https://account.quicktrick.bifigames.dev"];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.WithOrigins(webOrigins)
     .WithMethods("GET", "POST", "PUT", "DELETE").WithHeaders("Authorization", "Content-Type", PlayerEndpoints.Replaced).SetPreflightMaxAge(TimeSpan.FromHours(2))));
 
 var limits = builder.Configuration.GetSection("Runs").Get<RunLimits>() ?? new RunLimits();
@@ -44,6 +44,7 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 
 builder.Services.AddSingleton(limits);
 builder.Services.AddSingleton<ReplaySlots>();
 builder.Services.AddPerPlayerLimit(limits);
+builder.Services.AddMemoryCache();
 
 var app = builder.Build();
 
@@ -59,7 +60,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
-var v1 = app.MapGroup("/v1").RequireAuthorization();
+var v1 = app.MapGroup("/v1").RequireAuthorization().AddEndpointFilter(PlayerEndpoints.RefuseDeleted);
 v1.MapPlayer();
 v1.MapTickets();
 v1.MapRuns();

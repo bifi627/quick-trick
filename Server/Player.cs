@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Game.Core;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Server;
 
@@ -14,7 +15,7 @@ public sealed class Player
     public DateTime Created { get; init; }
     /// <summary>The entries of the app's quest progress: done challenges, and finished or skipped tutorials with a minus before the id.</summary>
     public string[] Quests { get; init; } = [];
-    /// <summary>The player whose login this one's device changed to. Nobody can sign in as this one any more; deleting the other deletes this one too.</summary>
+    /// <summary>The player whose login this one's device changed to. Deleting the other deletes this one too. Null again if this one still asks for something.</summary>
     public int? ReplacedById { get; init; }
 }
 
@@ -80,13 +81,29 @@ public static class PlayerEndpoints
         });
 
         // The database deletes the player's runs and tickets with them, and the players they replaced with theirs.
-        v1.MapDelete("/player", async (ClaimsPrincipal user, ServerDb db) =>
+        v1.MapDelete("/player", async (ClaimsPrincipal user, ServerDb db, IMemoryCache cache) =>
         {
             var uid = user.FindFirstValue("sub");
+            cache.Set(DeletedKey(uid), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), TimeSpan.FromHours(2));
             await db.Players.Where(p => p.FirebaseUid == uid).ExecuteDeleteAsync();
             return Results.NoContent();
         });
     }
+
+    /// <summary>
+    /// Refuses a token from before its player was deleted. It is good for up to an hour more, and another device that is still running would create the
+    /// player again. After a new login the account may be used, in case only our half of the deletion worked.
+    /// </summary>
+    // ponytail: in memory, so a restart within that hour forgets it. A table, if that ever matters.
+    public static async ValueTask<object?> RefuseDeleted(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        var (http, user) = (context.HttpContext, context.HttpContext.User);
+        var deleted = http.RequestServices.GetRequiredService<IMemoryCache>().TryGetValue(DeletedKey(user.FindFirstValue("sub")), out long at);
+        _ = long.TryParse(user.FindFirstValue("auth_time"), out var login); // when they signed in, also in a token that was renewed since
+        return deleted && login <= at && !HttpMethods.IsDelete(http.Request.Method) ? Results.Unauthorized() : await next(context);
+    }
+
+    private static object DeletedKey(string? uid) => (nameof(RefuseDeleted), uid);
 
     /// <summary>Firebase marks the tokens of an account without a login.</summary>
     private static bool IsAnonymous(ClaimsPrincipal user) => user.FindFirstValue("provider_id") == "anonymous";
@@ -95,7 +112,13 @@ public static class PlayerEndpoints
     public static async Task<Player> PlayerFor(this ServerDb db, ClaimsPrincipal user)
     {
         var uid = user.FindFirstValue("sub")!;
-        if (await db.Players.SingleOrDefaultAsync(p => p.FirebaseUid == uid) is { } known) return known;
+        if (await db.Players.SingleOrDefaultAsync(p => p.FirebaseUid == uid) is { } known)
+        {
+            // The device never got our answer and is still this player, so deleting the other must not take this one along.
+            if (known.ReplacedById is not null)
+                await db.Players.Where(p => p.Id == known.Id).ExecuteUpdateAsync(set => set.SetProperty(p => p.ReplacedById, (int?)null));
+            return known;
+        }
 
         // Two first requests can arrive together: the database keeps one of them.
         await db.Database.ExecuteSqlAsync(

@@ -77,7 +77,6 @@ public partial class ServerTests
 
         (await Left()).Should().Equal((0, 0, 0), (0, 0, 0), (0, 0, 0), (1, 1, 2));
         (await main.DeleteAsync("/v1/player")).StatusCode.Should().Be(HttpStatusCode.NoContent, "the app may repeat it");
-        (await Put(main, "/v1/player")).Tag.Should().NotBe(players[0]);
 
         // Players, runs and tickets that are left of each.
         async Task<List<(int, int, int)>> Left()
@@ -88,6 +87,35 @@ public partial class ServerTests
                     await db.Tickets.CountAsync(t => t.PlayerId == id))));
             return left;
         }
+    }
+
+    [Test]
+    public async Task A_deleted_player_does_not_come_back_through_a_device_that_was_still_signed_in()
+    {
+        var (page, phone) = (Client(Token("forgotten")), Client(Token("forgotten")));
+        var before = await Put(phone, "/v1/player");
+        (await page.DeleteAsync("/v1/player")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await phone.PutAsync("/v1/player", null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await phone.PutAsJsonAsync("/v1/player/quests", new { quests = new[] { "steer" } })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await phone.PostAsJsonAsync("/v1/tickets", new { board = "test" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await WithDb(db => db.Players.AnyAsync(p => p.FirebaseUid == "forgotten"))).Should().BeFalse();
+
+        var again = await Put(Client(Token("forgotten", login: DateTime.UtcNow.AddSeconds(5))), "/v1/player"); // the login still exists and is used
+        again.Tag.Should().NotBe(before.Tag);
+    }
+
+    [Test]
+    public async Task A_replaced_player_whose_device_still_plays_survives_the_other_ones_deletion()
+    {
+        var device = Token("never got the answer", anonymous: true);
+        var player = await Put(Client(device), "/v1/player");
+        (await Replace(Client(Token("the login")), device)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await SendQuests(Client(device), "steer");
+        (await Client(Token("the login")).DeleteAsync("/v1/player")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await Put(Client(device), "/v1/player")).Should().Be(player);
     }
 
     [TestCase(false, false)] // or deleting one login's player would delete another's

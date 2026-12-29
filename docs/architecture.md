@@ -34,7 +34,7 @@ For Dennis to make, with advice, when they come up:
 /Game.Core.Tests/        unit tests, golden-case tests, simulated player groups
 /Server/                 the leaderboard server: ASP.NET, Postgres, Dockerfile
 /Server.Tests/           the server against a real Postgres in a container
-/Web/                    the container that serves the web version: nginx
+/Web/                    the container that serves the web version and the page to delete an account: nginx
 /Unity/                  the Unity project (open this folder in Unity Hub)
    Assets/_Game/         everything we author: Scripts, Scenes, Prefabs, Art, Audio, Data
    Assets/Plugins/Android/  our Java and the Gradle template, where Unity expects them

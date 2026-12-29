@@ -3,8 +3,17 @@ map $uri $encoding {
 	~\.br$ br;
 }
 
+# The page to delete an account (#120). Every other name, such as the one of the health check, gets the game.
 server {
-	listen ${PORT}; # Railway does https in front of this.
+	listen ${PORT};
+	server_name account.quicktrick.bifigames.dev;
+	root /usr/share/nginx/account;
+	add_header Cache-Control no-cache;
+	add_header Content-Security-Policy "frame-ancestors 'none'"; # no other site may show it in a frame and trick somebody into a tap
+}
+
+server {
+	listen ${PORT} default_server; # Railway does https in front of this.
 	root /usr/share/nginx/html;
 
 	add_header Content-Encoding $encoding;

@@ -116,8 +116,9 @@ public partial class ServerTests
     }
 
     [TestCase("https://play.quicktrick.bifigames.dev", true)]
+    [TestCase("https://account.quicktrick.bifigames.dev", true)]
     [TestCase("https://somewhere.else", false)]
-    public async Task A_browser_may_read_the_answers_only_on_the_games_own_page(string origin, bool allowed)
+    public async Task A_browser_may_read_the_answers_only_on_our_own_pages(string origin, bool allowed)
     {
         var client = Client(token: null);
         client.DefaultRequestHeaders.Add("Origin", origin);
@@ -194,10 +195,10 @@ public partial class ServerTests
     }
 
     /// <summary>A token as Firebase makes them, unless told otherwise.</summary>
-    private string Token(string uid = "somebody", string issuer = Issuer, string audience = Project, DateTime? expires = null, SecurityKey? key = null, bool signed = true, bool anonymous = false)
+    private string Token(string uid = "somebody", string issuer = Issuer, string audience = Project, DateTime? expires = null, SecurityKey? key = null, bool signed = true, bool anonymous = false, DateTime? login = null)
     {
         var end = expires ?? DateTime.UtcNow.AddHours(1);
-        var claims = new Dictionary<string, object> { ["sub"] = uid };
+        var claims = new Dictionary<string, object> { ["sub"] = uid, ["auth_time"] = new DateTimeOffset(login ?? DateTime.UtcNow.AddMinutes(-1)).ToUnixTimeSeconds() };
         if (anonymous) claims["provider_id"] = "anonymous"; // seen in a real token on 29 December 2026; one with a login has no such claim
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
