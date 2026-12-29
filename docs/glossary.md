@@ -17,6 +17,8 @@ Quest mode is being built under issue #16: the tutorial teaches steering, ramps 
 | **Tutorial** | A quest that gates a feature of the app and can be skipped as a whole after a confirming tap. A skipped tutorial counts as finished. The first one gates Endless. |
 | **Reward** | What a finished quest or task gives. The kind planned is a trick unlock; no quest gives one yet. What a task rewards is not decided. |
 | **Prompt** | The hint inside a challenge at the moment an input is needed: one line and a gesture, with the game frozen until the player does it. Not a card to read. |
+| **Piece** | One thing a rider wears or rides, in one slot: a jacket, a pair of boots, a snowboard. Can be unlocked on its own and mixed with any other piece. |
+| **Skin** | A complete outfit designed as one, with a piece for each slot it uses and a snowboard. Unlocking a skin unlocks all its pieces, to wear together or one by one. Not the rider's skin: that is always "skin tone", and the files `skin_man` and `skin_woman` are the painted bodies. |
 
 ## How they fit together
 

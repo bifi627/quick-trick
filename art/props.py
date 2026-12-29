@@ -33,6 +33,7 @@ PALETTE = {
     "gold_dark": "#e08e12", "black": "#232a3a", "rock_dark": "#3b445a",
     "teal_dark": "#14a19d", "teal_light": "#3cc7bf", "orange_dark": "#ee6f18", "orange_light": "#ff9a4a", "red_dark": "#d42c45", "red_light": "#f45a68",
     "raw": "#b9814f", "raw_dark": "#a8713f", "raw_light": "#c99360", "log": "#8a5a38", "log_dark": "#64402a", "sawn": "#e0b480", "cream": "#fff1d6", "nail": "#39322f",
+    "pink": "#ee2e78", "pink_dark": "#bf1f62",
 }
 NAMES = list(PALETTE)
 CELLS = 8
@@ -460,10 +461,11 @@ def pole(material):
     return m.finish(material, (None, None, 1.4), 64, below=0.3)
 
 
-def snowboard(material):
+def snowboard(material, name="snowboard", edge="yellow", ends="orange", band="violet", middle="violet", sign=None):
     """Reaches as far as TrackView.BoardNose to both sides, where the game lays it on a ramp. Both ends are bent up. Origin: under its middle, on the snow.
-    The two bindings are where the feet go. art/outfits.py builds it, because it is painted with the clothes."""
-    m, half, steps = Model("snowboard"), 0.75, 10
+    The two bindings are where the feet go. art/outfits.py builds it, because it is painted with the clothes.
+    band is the stripe between the middle and the ends. sign is the colour of a triangle on both ends and under the board; it points to the nose."""
+    m, half, steps = Model(name), 0.75, 10
     # From tail to nose: how far along, half the width, how high the end is bent up.
     rows = []
     for i in range(-steps, steps + 1):
@@ -471,18 +473,25 @@ def snowboard(material):
         end = max(0, (abs(y) - 0.5) / 0.25)
         rows.append((y, (0.15 + 0.03 * min(1, abs(y) / 0.5) ** 2) * math.sqrt(max(0.06, 1 - end ** 2.5)), 0.1 * end ** 2))
     points = [(side * w, y, lift + z) for y, w, lift in rows for side, z in ((-1, 0), (1, 0), (1, 0.05), (-1, 0.05))]
-    faces = [((0, 1, 2, 3), "yellow"), (tuple(range(len(points) - 4, len(points))), "yellow")]
+    faces = [((0, 1, 2, 3), edge), (tuple(range(len(points) - 4, len(points))), edge)]
     for k in range(len(rows) - 1):
         a, b = 4 * k, 4 * k + 4
-        middle = abs(rows[k][0] + rows[k + 1][0]) / 2
-        top = "orange" if middle > 0.5 else "violet"
-        faces += [((a, a + 1, b + 1, b), "yellow"), ((a + 1, a + 2, b + 2, b + 1), "yellow"),
-                  ((a + 2, a + 3, b + 3, b + 2), top), ((a + 3, a, b, b + 3), "yellow")]
+        far = abs(rows[k][0] + rows[k + 1][0]) / 2
+        top = ends if far > 0.5 else band if far > 0.45 else middle
+        faces += [((a, a + 1, b + 1, b), edge), ((a + 1, a + 2, b + 2, b + 1), edge),
+                  ((a + 2, a + 3, b + 3, b + 2), top), ((a + 3, a, b, b + 3), edge)]
     m.shape(points, faces)
+    corners = [Vector((math.sin(i * math.tau / 3), math.cos(i * math.tau / 3))) for i in range(3)]
+    path = [corners[i // 2].lerp(corners[(i // 2 + 1) % 3], i % 2 / 2) for i in range(6)]  # with a point in each side's middle, so that it follows the bend
+    for y, size, low, high in ((-0.635, 0.088, 0.045, 0.056), (0.6, 0.088, 0.045, 0.056), (0, 0.145, -0.005, 0.005)) if sign else ():
+        flat = [p * size * k + Vector((0, y)) for k in (1, 0.58) for p in path]
+        bend = lambda y: 0.1 * max(0, (abs(y) - 0.5) / 0.25) ** 2
+        m.shape([(p.x, p.y, bend(p.y) + z) for z in (low, high) for p in flat],
+                [((s + i, s + (i + 1) % 6, t + (i + 1) % 6, t + i), sign) for s, t in ((0, 6), (6, 18), (18, 12), (12, 0)) for i in range(6)])
     for y in (-BINDING, BINDING):
         m.beam((-0.13, y, 0.06), (0.13, y, 0.06), 0.15, 0.03, "black")
         m.beam((-0.13, y, 0.12), (-0.09, y, 0.12), 0.15, 0.12, "black")  # behind the heel
-    return m.finish(material, (None, 1.5, None), 250, smooth=40)
+    return m.finish(material, (None, 1.5, None), 400 if sign else 250, below=0.005 if sign else 0, smooth=40)
 
 
 def build_all():

@@ -1,4 +1,4 @@
-"""Builds the riders: two bodies and their clothes, one FBX file each, and the snowboard. art/paint.py paints them. Run it through art/build.sh.
+"""Builds the riders: two bodies and their clothes, one FBX file each, and the snowboards. art/paint.py paints them. Run it through art/build.sh.
 
 The bodies are Kenney's (art/kenney, CC0). They share one skeleton and nearly the same measurements, so a piece of clothing fits both.
 A file's name starts with its slot: jacket_shell goes into "jacket", and hides the part of the body that has that name (Outfit.cs).
@@ -546,6 +546,96 @@ def ponytail(material, name="hair_ponytail", hair="bark", tie="yellow"):
     return m.finish(material, 700, smooth=30)
 
 
+def triangle(m, place, weigh, lift, colour="white", width=0.3):
+    """The guard's sign: the outline of a triangle, raised. place(x, y, lift) is the point on the cloth, x and y from -1 to 1."""
+    corners = [Vector((math.sin(a), math.cos(a))) for a in (0, math.tau / 3, 2 * math.tau / 3)]
+    path = [corners[k].lerp(corners[(k + 1) % 3], t / 4) for k in range(3) for t in range(4)]  # in short parts, so that it can follow a round surface
+    m.loft([[place(*(p * size), high) for size, high in ((1, lift), (1 - 2 * width / 1.5, lift), (1 - 2 * width / 1.5, -0.012), (1, -0.012))] for p in path],
+           lambda r, i: colour, weigh, loop=True)
+
+
+def guard_jacket(material, main="pink", seam="pink_dark", dark="black", light="white"):
+    """The upper half of a one-piece snow suit: zip up to the chin, chest pockets and a wide belt that hides where the trousers begin."""
+    m, n = Clothes("jacket_guard"), 20
+    body = torso([(1.3, (0.352, 0.275, 0.255)), (1.46, (0.366, 0.292, 0.268)), (1.62, (0.318, 0.272, 0.235)), (1.68, (0.322, 0.278, 0.24)), (1.8, (0.36, 0.318, 0.285)),
+                  (2.1, (0.358, 0.312, 0.3)), (2.32, (0.352, 0.27, 0.288)), (2.44, (0.278, 0.2, 0.25)), (2.52, (0.17, 0.12, 0.18))], 2.6)
+    rows = [1.3, 1.33, 1.46, 1.58, 1.68, 1.74, 1.82, 1.95, 2.1, 2.24, 2.34, 2.43, 2.52]
+    m.loft([ring(body, n, z) for z in rows], lambda r, i: main, torso_weights)
+    belt = [(1.585, -0.01), (1.585, 0.046), (1.7, 0.046), (1.7, -0.01)]
+    m.loft([ring(lambda u, z: body(u, z, lift), n, z) for z, lift in belt], lambda r, i: dark, torso_weights, loop=True)
+    m.patch(body, [-0.3, 0, 0.3], [1.572, 1.713], 0.07, light, torso_weights, inset=0.02, deep=0.0)  # buckle
+    m.patch(body, [-0.17, 0, 0.17], [1.61, 1.675], 0.08, dark, torso_weights, inset=0.015, deep=0.0)
+    m.patch(body, [-0.13, 0, 0.13], [1.31, 1.42, 1.58], 0.018, main, torso_weights, inset=0.02)
+    m.patch(body, [-0.13, 0, 0.13], spread(1.7, 2.42, 6), 0.018, main, torso_weights, inset=0.02)
+    m.patch(body, [-0.04, 0.04], [1.31, 1.42, 1.58], 0.03, dark, torso_weights, inset=0.006)
+    m.patch(body, [-0.04, 0.04], spread(1.7, 2.42, 6), 0.03, dark, torso_weights, inset=0.006)
+    m.patch(body, [-0.055, 0.055], [2.22, 2.32], 0.045, light, torso_weights, inset=0.012)
+    for s in (-1, 1):
+        m.patch(body, spread(s * 0.3, s * 0.92, 3), [1.9, 2.0, 2.1], 0.036, main, torso_weights, inset=0.025)
+        m.patch(body, spread(s * 0.27, s * 0.95, 3), [2.07, 2.15], 0.054, seam, torso_weights, inset=0.02)
+        m.patch(body, [s * 0.56, s * 0.66], [2.055, 2.1], 0.068, dark, torso_weights, inset=0.008)
+        m.patch(body, spread(s * 1.15, s * 1.75, 2), [1.52, 1.62, 1.72], 0.1, dark, torso_weights, inset=0.03)  # a pouch on the belt
+        m.patch(body, spread(s * 1.12, s * 1.78, 2), [1.68, 1.745], 0.115, "rock", torso_weights, inset=0.02)
+    m.patch(body, spread(BACK - 1.0, BACK + 1.0, 6), [2.27, 2.295], 0.014, seam, torso_weights, inset=0.006)
+    triangle(m, lambda x, y, lift: body(BACK - x * 0.62, 1.96 + y * 0.18, lift), torso_weights, 0.016)  # large on the back, which the game's camera sees
+
+    for side in (-1, 1):
+        k = 12
+        arm = sleeve([(0, 0.195), (0.5, 0.178), (1, 0.172), (1.5, 0.172), (1.8, 0.165), (1.86, 0.135), (2.06, 0.13)], side)
+        weigh = sleeve_weights(side)
+        ts = [0, 0.25, 0.32, 0.36, 0.6, 0.8, 0.92, 1.08, 1.3, 1.55, 1.78, 1.85, 1.95, 2.04]
+        rings = shoulder_cap(0.195, side, k) + [ring(arm, k, t) for t in ts]
+        m.loft(rings, lambda r, i: dark if r >= 14 or r < 4 else seam if r == 5 else main, weigh)  # dark at the shoulder: the paint is shaded there, and an arm that hangs down shows it
+        m.patch(arm, [math.pi - 0.75, math.pi, math.pi + 0.75], [0.78, 1.0, 1.22], 0.016, seam, weigh, inset=0.05)  # elbow
+    collar(m, 2.38, 2.53, 2.56, 0.17, 0.03, main, dark)
+    return m.finish(material, 3200)
+
+
+def guard_hood(material, main="pink", seam="pink_dark", lining="black"):
+    """A padded hood, worn up. It leaves an oval open for the mask and runs to a blunt point at the back."""
+    m, on_head = Clothes("hat_guard"), only("Head")
+    rim = lambda u: 2.99 - 0.57 * min(1.0, (around(u) / 1.12) ** 3)  # round above, straight down at the cheeks
+    round_head = dome(rim, 3.2, 0.29, 0.325, 2.88, 0.02)
+
+    def base(u, v):
+        p, back = round_head(u, v), max(0.0, -math.cos(u))
+        return p + Vector((0, 0.07, 0.015)) * back * math.sin(max(0.0, min(1.0, v)) * math.pi) ** 2
+    shell = lifted(base)
+    half = [0.0, 0.25, 0.45, 0.62, 0.77, 0.9, 1.01, 1.12, 1.35, 1.65, 2.0, 2.35, 2.75]
+    us = half + [math.pi] + [math.tau - u for u in half[:0:-1]]
+    bowl = [(0.75, -0.03), (0.4, -0.03), (0.0, -0.03)] + [(v, 0.0) for v in (0.0, 0.08, 0.22, 0.4, 0.58, 0.75, 0.92)]
+    m.loft([[shell(u, v, lift) for u in us] for v, lift in bowl], lambda r, i: lining if r < 2 else main, on_head)
+    edge = [-u for u in half[8:0:-1]] + half[:9]
+    m.loft(tube([shell(u, 0.02, 0.0) for u in edge], [0.02] + [0.036] * 15 + [0.02], 8), lambda r, i: seam, on_head)  # padded rim
+    m.patch(shell, [BACK - 0.07, BACK + 0.07], [0.02, 0.2, 0.35, 0.5, 0.65, 0.8, 0.92], 0.009, seam, on_head, inset=0.012)
+    return m.finish(material, 1500, smooth=50)
+
+
+def guard_mask_shape(u, v):
+    """The front of the mask: v from -1 at the chin to 1 at the forehead. Bulges forward like a fencer's, and leans back at the top, so that it fits under a hat."""
+    k = 1 - 0.2 * v * v if v > 0 else 1 - 0.13 * abs(v) ** 2.5 - 0.05 * v * v
+    return Vector((math.sin(u) * 0.24 * k, HEAD_Y - math.cos(u) * 0.3 * k - 0.02 * (1 - v * v) * max(0.0, 1 - abs(u) / 0.5), 2.765 + v * (0.215 if v > 0 else 0.255)))
+
+
+def guard_mask(material, main="black", frame="rock_dark"):
+    """Covers the whole face."""
+    m, on_head, face = Clothes("goggles_guard"), only("Head"), lifted(guard_mask_shape)
+    us, vs = [-1.25, -0.95, -0.62, -0.3, 0, 0.3, 0.62, 0.95, 1.25], [-1, -0.75, -0.4, 0, 0.4, 0.75, 1]
+    m.patch(face, us, vs[::2], 0.012, frame, on_head, inset=0.04)
+    m.patch(face, [u * 0.86 for u in us], [v * 0.86 for v in vs], 0.026, main, on_head, inset=0.04)
+    triangle(m, lambda x, y, lift: face(x * 0.46, y * 0.46, 0.026 + lift), on_head, 0.012)
+    return m.finish(material, 700, smooth=50)
+
+
+def second_pieces(m):
+    """Painted into the second picture."""
+    return [
+        guard_jacket(m), guard_hood(m), guard_mask(m),
+        trousers(m, "trousers_guard", "pink", "pink_dark", "black", cargo=True),
+        boots(m, "boots_guard", "black", "rock", "pink", sole="rock"), gloves(m, "gloves_guard", "black", "rock", "pink"),
+    ]
+
+
 def pieces(m):
     return [
         shell_jacket(m), puffer_jacket(m),
@@ -659,6 +749,11 @@ if __name__ == "__main__":
     cloth = bpy.data.materials.new("Cloth")
     clothes, board = pieces(cloth), props.snowboard(cloth)
     bake(clothes + [board], cloth)
-    for piece in clothes:
+    second = bpy.data.materials.new("Cloth2")
+    more = second_pieces(second)
+    guard_board = props.snowboard(second, "snowboard_guard", "pink", "black", "white", "pink", sign="white")
+    bake(more + [guard_board], second)
+    for piece in clothes + more:
         export(piece.name, skeleton, [piece])
     props.export(board)
+    props.export(guard_board)

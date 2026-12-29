@@ -1,4 +1,4 @@
-"""Paints clothes and the snowboard: folds, lighter edges, darker creases, wood grain. All of it is baked into one picture, cloth.png, in which every piece has its own cell.
+"""Paints clothes and the snowboard: folds, lighter edges, darker creases, wood grain. All of it is baked into pictures, cloth.png and cloth2.png, in which every piece has its own cell.
 
 The colours still come from the palette, with a few of them lighter: black cloth would hide its own shape.
 """
@@ -13,12 +13,15 @@ from props import NAMES, PALETTE
 
 LIGHTER = {"black": "#3a4468", "metal": "#5d6f9c", "orange": "#ff8a2b", "violet": "#7a59ee"}
 SIZE = 2048
-# Where a piece is in the picture: left, bottom, size. The cell of 512 at (1536, 0) is free; after that, more pieces need a second picture and material.
+# Where a piece is in the picture: left, bottom, size. In the first picture, the cell of 512 at (1536, 0) is free.
 CELLS = {
     "jacket_shell": (0, 0, 1024), "jacket_puffer": (0, 1024, 1024),
     "trousers_cargo": (1024, 1536, 512), "trousers_stripe": (1536, 1536, 512), "boots_dial": (1024, 1024, 512),
     "hat_helmet": (1536, 1024, 512), "hat_beanie": (1024, 512, 512), "snowboard": (1536, 512, 512),
     "gloves_orange": (1024, 256, 256), "gloves_yellow": (1280, 256, 256), "goggles_wide": (1024, 0, 256), "hair_ponytail": (1280, 0, 256),
+    # The second picture, cloth2.png. Of its upper half, 512 are taken.
+    "jacket_guard": (0, 0, 1024), "hat_guard": (1024, 0, 512), "trousers_guard": (1536, 0, 512), "boots_guard": (1024, 512, 512),
+    "gloves_guard": (1536, 512, 256), "goggles_guard": (1792, 512, 256), "snowboard_guard": (0, 1024, 512),
 }
 SMOOTH = ("hat_helmet", "goggles", "boots", "hair")  # no folds on these
 
@@ -92,7 +95,7 @@ def paint(tree, look, image):
 
 
 def bake(pieces, material):
-    """Unwraps the pieces into their cells, paints cloth.png and gives them the material."""
+    """Unwraps the pieces into their cells, paints the picture with the material's name and gives them the material."""
     scene = bpy.context.scene
     scene.render.engine, scene.cycles.device, scene.cycles.samples, scene.cycles.seed = "CYCLES", "CPU", 12, 0
     scene.cycles.use_adaptive_sampling = False
@@ -107,7 +110,7 @@ def bake(pieces, material):
                 corners[i].color = (*colour, 1)
         image = bpy.data.images.new(piece.name, 2 * size, 2 * size)  # twice as fine and then halved, or the edge between two colours has teeth
         paper = bpy.data.materials.new(piece.name)
-        look = "wood" if piece.name == "snowboard" else "smooth" if piece.name.startswith(SMOOTH) else "cloth"
+        look = "wood" if piece.name.startswith("snowboard") else "smooth" if piece.name.startswith(SMOOTH) else "cloth"
         paint(paper.node_tree, look, image)
         data.materials.clear()
         data.materials.append(paper)
@@ -135,7 +138,7 @@ def bake(pieces, material):
         bpy.data.materials.remove(paper)
         bpy.data.images.remove(image)
         print(f"PAINTED {piece.name}")
-    picture = bpy.data.images.new("cloth", SIZE, SIZE)
+    picture = bpy.data.images.new(material.name.lower(), SIZE, SIZE)
     picture.pixels.foreach_set(whole.ravel())
-    picture.filepath_raw, picture.file_format = os.path.join(props.OUT, "riders", "cloth.png"), "PNG"
+    picture.filepath_raw, picture.file_format = os.path.join(props.OUT, "riders", material.name.lower() + ".png"), "PNG"
     picture.save()
