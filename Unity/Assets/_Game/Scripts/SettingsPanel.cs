@@ -99,9 +99,11 @@ public sealed class SettingsPanel : MonoBehaviour
             return;
         }
         signOut.SetEnabled(false);
+        close.SetEnabled(false);
         Message answer = await Account.Current.SignOut();
         if (this == null) return; // the scene is gone
         signOut.SetEnabled(true);
+        close.SetEnabled(true);
         sure = false;
         signOut.Say("sign-out");
         problem.Say(answer);

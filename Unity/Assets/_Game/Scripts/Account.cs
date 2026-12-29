@@ -8,6 +8,7 @@ using UnityEngine.Networking;
 
 /// <summary>
 /// Who this install is: a Firebase account, anonymous until the player links an email address to it, and the player our server keeps for it.
+/// It is created with the first quest progress, so that somebody who only looks at the game leaves nothing behind.
 /// Nothing here may hold up the game: every call answers null, false or a message without a connection and is simply tried again by the next
 /// one. Call it from the main thread.
 /// </summary>
@@ -56,6 +57,9 @@ public sealed class Account
     /// <summary>Firebase's id of the account, null before the first sign-in.</summary>
     public string Uid => stored.uid.Length > 0 ? stored.uid : null;
 
+    /// <summary>The last login was to a new address, and a mail to confirm it is on its way.</summary>
+    public bool MailSent { get; private set; }
+
     /// <summary>The linked address, or empty.</summary>
     public string Email => stored.email;
 
@@ -76,7 +80,7 @@ public sealed class Account
         stored = Load(file);
     }
 
-    /// <summary>Signs in and fetches the player from the server, which creates them the first time. False without a connection.</summary>
+    /// <summary>Signs in and fetches the player from the server, which creates them the first time. False without a connection, or if there is no account yet.</summary>
     public async Task<bool> Connect() => TakePlayer(await Send("PUT", "/v1/player"));
 
     /// <summary>Gives the player a name. Returns what to tell the player if that failed, or null if it was accepted.</summary>
@@ -105,8 +109,20 @@ public sealed class Account
     public async Task<Message> LogIn(string email, string password)
     {
         DropSave();
+        MailSent = false;
         email = email.Trim();
         if (email.Length == 0 || password.Length == 0) return new Message("login-incomplete");
+        if (signingIn != null) await signingIn; // it may be creating an account right now
+        if (stored.refreshToken.Length == 0)
+        {
+            Task<Message> login = FirstLogIn(email, password);
+            signingIn = TokenAfter(login); // for whoever needs a token meanwhile, or a second account would be created
+            Message answer = await login;
+            await signingIn;
+            if (answer == null) await Arrive();
+            return answer;
+        }
+
         string token = await IdToken();
         if (token == null && !refused) return new Message("no-connection");
         if (token != null)
@@ -117,7 +133,7 @@ public sealed class Account
             {
                 var account = Parse<SignInAnswer>(linked.Body);
                 if (Take(account?.idToken, account?.refreshToken, account?.expiresIn, account?.localId, email) == null) return new Message("login-other");
-                _ = http("POST", MailUrl, Json, JsonUtility.ToJson(new ConfirmMail { idToken = idToken }), null, null);
+                SendConfirmMail();
                 return null;
             }
             if (ErrorCode(linked) != "EMAIL_EXISTS") return Explain(linked);
@@ -130,12 +146,45 @@ public sealed class Account
         if (save.localId == Uid) // this player: the password was changed, or the answer to an earlier linking got lost
         {
             if (Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, email) == null) return new Message("login-other");
-            await Connect(); // for the name
+            await Arrive();
             return null;
         }
         waiting = save;
         waitingEmail = email;
         return new Message("login-has-save");
+    }
+
+    /// <summary>A login before there is a player on this device: nothing to link and nothing to give up. Its quests, if any, are added to the save.</summary>
+    private async Task<Message> FirstLogIn(string email, string password)
+    {
+        string request = JsonUtility.ToJson(new PasswordRequest { email = email, password = password });
+        var answer = await http("POST", SignUpUrl, Json, request, null, null);
+        bool known = ErrorCode(answer) == "EMAIL_EXISTS";
+        if (known) answer = await http("POST", PasswordUrl, Json, request, null, null);
+        if (answer.Status != 200) return Explain(answer);
+        var account = Parse<SignInAnswer>(answer.Body);
+        if (Take(account?.idToken, account?.refreshToken, account?.expiresIn, account?.localId, email) == null) return new Message("login-other");
+        if (!known) SendConfirmMail();
+        return null;
+    }
+
+    private async Task<string> TokenAfter(Task<Message> login)
+    {
+        await login;
+        return idToken;
+    }
+
+    private void SendConfirmMail()
+    {
+        MailSent = true;
+        _ = http("POST", MailUrl, Json, JsonUtility.ToJson(new ConfirmMail { idToken = idToken }), null, null);
+    }
+
+    /// <summary>After a login: fetches the name, a ticket for the next run and the quests.</summary>
+    private Task Arrive()
+    {
+        _ = Leaderboard.Current.Sync(); // not awaited: it may have runs to upload
+        return Task.WhenAll(Player == null ? Connect() : Task.CompletedTask, QuestSave.Sync());
     }
 
     /// <summary>Forgets a save that <see cref="LogIn"/> has found.</summary>
@@ -166,24 +215,21 @@ public sealed class Account
         StartOver(new Stored { offered = true });
         if (Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, waitingEmail) == null) return new Message("login-other");
         if (answer.Status == 200) _ = http("POST", DeleteUrl, Json, JsonUtility.ToJson(new TokenRequest { idToken = old }), null, null); // of no use to anybody now
-        if (!TakePlayer(answer)) await Connect();
-        _ = Leaderboard.Current.Sync(); // the next run needs a ticket of the new player
-        await QuestSave.Sync();
+        TakePlayer(answer);
+        await Arrive();
         return null;
     }
 
-    /// <summary>Leaves the save on the server and starts as a new player. Null if it worked, else what to tell the player.</summary>
+    /// <summary>Leaves the save on the server. The device is as after the installation, without a player. Null if it worked, else what to tell the player.</summary>
     public async Task<Message> SignOut()
     {
-        bool connected = await Connect();
+        if (!await Connect() && !refused) return new Message("no-connection");
         await Task.WhenAll(Leaderboard.Current.Sync(), QuestSave.Sync());
         await QuestSave.Sync(); // the first call may have joined one that was on its way with older progress
         // What the server does not have yet would be lost. If the sign-in has ended, there is no way to send it.
-        if (!refused && (!connected || Leaderboard.Current.Unsent || QuestSave.Unsent)) return new Message("no-connection");
+        if (!refused && (Leaderboard.Current.Unsent || QuestSave.Unsent)) return new Message("no-connection");
         StartOver(new Stored());
         RunLog.Clear(); // the next player may be somebody else
-        _ = Connect();
-        _ = Leaderboard.Current.Sync();
         return null;
     }
 
@@ -275,9 +321,11 @@ public sealed class Account
             }
             session = ++asked; // somebody else from here on
             stored = new Stored();
+            refused = false;
             Player = null;
         }
 
+        if (!QuestSave.Any) return null; // nothing to keep yet
         var created = await http("POST", SignUpUrl, Json, "{\"returnSecureToken\":true}", null, null);
         if (asked != session) return null;
         if (created.Status != 200)

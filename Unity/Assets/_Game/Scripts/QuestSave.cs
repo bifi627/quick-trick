@@ -50,6 +50,9 @@ public static class QuestSave
         return true;
     }
 
+    /// <summary>There is progress to keep.</summary>
+    public static bool Any => Text != "";
+
     /// <summary>The server is not known to have all of the progress.</summary>
     public static bool Unsent => Account.Current.Uid == null || Account.Current.Uid != syncedWith || Text != synced;
 
@@ -95,6 +98,10 @@ public static class QuestSave
     {
         Save(progress.ToString());
         _ = Sync();
+        if (Account.Current.Player != null) return;
+        // The first progress creates the player. Their next run may be a ranked one, and that needs a ticket before it starts.
+        _ = Account.Current.Connect();
+        _ = Leaderboard.Current.Sync();
     }
 
     private static void Save(string text)
