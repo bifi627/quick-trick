@@ -34,7 +34,7 @@ For Dennis to make, with advice, when they come up:
 /Game.Core.Tests/        unit tests, golden-case tests, simulated player groups
 /Server/                 the leaderboard server: ASP.NET, Postgres, Dockerfile
 /Server.Tests/           the server against a real Postgres in a container
-/Web/                    the container that serves the web version: nginx
+/Web/                    the container that serves the web version and the page to delete an account: nginx
 /Unity/                  the Unity project (open this folder in Unity Hub)
    Assets/_Game/         everything we author: Scripts, Scenes, Prefabs, Art, Audio, Data
    Assets/Plugins/Android/  our Java and the Gradle template, where Unity expects them
@@ -196,7 +196,7 @@ The same scene and scripts as a page (#83), for a computer or a phone. Checked o
 - **Wind and hiss** are one noise behind Unity's audio filters, and the web build has none (`AudioLowPassFilter` does nothing there, without an error). So `SoundView` filters the noise at start in a browser and moves the wind's edge with the pitch. `SoundView.Filters = false` gives the browser's way in the editor, until the next recompile or until it is set back. Recorded there at speed 20, 32 and 44, both ways are equally loud within 0.3 dB, and within 2.5 dB in each octave that can be heard.
 - **Saved files** (account, runs, replays) and `PlayerPrefs` are in the browser's IndexedDB. The files get there only because the page sets `autoSyncPersistentDataPath`. The folder's name depends on the page's address: another host or path starts with an empty game. So does clearing the site's data, and Safari does that after seven days of use without a visit. Every open tab writes its whole copy back, so with the game open in two tabs the last one to save wins (read in the built code, not tried).
 - **"WebAssembly 2023" must stay off** (Player Settings, Web; `webWasm2023: 0`). With it, every touch stops the game with `SuspendError: trying to suspend without WebAssembly.promising`, while the mouse works. A bug in Unity 6000.7 in browsers that have JSPI, such as Chrome. Try it again after a Unity update; it made no difference in speed.
-- **The server** lets a browser in only from `https://play.quicktrick.bifigames.dev` (`docs/server.md`, "Browsers"). From any other address the game plays offline and unranked.
+- **The server** answers browsers only on `https://play.quicktrick.bifigames.dev` and on the page to delete an account (`docs/server.md`, "Browsers"). From any other address the game plays offline and unranked.
 
 ## Version control
 

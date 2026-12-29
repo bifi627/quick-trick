@@ -276,6 +276,7 @@ jobs:
           grep -qi '^content-type: application/wasm' web.wasm.br.txt
           curl -sSf -o /dev/null http://localhost:9000/Build/web.loader.js
           curl -sSf -o /dev/null http://localhost:9000/manifest.webmanifest
+          curl -sSf -H 'Host: account.quicktrick.bifigames.dev' http://localhost:9000/ | grep -qF 'id="delete"'
 
       - uses: actions/upload-artifact@v7
         with:

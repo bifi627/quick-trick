@@ -24,7 +24,7 @@ Setup, once (the service is in the same Railway project as the server):
 1. Empty Service, name `quick-trick-web`, no repository.
 2. Variables: `PORT` = `8080`.
 3. Settings: Region EU West; Healthcheck path `/`, so that a version that does not start never replaces the old one; Serverless off.
-4. Networking, Custom Domain: `play.quicktrick.bifigames.dev`, port 8080. Delete a generated `up.railway.app` address: the server lets only the `play` address in, and browsers would keep a second set of saved data there.
+4. Networking, Custom Domain: `play.quicktrick.bifigames.dev`, port 8080, and the same with `account.quicktrick.bifigames.dev` for the page to delete an account (`Web/account`); nginx tells them apart by the name. Delete a generated `up.railway.app` address: the server lets only these two in, and browsers would keep a second set of saved data there.
 5. Project Settings, Tokens: a token for `production`, stored as the secret `RAILWAY_TOKEN`. It can deploy every service of the project, the server too.
 
 ## Versions
