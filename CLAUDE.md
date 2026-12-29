@@ -15,6 +15,7 @@ A web prototype has validated the core loop with real players. This repository i
 | `docs/design/game-design.md` | The full design document. Part 4 is a brainstorm, not a plan. |
 | `docs/glossary.md` | What run, mode, track, goal, challenge, quest and task mean here. Use the words this way. |
 | `docs/learning-guide.md` | How to work with Dennis so he learns the field while the game gets built. |
+| `.claude/skills/design-outfit/SKILL.md` | How to design clothes, skins and boards for the riders. Use this skill for every such wish, however short. |
 | `reference/` | The prototype's source, the simulated playtest and golden test cases. Read-only reference. |
 
 ## Who you are working with

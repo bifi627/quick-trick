@@ -360,7 +360,6 @@ public sealed class PlaygroundTests
         Transform figure = rider.Find("Body/Figure"), torso = figure.Find("Hips/Torso"), board = figure.Find("Board");
         Transform look = figure.Find("Rider look");
         Variants looks = Object.FindObjectsByType<Variants>().Single(v => v.name == "Rider look");
-        Assert.That(look.childCount, Is.EqualTo(7), "the game's man and six more");
         for (int i = 0; i < look.childCount; i++)
         {
             looks.Show(i);
@@ -391,6 +390,9 @@ public sealed class PlaygroundTests
     {
         yield return Open();
         Transform look = rider.Find("Body/Figure/Rider look");
+        Skins.Skin[] skins = Skins.Read().artTest;
+        Assert.That(look.Cast<Transform>().Select(one => one.name).ToArray(), Is.EqualTo(skins.Select(skin => skin.name).Prepend("man").ToArray()), "the game's man and the list; if not, run tools/unity.sh skins");
+        foreach (Skins.Skin skin in skins) Assert.That(Skins.Wears(look.Find(skin.name), skin), skin.name + " wears what the list says; if not, run tools/unity.sh skins");
         // One without a jacket. The outfit is put on when a figure is first shown, so it can still be changed here.
         Transform cold = look.Find("woman");
         var pieces = new UnityEditor.SerializedObject(cold.GetComponent<Outfit>());
@@ -405,17 +407,19 @@ public sealed class PlaygroundTests
             yield return new WaitForEndOfFrame();
             Transform figure = look.GetChild(shown);
             SkinnedMeshRenderer[] drawn = figure.GetComponentsInChildren<SkinnedMeshRenderer>();
-            bool summer = figure.name.EndsWith("in summer");
-            string[] slots = drawn.Where(r => r.transform.parent == figure).Select(r => r.name.Split('_')[0]).ToArray();
+            string[] worn = drawn.Where(r => r.transform.parent == figure).Select(r => r.name).ToArray();
+            string[] slots = worn.Select(piece => piece.Split('_')[0]).ToArray();
             string[] body = drawn.Where(r => r.transform.parent != figure).Select(r => r.name).ToArray();
             Assert.That(slots, Is.Unique, figure.name);
-            Assert.That(summer ? new[] { "jacket", "trousers", "goggles" } : new[] { "trousers", "boots", "gloves", "hat", "goggles" }, Is.SubsetOf(slots), figure.name);
-            Assert.That(slots.Contains("hair"), Is.EqualTo(figure.name.StartsWith("woman")), figure.name + ": a ponytail, but not in the guard's hood");
-            Assert.That(body, Is.EquivalentTo(
-                figure == cold ? new[] { "head", "jacket", "jacket_arms" } :
-                summer ? new[] { "head", "jacket_arms", "trousers_legs", "boots", "gloves" } : new[] { "head" }), figure.name + ": what is drawn of the body");
+            Skins.Skin chosen = skins.SingleOrDefault(skin => skin.name == figure.name); // none: the game's man
+            if (chosen != null)
+                Assert.That(worn, Is.EquivalentTo(chosen.Pieces.Where(piece => figure != cold || piece != "jacket_puffer").Where(piece => !chosen.pieces.Contains("hat_hood_") || !piece.StartsWith("hair_"))), figure.name + ": all pieces, but no ponytail in a hood");
+            Assert.That(body, Is.EquivalentTo(new[] { "head", "jacket", "jacket_arms", "trousers", "trousers_legs", "boots", "gloves" }.Where(part =>
+                !slots.Contains(part.Split('_')[0]) || (part.Contains('_') && worn.Any(piece => piece.StartsWith(part.Split('_')[0] + "_short_"))))), figure.name + ": what is drawn of the body");
+            if (figure.name is "man" or "guard") Assert.That(body, Is.EqualTo(new[] { "head" }), figure.name + " has clothes all over");
+            if (figure.name == "man in summer") Assert.That(body, Is.EquivalentTo(new[] { "head", "jacket_arms", "trousers_legs", "boots", "gloves" }), "bare arms, legs, feet and hands");
             Assert.That(rider.Find("Body/Figure/Board").GetComponent<MeshFilter>().sharedMesh.name,
-                Is.EqualTo(figure.name == "guard" ? "snowboard_guard" : summer ? "snowboard_surf" : "snowboard"), figure.name + ": the board of the outfit");
+                Is.EqualTo(string.IsNullOrEmpty(chosen?.board) ? "snowboard" : chosen.board), figure.name + ": the board of the outfit");
             foreach (SkinnedMeshRenderer one in drawn)
             {
                 Assert.That(one.enabled, one.name);

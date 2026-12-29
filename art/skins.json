@@ -1,0 +1,19 @@
+{
+  "artTest": [
+    { "name": "woman", "body": "woman", "pieces": "jacket_puffer trousers_stripe boots_dial gloves_yellow hat_beanie goggles_wide hair_ponytail" },
+    { "name": "man in her clothes", "body": "man", "pieces": "jacket_puffer trousers_stripe boots_dial gloves_yellow hat_beanie goggles_wide" },
+    { "name": "woman in his clothes", "body": "woman", "pieces": "jacket_shell trousers_cargo boots_dial gloves_orange hat_helmet goggles_wide hair_ponytail" },
+    { "name": "guard", "body": "woman", "pieces": "jacket_guard trousers_guard boots_guard gloves_guard hat_hood_guard goggles_guard hair_ponytail", "board": "snowboard_guard" },
+    { "name": "man in summer", "body": "man", "pieces": "jacket_short_sunset trousers_short_flowers goggles_sunglasses", "board": "snowboard_surf" },
+    { "name": "woman in summer", "body": "woman", "pieces": "jacket_short_sunset trousers_short_flowers goggles_sunglasses hair_ponytail", "board": "snowboard_surf" }
+  ],
+  "onlyPictures": [
+    { "name": "man", "body": "man", "pieces": "jacket_shell trousers_cargo boots_dial gloves_orange hat_helmet goggles_wide" },
+    { "name": "man as guard", "body": "man", "pieces": "jacket_guard trousers_guard boots_guard gloves_guard hat_hood_guard goggles_guard", "board": "snowboard_guard" },
+    { "name": "man in underwear", "body": "man", "pieces": "" },
+    { "name": "woman in underwear", "body": "woman", "pieces": "hair_ponytail" },
+    { "name": "mix T-shirt", "body": "man", "pieces": "jacket_short_sunset trousers_cargo boots_dial gloves_orange hat_helmet goggles_sunglasses" },
+    { "name": "mix shorts", "body": "woman", "pieces": "jacket_puffer trousers_short_flowers boots_dial hat_beanie goggles_sunglasses hair_ponytail" },
+    { "name": "mix guard", "body": "woman", "pieces": "jacket_guard trousers_short_flowers boots_guard hat_helmet goggles_guard hair_ponytail" }
+  ]
+}

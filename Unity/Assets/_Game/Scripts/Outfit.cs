@@ -12,7 +12,7 @@ using UnityEngine;
 public sealed class Outfit : MonoBehaviour
 {
     [Tooltip("At most one model per slot, from Models/Riders. A slot without one shows the body.")]
-    [SerializeField] private GameObject[] pieces;
+    [SerializeField] private GameObject[] pieces = { };
     [Tooltip("The board that belongs to the outfit, from Models. Empty: the rider keeps the one of the prefab.")]
     [SerializeField] private GameObject board;
 
