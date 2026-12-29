@@ -11,6 +11,7 @@ Phones that colour all icons alike use only how opaque the third layer is, so th
 """
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -206,18 +207,17 @@ def main():
                         "--python-exit-code", "1", "--python", os.path.abspath(__file__), "--", os.path.join(folder, "rider.png")], check=True, stdout=subprocess.DEVNULL)
 
         def save(target, size, drawing, around=0):
-            if os.path.exists(target):
-                os.remove(target)  # the browser says nothing when it cannot write, and the old picture would pass for the new one
-            page = os.path.join(folder, "icon.html")
+            page, picture = os.path.join(folder, "icon.html"), os.path.join(folder, os.path.basename(target))
             with open(page, "w", encoding="utf8") as file:
                 file.write(f'<style>body{{margin:0}}svg{{display:block}}</style><svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
                            f'viewBox="{-around} {-around} {1024 + 2 * around} {1024 + 2 * around}">{drawing}</svg>')
             subprocess.run([os.environ.get("BROWSER", "C:/Program Files/Google/Chrome/Application/chrome.exe"), "--headless", "--mute-audio", "--disable-gpu", "--hide-scrollbars",
                             "--force-device-scale-factor=1", "--default-background-color=00000000", f"--user-data-dir={folder}/profile", f"--window-size={size},{size}",
-                            f"--screenshot={os.path.abspath(target)}", "file:///" + page.replace(os.sep, "/")], check=True, capture_output=True)
-            with open(target, "rb") as file:
+                            f"--screenshot={picture}", "file:///" + page.replace(os.sep, "/")], check=True, capture_output=True)
+            with open(picture, "rb") as file:  # the browser says nothing when it could not write
                 made = file.read(24)
             assert made[16:24] == size.to_bytes(4, "big") * 2, f"{target} is not {size} x {size}"
+            shutil.copyfile(picture, target)
             print(os.path.normpath(target))
 
         whole = background() + rider("rider.png", 920)
