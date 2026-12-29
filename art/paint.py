@@ -1,4 +1,4 @@
-"""Paints clothes and the snowboard: folds, lighter edges, darker creases, wood grain. All of it is baked into one picture, cloth.png, in which every piece has its own cell.
+"""Paints clothes and the snowboard: folds, lighter edges, darker creases, wood grain. All of it is baked into pictures, cloth.png and cloth2.png, in which every piece has its own cell.
 
 The colours still come from the palette, with a few of them lighter: black cloth would hide its own shape.
 """
@@ -13,12 +13,17 @@ from props import NAMES, PALETTE
 
 LIGHTER = {"black": "#3a4468", "metal": "#5d6f9c", "orange": "#ff8a2b", "violet": "#7a59ee"}
 SIZE = 2048
-# Where a piece is in the picture: left, bottom, size. The cell of 512 at (1536, 0) is free; after that, more pieces need a second picture and material.
+# Where a piece is in the picture: left, bottom, size. In the first picture, the cell of 512 at (1536, 0) is free.
 CELLS = {
     "jacket_shell": (0, 0, 1024), "jacket_puffer": (0, 1024, 1024),
     "trousers_cargo": (1024, 1536, 512), "trousers_stripe": (1536, 1536, 512), "boots_dial": (1024, 1024, 512),
     "hat_helmet": (1536, 1024, 512), "hat_beanie": (1024, 512, 512), "snowboard": (1536, 512, 512),
     "gloves_orange": (1024, 256, 256), "gloves_yellow": (1280, 256, 256), "goggles_wide": (1024, 0, 256), "hair_ponytail": (1280, 0, 256),
+    # The second picture, cloth2.png. Free in it: 256 at (256, 1536), 512 x 256 at (0, 1792); 256 at (1536, 768) and (1792, 768).
+    "jacket_guard": (0, 0, 1024), "hat_hood_guard": (1024, 0, 512), "trousers_guard": (1536, 0, 512), "boots_guard": (1024, 512, 512),
+    "gloves_guard": (1536, 512, 256), "goggles_guard": (1792, 512, 256), "snowboard_guard": (0, 1024, 512),
+    "jacket_short_sunset": (1024, 1024, 1024), "trousers_short_flowers": (512, 1024, 512), "goggles_sunglasses": (0, 1536, 256),
+    "snowboard_surf": (512, 1536, 512),
 }
 SMOOTH = ("hat_helmet", "goggles", "boots", "hair")  # no folds on these
 
@@ -28,9 +33,9 @@ def linear(name):
     return [((int(code[i:i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (1, 3, 5)]
 
 
-def paint(tree, look, image):
-    """The picture as shader nodes. look: "cloth", "smooth" or "wood"."""
-    nodes, links = tree.nodes, tree.links
+def paint(tree, look, image, flat=None):
+    """The picture as shader nodes. look: "cloth", "smooth", "wood" or "gloss" (smooth, for a board), or "folds": only the folds of cloth, over the picture flat."""
+    nodes, links, thin = tree.nodes, tree.links, look in ("wood", "gloss")
     nodes.clear()
 
     def node(kind, inputs=(), **settings):
@@ -66,10 +71,10 @@ def paint(tree, look, image):
         return node("TexNoise", {"Vector": node("VectorMath", {0: where, 1: stretch}, operation="MULTIPLY").outputs[0],
                                  "Scale": scale, "Detail": detail, "Distortion": distortion}).outputs[0]
 
-    colour = node("Attribute", attribute_name="paint").outputs["Color"]
+    colour = node("TexImage", image=flat).outputs["Color"] if flat else node("Attribute", attribute_name="paint").outputs["Color"]
     normal = node("NewGeometry").outputs["Normal"]
-    open_ = node("AmbientOcclusion", {"Distance": 0.22 if look != "wood" else 0.12}, samples=16, only_local=True).outputs["AO"]
-    round_ = node("Bevel", {"Radius": 0.022 if look != "wood" else 0.012}, samples=8).outputs[0]
+    open_ = node("AmbientOcclusion", {"Distance": 0.12 if thin else 0.22}, samples=16, only_local=True).outputs["AO"]
+    round_ = node("Bevel", {"Radius": 0.012 if thin else 0.022}, samples=8).outputs[0]
     edge = calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", 1.0, dot(round_, normal)), 5.0, True), steps(open_, (0.45, 0), (0.8, 1)))
 
     if look == "wood":
@@ -79,26 +84,53 @@ def paint(tree, look, image):
         colour = mix("OVERLAY", 0.35, colour, mix("MIX", grain, (0.25, 0.25, 0.25), (0.85, 0.85, 0.85)))
         colour = mix("MIX", calc("MULTIPLY", edge, 0.4), colour, (1, 0.93, 0.8))
     else:
-        if look == "cloth":  # as if the light came from above and the left, whatever the pose
+        if look in ("cloth", "folds"):  # as if the light came from above and the left, whatever the pose
             bump = node("Bump", {"Distance": 0.05, "Strength": 1.0, "Height": noise(2.1, 1.0, (1, 1, 1.8), 0.9)}).outputs[0]
             fold = calc("MULTIPLY", dot(node("VectorMath", {0: bump, 1: normal}, operation="SUBTRACT").outputs[0], (-0.45, -0.35, 0.8)), 2.1)
             colour = mix("MIX", calc("MULTIPLY", fold, 1.6, True), colour, mix("SCREEN", 0.75, colour, colour))
             colour = mix("MIX", calc("MULTIPLY", fold, -1.8, True), colour, mix("MULTIPLY", 1.0, colour, (0.42, 0.36, 0.55)))
-        colour = mix("OVERLAY", 0.16 if look == "cloth" else 0.05, colour, mix("MIX", noise(16, 3, (1, 1, 0.5)), (0.2, 0.2, 0.2), (0.8, 0.8, 0.8)))
-        colour = mix("MIX", calc("MULTIPLY", edge, 0.6), colour, mix("SCREEN", 1.0, colour, mix("MIX", 0.5, colour, (0.35, 0.33, 0.3))))
-    colour = mix("MULTIPLY", 1.0, colour, mix("MIX", steps(open_, (0.25, 0), (0.95, 1)), (0.36, 0.32, 0.55), (1, 1, 1)))
+        colour = mix("OVERLAY", 0.05 if look in ("smooth", "gloss") else 0.16, colour, mix("MIX", noise(16, 3, (1, 1, 0.5)), (0.2, 0.2, 0.2), (0.8, 0.8, 0.8)))
+        if look != "folds":
+            colour = mix("MIX", calc("MULTIPLY", edge, 0.6), colour, mix("SCREEN", 1.0, colour, mix("MIX", 0.5, colour, (0.35, 0.33, 0.3))))
+    if look != "folds":
+        colour = mix("MULTIPLY", 1.0, colour, mix("MIX", steps(open_, (0.25, 0), (0.95, 1)), (0.36, 0.32, 0.55), (1, 1, 1)))
     links.new(node("Emission", {0: colour}).outputs[0], node("OutputMaterial").inputs[0])
     nodes.active = node("TexImage", image=image)  # the bake writes here
 
 
-def bake(pieces, material):
-    """Unwraps the pieces into their cells, paints cloth.png and gives them the material."""
+def cycles():
     scene = bpy.context.scene
     scene.render.engine, scene.cycles.device, scene.cycles.samples, scene.cycles.seed = "CYCLES", "CPU", 12, 0
     scene.cycles.use_adaptive_sampling = False
+    return scene
+
+
+def crease(body, flat):
+    """The picture of a body with folds painted over all of it, from the bottom row up. The body keeps its places in the picture."""
+    scene, size = cycles(), flat.size[0]
+    image, paper = bpy.data.images.new("folds", size, size), bpy.data.materials.new("folds")
+    paint(paper.node_tree, "folds", image, flat)
+    data = body.data
+    data.materials.clear()
+    data.materials.append(paper)
+    bpy.ops.object.select_all(action="DESELECT")
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.bake(type="EMIT", margin=128, margin_type="EXTEND")
+    pixels = np.empty(4 * size * size, np.float32)
+    image.pixels.foreach_get(pixels)
+    bpy.data.materials.remove(paper)
+    bpy.data.images.remove(image)
+    return pixels.reshape(size, size, 4)
+
+
+def bake(pieces, material):
+    """Unwraps the pieces into their cells, paints the picture with the material's name and gives them the material."""
+    scene = cycles()
     whole = np.ones((SIZE, SIZE, 4), np.float32)
     for piece in pieces:
         x, y, size = CELLS[piece.name]
+        assert (whole[y:y + size, x:x + size] == 1).all(), f"the cell of {piece.name} is taken in {material.name}"
         data = piece.data
         of_face = [linear(NAMES[one.value]) for one in data.attributes["colour"].data]
         corners = data.color_attributes.new("paint", "FLOAT_COLOR", "CORNER").data
@@ -107,7 +139,7 @@ def bake(pieces, material):
                 corners[i].color = (*colour, 1)
         image = bpy.data.images.new(piece.name, 2 * size, 2 * size)  # twice as fine and then halved, or the edge between two colours has teeth
         paper = bpy.data.materials.new(piece.name)
-        look = "wood" if piece.name == "snowboard" else "smooth" if piece.name.startswith(SMOOTH) else "cloth"
+        look = "gloss" if piece.name == "snowboard_surf" else "wood" if piece.name.startswith("snowboard") else "smooth" if piece.name.startswith(SMOOTH) else "cloth"
         paint(paper.node_tree, look, image)
         data.materials.clear()
         data.materials.append(paper)
@@ -120,8 +152,15 @@ def bake(pieces, material):
         bpy.ops.mesh.select_all(action="SELECT")
         bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=4 / size, margin_method="FRACTION")
         bpy.ops.object.mode_set(mode="OBJECT")
+        points = np.empty(3 * len(data.vertices), np.float32)
+        data.vertices.foreach_get("co", points)
+        if "_short_" in piece.name:  # sleeves and legs are painted a little away from the rest: where they meet, it would be dark, and that shows on light cloth once they move
+            aside = {group.index: 1 if group.name.startswith("Left") else -1 for group in piece.vertex_groups if group.name.endswith(("Arm", "UpLeg"))}
+            for v in data.vertices:
+                v.co.x += sum(aside.get(g.group, 0) for g in v.groups if g.weight > 0.95)
         bpy.ops.object.bake(type="EMIT", margin=128, margin_type="EXTEND")  # no gap stays black, or it would shine through at the seams from a distance
         scene.collection.objects.unlink(piece)
+        data.vertices.foreach_set("co", points)
 
         pixels = np.empty(16 * size * size, np.float32)
         image.pixels.foreach_get(pixels)
@@ -135,7 +174,7 @@ def bake(pieces, material):
         bpy.data.materials.remove(paper)
         bpy.data.images.remove(image)
         print(f"PAINTED {piece.name}")
-    picture = bpy.data.images.new("cloth", SIZE, SIZE)
+    picture = bpy.data.images.new(material.name.lower(), SIZE, SIZE)
     picture.pixels.foreach_set(whole.ravel())
-    picture.filepath_raw, picture.file_format = os.path.join(props.OUT, "riders", "cloth.png"), "PNG"
+    picture.filepath_raw, picture.file_format = os.path.join(props.OUT, "riders", material.name.lower() + ".png"), "PNG"
     picture.save()

@@ -360,7 +360,7 @@ public sealed class PlaygroundTests
         Transform figure = rider.Find("Body/Figure"), torso = figure.Find("Hips/Torso"), board = figure.Find("Board");
         Transform look = figure.Find("Rider look");
         Variants looks = Object.FindObjectsByType<Variants>().Single(v => v.name == "Rider look");
-        Assert.That(look.childCount, Is.EqualTo(4), "the game's man and three more");
+        Assert.That(look.childCount, Is.EqualTo(7), "the game's man and six more");
         for (int i = 0; i < look.childCount; i++)
         {
             looks.Show(i);
@@ -398,17 +398,24 @@ public sealed class PlaygroundTests
         pieces.FindProperty("pieces").GetArrayElementAtIndex(0).objectReferenceValue = null;
         pieces.ApplyModifiedPropertiesWithoutUndo();
 
-        for (int i = 0; i < look.childCount; i++)
+        for (int i = 0; i <= look.childCount; i++)
         {
-            Object.FindObjectsByType<Variants>().Single(v => v.name == "Rider look").Show(i);
+            int shown = i % look.childCount; // the first one again at the end, after one with a board of its own
+            Object.FindObjectsByType<Variants>().Single(v => v.name == "Rider look").Show(shown);
             yield return new WaitForEndOfFrame();
-            Transform figure = look.GetChild(i);
+            Transform figure = look.GetChild(shown);
             SkinnedMeshRenderer[] drawn = figure.GetComponentsInChildren<SkinnedMeshRenderer>();
-            string[] slots = drawn.Where(r => r.name.Contains('_')).Select(r => r.name.Split('_')[0]).ToArray();
-            string[] body = drawn.Where(r => !r.name.Contains('_')).Select(r => r.name).ToArray();
+            bool summer = figure.name.EndsWith("in summer");
+            string[] slots = drawn.Where(r => r.transform.parent == figure).Select(r => r.name.Split('_')[0]).ToArray();
+            string[] body = drawn.Where(r => r.transform.parent != figure).Select(r => r.name).ToArray();
             Assert.That(slots, Is.Unique, figure.name);
-            Assert.That(new[] { "trousers", "boots", "gloves", "hat", "goggles" }, Is.SubsetOf(slots), figure.name);
-            Assert.That(body, Is.EquivalentTo(figure == cold ? new[] { "head", "jacket" } : new[] { "head" }), figure.name + ": what is drawn of the body");
+            Assert.That(summer ? new[] { "jacket", "trousers", "goggles" } : new[] { "trousers", "boots", "gloves", "hat", "goggles" }, Is.SubsetOf(slots), figure.name);
+            Assert.That(slots.Contains("hair"), Is.EqualTo(figure.name.StartsWith("woman")), figure.name + ": a ponytail, but not in the guard's hood");
+            Assert.That(body, Is.EquivalentTo(
+                figure == cold ? new[] { "head", "jacket", "jacket_arms" } :
+                summer ? new[] { "head", "jacket_arms", "trousers_legs", "boots", "gloves" } : new[] { "head" }), figure.name + ": what is drawn of the body");
+            Assert.That(rider.Find("Body/Figure/Board").GetComponent<MeshFilter>().sharedMesh.name,
+                Is.EqualTo(figure.name == "guard" ? "snowboard_guard" : summer ? "snowboard_surf" : "snowboard"), figure.name + ": the board of the outfit");
             foreach (SkinnedMeshRenderer one in drawn)
             {
                 Assert.That(one.enabled, one.name);

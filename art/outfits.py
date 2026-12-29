@@ -1,4 +1,4 @@
-"""Builds the riders: two bodies and their clothes, one FBX file each, and the snowboard. art/paint.py paints them. Run it through art/build.sh.
+"""Builds the riders: two bodies and their clothes, one FBX file each, and the snowboards. art/paint.py paints them. Run it through art/build.sh.
 
 The bodies are Kenney's (art/kenney, CC0). They share one skeleton and nearly the same measurements, so a piece of clothing fits both.
 A file's name starts with its slot: jacket_shell goes into "jacket", and hides the part of the body that has that name (Outfit.cs).
@@ -8,16 +8,16 @@ A surface is a function (u, v) -> point. Clothes are lofted along surfaces, and 
 """
 import math
 import os
-import shutil
 import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # Blender does not look beside the script
 import props
-from paint import bake
+from paint import bake, crease
 from props import NAMES, OUT, Model, steady_files
 
 SHOULDER, ELBOW, WRIST = Vector((0.251, -0.03, 2.315)), Vector((0.764, -0.02, 2.27)), Vector((1.125, -0.055, 2.225))
@@ -534,16 +534,224 @@ def goggles(material, name="goggles_wide", lens="yellow", glint="white", frame="
 
 
 def ponytail(material, name="hair_ponytail", hair="bark", tie="yellow"):
-    """Hair under a hat or helmet: it covers the back of the head and ends in a ponytail that falls over the hood."""
+    """Only the tail, which falls over the hood of a jacket. The hair on the head is painted, in the same brown (skins)."""
     m, on_head = Clothes(name), only("Head")
-    head = lifted(lambda u, z: Vector((math.sin(u) * 0.205 * (1 - 2.2 * max(0, 2.74 - z)), HEAD_Y - math.cos(u) * 0.245 * (1 - 1.6 * max(0, 2.74 - z)), z)))
-    m.patch(head, spread(1.02, math.tau - 1.02, 14), [2.575, 2.66, 2.76, 2.86, 2.92], 0.016, hair, on_head, inset=0.02, deep=0.03)
-    for s in (-1, 1):  # a lock before each ear
-        m.patch(head, [s * 0.8, s * 0.95, s * 1.1], [2.63, 2.74, 2.92], 0.016, hair, on_head, inset=0.05, deep=0.03)
     path = [(0, 0.1, 2.655), (0, 0.19, 2.675), (0, 0.24, 2.685), (0, 0.32, 2.675), (0.005, 0.4, 2.61), (0.01, 0.445, 2.5), (0.005, 0.455, 2.38), (-0.005, 0.44, 2.27), (-0.02, 0.41, 2.18)]
     m.loft(tube(path, [0.04, 0.045, 0.06, 0.088, 0.1, 0.098, 0.082, 0.052, 0.012], 9), lambda r, i: hair, on_head)
     m.loft(tube([(0, 0.195, 2.676), (0, 0.215, 2.682), (0, 0.24, 2.685)], [0.062, 0.07, 0.066], 9), lambda r, i: tie, on_head)
     return m.finish(material, 700, smooth=30)
+
+
+def triangle(m, place, weigh, lift, colour="white", width=0.3):
+    """The guard's sign: the outline of a triangle, raised. place(x, y, lift) is the point on the cloth, x and y from -1 to 1."""
+    corners = [Vector((math.sin(a), math.cos(a))) for a in (0, math.tau / 3, 2 * math.tau / 3)]
+    path = [corners[k].lerp(corners[(k + 1) % 3], t / 4) for k in range(3) for t in range(4)]  # in short parts, so that it can follow a round surface
+    m.loft([[place(*(p * size), high) for size, high in ((1, lift), (1 - 2 * width / 1.5, lift), (1 - 2 * width / 1.5, -0.012), (1, -0.012))] for p in path],
+           lambda r, i: colour, weigh, loop=True)
+
+
+def guard_jacket(material, main="pink", seam="pink_dark", dark="black", light="white"):
+    """The upper half of a one-piece snow suit: zip up to the chin, chest pockets and a wide belt that hides where the trousers begin."""
+    m, n = Clothes("jacket_guard"), 20
+    body = torso([(1.3, (0.352, 0.275, 0.255)), (1.46, (0.366, 0.292, 0.268)), (1.62, (0.318, 0.272, 0.235)), (1.68, (0.322, 0.278, 0.24)), (1.8, (0.36, 0.318, 0.285)),
+                  (2.1, (0.358, 0.312, 0.3)), (2.32, (0.352, 0.27, 0.288)), (2.44, (0.278, 0.2, 0.25)), (2.52, (0.17, 0.12, 0.18))], 2.6)
+    rows = [1.3, 1.33, 1.46, 1.58, 1.68, 1.74, 1.82, 1.95, 2.1, 2.24, 2.34, 2.43, 2.52]
+    m.loft([ring(body, n, z) for z in rows], lambda r, i: main, torso_weights)
+    belt = [(1.585, -0.01), (1.585, 0.046), (1.7, 0.046), (1.7, -0.01)]
+    m.loft([ring(lambda u, z: body(u, z, lift), n, z) for z, lift in belt], lambda r, i: dark, torso_weights, loop=True)
+    m.patch(body, [-0.3, 0, 0.3], [1.572, 1.713], 0.07, light, torso_weights, inset=0.02, deep=0.0)  # buckle
+    m.patch(body, [-0.17, 0, 0.17], [1.61, 1.675], 0.08, dark, torso_weights, inset=0.015, deep=0.0)
+    m.patch(body, [-0.13, 0, 0.13], [1.31, 1.42, 1.58], 0.018, main, torso_weights, inset=0.02)
+    m.patch(body, [-0.13, 0, 0.13], spread(1.7, 2.42, 6), 0.018, main, torso_weights, inset=0.02)
+    m.patch(body, [-0.04, 0.04], [1.31, 1.42, 1.58], 0.03, dark, torso_weights, inset=0.006)
+    m.patch(body, [-0.04, 0.04], spread(1.7, 2.42, 6), 0.03, dark, torso_weights, inset=0.006)
+    m.patch(body, [-0.055, 0.055], [2.22, 2.32], 0.045, light, torso_weights, inset=0.012)
+    for s in (-1, 1):
+        m.patch(body, spread(s * 0.3, s * 0.92, 3), [1.9, 2.0, 2.1], 0.036, main, torso_weights, inset=0.025)
+        m.patch(body, spread(s * 0.27, s * 0.95, 3), [2.07, 2.15], 0.054, seam, torso_weights, inset=0.02)
+        m.patch(body, [s * 0.56, s * 0.66], [2.055, 2.1], 0.068, dark, torso_weights, inset=0.008)
+        m.patch(body, spread(s * 1.15, s * 1.75, 2), [1.52, 1.62, 1.72], 0.1, dark, torso_weights, inset=0.03)  # a pouch on the belt
+        m.patch(body, spread(s * 1.12, s * 1.78, 2), [1.68, 1.745], 0.115, "rock", torso_weights, inset=0.02)
+    m.patch(body, spread(BACK - 1.0, BACK + 1.0, 6), [2.27, 2.295], 0.014, seam, torso_weights, inset=0.006)
+    triangle(m, lambda x, y, lift: body(BACK - x * 0.62, 1.96 + y * 0.18, lift), torso_weights, 0.016)  # large on the back, which the game's camera sees
+
+    for side in (-1, 1):
+        k = 12
+        arm = sleeve([(0, 0.195), (0.5, 0.178), (1, 0.172), (1.5, 0.172), (1.8, 0.165), (1.86, 0.135), (2.06, 0.13)], side)
+        weigh = sleeve_weights(side)
+        ts = [0, 0.25, 0.32, 0.36, 0.6, 0.8, 0.92, 1.08, 1.3, 1.55, 1.78, 1.85, 1.95, 2.04]
+        rings = shoulder_cap(0.195, side, k) + [ring(arm, k, t) for t in ts]
+        m.loft(rings, lambda r, i: dark if r >= 14 or r < 4 else seam if r == 5 else main, weigh)  # dark at the shoulder: the paint is shaded there, and an arm that hangs down shows it
+        m.patch(arm, [math.pi - 0.75, math.pi, math.pi + 0.75], [0.78, 1.0, 1.22], 0.016, seam, weigh, inset=0.05)  # elbow
+    collar(m, 2.38, 2.53, 2.56, 0.17, 0.03, main, dark)
+    return m.finish(material, 3200)
+
+
+def guard_hood(material, main="pink", seam="pink_dark", lining="black"):
+    """A padded hood, worn up. It leaves an oval open for the mask and runs to a blunt point at the back."""
+    m, on_head = Clothes("hat_hood_guard"), only("Head")
+    rim = lambda u: 2.99 - 0.57 * min(1.0, (around(u) / 1.12) ** 3)  # round above, straight down at the cheeks
+    round_head = dome(rim, 3.2, 0.29, 0.325, 2.88, 0.02)
+
+    def base(u, v):
+        p, back = round_head(u, v), max(0.0, -math.cos(u))
+        return p + Vector((0, 0.07, 0.015)) * back * math.sin(max(0.0, min(1.0, v)) * math.pi) ** 2
+    shell = lifted(base)
+    half = [0.0, 0.25, 0.45, 0.62, 0.77, 0.9, 1.01, 1.12, 1.35, 1.65, 2.0, 2.35, 2.75]
+    us = half + [math.pi] + [math.tau - u for u in half[:0:-1]]
+    bowl = [(0.75, -0.03), (0.4, -0.03), (0.0, -0.03)] + [(v, 0.0) for v in (0.0, 0.08, 0.22, 0.4, 0.58, 0.75, 0.92)]
+    m.loft([[shell(u, v, lift) for u in us] for v, lift in bowl], lambda r, i: lining if r < 2 else main, on_head)
+    edge = [-u for u in half[8:0:-1]] + half[:9]
+    m.loft(tube([shell(u, 0.02, 0.0) for u in edge], [0.02] + [0.036] * 15 + [0.02], 8), lambda r, i: seam, on_head)  # padded rim
+    m.patch(shell, [BACK - 0.07, BACK + 0.07], [0.02, 0.2, 0.35, 0.5, 0.65, 0.8, 0.92], 0.009, seam, on_head, inset=0.012)
+    return m.finish(material, 1500, smooth=50)
+
+
+def guard_mask_shape(u, v):
+    """The front of the mask: v from -1 at the chin to 1 at the forehead. Bulges forward like a fencer's, and leans back at the top, so that it fits under a hat."""
+    k = 1 - 0.2 * v * v if v > 0 else 1 - 0.13 * abs(v) ** 2.5 - 0.05 * v * v
+    return Vector((math.sin(u) * 0.24 * k, HEAD_Y - math.cos(u) * 0.3 * k - 0.02 * (1 - v * v) * max(0.0, 1 - abs(u) / 0.5), 2.765 + v * (0.215 if v > 0 else 0.255)))
+
+
+def guard_mask(material, main="black", frame="rock_dark"):
+    """Covers the whole face."""
+    m, on_head, face = Clothes("goggles_guard"), only("Head"), lifted(guard_mask_shape)
+    us, vs = [-1.25, -0.95, -0.62, -0.3, 0, 0.3, 0.62, 0.95, 1.25], [-1, -0.75, -0.4, 0, 0.4, 0.75, 1]
+    m.patch(face, us, vs[::2], 0.012, frame, on_head, inset=0.04)
+    m.patch(face, [u * 0.86 for u in us], [v * 0.86 for v in vs], 0.026, main, on_head, inset=0.04)
+    triangle(m, lambda x, y, lift: face(x * 0.46, y * 0.46, 0.026 + lift), on_head, 0.012)
+    return m.finish(material, 700, smooth=50)
+
+
+def tshirt(material, main="yellow", trim="orange", dark="black", lining="gold_dark"):
+    """A loose T-shirt with a sunset and a palm on the back, which the game's camera sees. Its sleeves are open, and the bare arms come out of them."""
+    m, n = Clothes("jacket_short_sunset"), 20
+    body = torso([(1.33, (0.35, 0.282, 0.255)), (1.46, (0.345, 0.285, 0.252)), (1.75, (0.305, 0.272, 0.228)), (2.05, (0.308, 0.272, 0.255)),
+                  (2.3, (0.32, 0.245, 0.262)), (2.42, (0.265, 0.18, 0.225)), (2.49, (0.165, 0.122, 0.17)), (2.54, (0.115, 0.09, 0.145))], 2.4)
+    m.loft([ring(lambda u, z: body(u, z, -0.03), n, 1.42)] + [ring(lambda u, z: body(u, z, -0.02), n, 1.335)] + [ring(body, n, z) for z in (1.33, 1.37, 1.5, 1.65, 1.8, 1.95, 2.1, 2.22, 2.32, 2.41, 2.475)]
+           + [ring(lambda u, z: body(u, z, lift), n, z, lambda u: -0.02 * math.cos(u)) for z, lift in ((2.475, 0.014), (2.52, 0.014), (2.525, 0.0))],
+           lambda r, i: lining if r == 0 else trim if r < 3 or r > 11 else main, torso_weights)
+    m.patch(body, spread(0.35, 0.95, 3), [2.0, 2.09, 2.17], 0.014, main, torso_weights, inset=0.012)  # pocket
+    m.patch(body, spread(0.33, 0.97, 3), [2.15, 2.19], 0.02, trim, torso_weights, inset=0.008)
+
+    place = lambda x, y, lift: body(BACK - x * 0.82, 1.93 + y * 0.24, lift)
+    sun = lambda u, v, lift: place(u * math.sqrt(1 - v * v), v, lift)
+    for low, high, colour in ((0.42, 0.97, "orange"), (0.05, 0.35, "orange_dark"), (-0.27, -0.03, "red_light"), (-0.52, -0.34, "red"), (-0.72, -0.59, "pink")):
+        m.patch(sun, spread(-1, 1, 8), [low, (low + high) / 2, high], 0.01, colour, torso_weights, inset=0.006)
+    m.patch(lambda u, v, lift: place(0.3 + u * (0.075 - 0.03 * v) - 0.28 * v * v, v * 1.15 - 0.85, lift), [-1, 1], spread(0, 1, 5), 0.02, dark, torso_weights, inset=0.004)  # trunk
+    for along, up, droop in ((-0.75, 0.05, 0.5), (-0.62, 0.42, 0.45), (-0.25, 0.6, 0.32), (0.3, 0.6, 0.36), (0.62, 0.36, 0.45), (0.72, 0.0, 0.5)):
+        size = math.hypot(along, up)
+
+        def leaf(u, v, lift):
+            wide = v * (0.012 + 0.1 * math.sin(math.pi * u ** 0.8))
+            return place(0.02 + along * u - up / size * wide, 0.3 + up * u - droop * u * u + along / size * wide, lift)
+        m.patch(leaf, spread(0, 1, 5), [-1, 1], 0.022, dark, torso_weights, inset=0.004)
+
+    for side in (-1, 1):
+        k = 12
+        arm = sleeve([(0, 0.17), (0.35, 0.165), (0.72, 0.178)], side)
+        weigh = sleeve_weights(side)
+        inside = [ring(lambda u, t: arm(u, t, -0.025), k, t) for t in (0.71, 0.5)]
+        m.loft(shoulder_cap(0.17, side, k) + [ring(arm, k, t) for t in (0, 0.2, 0.45, 0.62, 0.72)] + inside, lambda r, i: main if r < 6 else trim if r < 8 else lining, weigh)
+    return m.finish(material, 3200)
+
+
+def flower(m, place, weigh, petals="white", heart="yellow", n=20):
+    """A hibiscus printed on cloth: five petals and a heart. place(x, y, lift) as for the triangle."""
+    def round_(size, lift, count, wave=0.0):
+        points = []
+        for i in range(count):
+            a = i * math.tau / count
+            r = size * (1 - wave * (1 - abs(math.cos(2.5 * a)) ** 0.4))
+            points.append(place(math.sin(a) * r, math.cos(a) * r, lift))
+        return points
+    m.loft([round_(1, -0.012, n, 0.55), round_(0.97, 0.012, n, 0.55), round_(0.25, 0.012, n)], lambda r, i: petals, weigh)
+    m.loft([round_(0.27, 0.0, 8), round_(0.25, 0.022, 8), round_(0.13, 0.026, 8)], lambda r, i: heart, weigh)
+
+
+def board_shorts(material, main="teal", trim="white", dark="teal_dark"):
+    """Wide board shorts that end above the knee, with flowers. Like the trousers, their upper edge stays inside every jacket."""
+    m, n = Clothes("trousers_short_flowers"), 16
+    waist = torso([(1.24, (0.2, 0.15, 0.15)), (1.34, (0.325, 0.245, 0.225)), (1.5, (0.33, 0.255, 0.235)), (1.66, (0.27, 0.235, 0.215)), (1.7, (0.26, 0.225, 0.205))], 2.4)
+    m.loft([ring(waist, 18, z) for z in (1.24, 1.34, 1.5, 1.62, 1.7)], lambda r, i: trim if r == 3 else main, torso_weights)
+    for s in (-1, 1):
+        m.patch(waist, [s * 0.05, s * 0.1], [1.47, 1.55, 1.66], 0.02, "yellow", torso_weights, inset=0.005)  # drawstring
+    for side in (-1, 1):
+        weigh = only(("Left" if side > 0 else "Right") + "UpLeg")
+        cloth = leg([(0.97, (0.236, -0.05, 0.185, 0.198)), (1.15, (0.205, -0.06, 0.18, 0.195)), (1.32, (0.172, -0.069, 0.172, 0.185))], side)
+        cap = [[Vector((side * (HIP.x + math.sin(a) * 0.17 * math.cos(b)), HIP.y - math.cos(a) * 0.18 * math.cos(b), HIP.z + 0.175 * math.sin(b)))
+                for a in [i * math.tau / n for i in range(n)]] for b in (0.0, 0.5, 1.0)]
+        inside = [ring(lambda u, z: cloth(u, z, -0.025), n, z) for z in (1.07, 0.975)]
+        m.loft(inside + [ring(cloth, n, z) for z in (0.97, 1.005, 1.08, 1.2, 1.32)] + cap, lambda r, i: dark if r == 0 else trim if r < 3 else main, weigh)
+        m.patch(cloth, [LEFT - 0.17, LEFT + 0.17], [1.01, 1.1, 1.2, 1.31], 0.01, "yellow", weigh, inset=0.012)
+        for u, z, size in ((-0.05, 1.17, 0.085), (0.78, 1.08, 0.05), (2.35, 1.13, 0.085), (3.2, 1.22, 0.055)) if side > 0 else ((0.2, 1.1, 0.06), (0.75, 1.22, 0.08), (2.7, 1.12, 0.08)):
+            flower(m, lambda x, y, lift: cloth(u + x * size / 0.185, z + y * size, lift), weigh)
+    return m.finish(material, 2200)
+
+
+def surfboard(material):
+    """The snowboard of the summer skin, in the shape of a surfboard: a pointed nose, a swallow tail and three fins, which run in the snow.
+    Without bindings. As long as props.snowboard, at its back foot as wide, and as thick as that one is with its bindings: the game puts the feet and the grabbing hand there."""
+    m, half, free = Clothes("snowboard_surf"), 0.75, lambda p: {}
+    bend = lambda y: 0.11 * max(0, (y - 0.35) / 0.4) ** 2 + 0.07 * max(0, (-y - 0.4) / 0.35) ** 2
+    thick = lambda y: 0.075 - 0.03 * max(0, (abs(y) - 0.34) / 0.41)
+    wide = lambda y: 0.185 * ((1 - (y / half) ** 2.6) ** 0.75 if y > 0 else 1 - 0.6 * (-y / half) ** 2.2)
+    ys = [-0.75, -0.7, -0.62, -0.54, -0.52, -0.4, -0.26, -0.1, 0.06, 0.22, 0.34, 0.42, 0.44, 0.52, 0.54, 0.61, 0.63, 0.69, 0.725, 0.744]
+    # The colours change where the rows are; each one is from there on, towards the nose. The first is of the deck, the second of the underside.
+    bands = [(-0.75, "red_light", "teal"), (-0.62, "orange", "teal"), (-0.54, "white", "white"), (-0.52, "teal", "yellow"), (0.34, "yellow", "yellow"),
+             (0.42, "white", "white"), (0.44, "orange", "orange"), (0.52, "white", "white"), (0.54, "red_light", "red_light"), (0.61, "white", "white"), (0.63, "pink", "pink")]
+    rings = []
+    for y in ys:
+        w, z, t = wide(y), bend(y), thick(y)
+        s = min(0.011, 0.4 * w)  # half the line down the middle
+        ahead = 0.07 if y == ys[0] else 0 if y == ys[-1] else min(0.035, 0.6 * (half - y))  # the middle runs ahead: the bands are arrows, and the tail is notched
+        rings.append([Vector((x, y + (ahead if abs(x) == s else 0), z + up)) for x, up in (
+            (-0.8 * w, 0.004), (-s, 0), (s, 0), (0.8 * w, 0.004), (w, 0.5 * t), (0.88 * w, t - 0.003), (s, t), (-s, t), (-0.88 * w, t - 0.003), (-w, 0.5 * t))])
+
+    def colour(row, i):
+        _, deck, under = [band for band in bands if band[0] <= ys[row] + 1e-6][-1]
+        return "white" if i in (3, 4, 6, 8, 9) else under if i < 3 else deck
+    m.loft(rings, colour, free)
+    m.bm.verts.ensure_lookup_table()
+    tail = m.bm.verts[:10]
+    m.bm.faces.remove(m.bm.faces.get(tail))  # one flat face would fill the notch
+    for corners in ((1, 2, 6, 7), (0, 1, 7, 8, 9), (2, 3, 4, 5, 6)):
+        m.bm.faces.new([tail[i] for i in corners])[m.colour] = NAMES.index("white")
+    deck = lambda x0, y0, size: lambda x, y, lift: Vector((x0 + x * size, y0 + y * size, bend(y0 + y * size) + thick(y0 + y * size) - 0.002 + lift * 0.35))
+    under = lambda x0, y0, size: lambda x, y, lift: Vector((x0 + x * size, y0 + y * size, bend(y0 + y * size) + 0.001 - lift * 0.35))
+    for place in (deck(0, 0, 0.1), deck(0.08, -0.41, 0.05), under(0, 0.12, 0.12), under(-0.068, -0.1, 0.065), under(0.045, -0.26, 0.08)):
+        flower(m, place, free)
+    for x, y, long, deep in ((0, -0.6, 0.085, 0.066), (-0.08, -0.47, 0.07, 0.046), (0.08, -0.47, 0.07, 0.046)):
+        outline = [(0.5, 0.012), (0.1, -0.6), (-0.45, -1), (-0.6, -0.95), (-0.35, -0.4), (-0.4, 0.012)]  # swept back
+        m.loft([[Vector((x + side * 0.005, y + a * long, bend(y) + (b * deep if b < 0 else 0.012))) for a, b in outline] for side in (-1, 1)], lambda r, i: "orange", free)
+    return Model.finish(m, material, (None, 1.5, None), 1400, below=0.045, smooth=40)
+
+
+def sunglasses(material, frame="red", lens="black", glint="white"):
+    """Two rounded lenses, a bridge and the arms that run back to the ears."""
+    m, on_head = Clothes("goggles_sunglasses"), only("Head")
+    face = lifted(lambda u, z: Vector((math.sin(u) * 0.207, HEAD_Y - math.cos(u) * 0.252, z)))
+    for s in (-1, 1):
+        def eye(x, y, lift, size=1.0):
+            wide, high = x * math.sqrt(1 - 0.42 * y * y), y * math.sqrt(1 - 0.42 * x * x)  # a square with round corners
+            return face(s * (0.45 + 0.35 * size * wide), 2.81 + 0.068 * size * high + 0.008 * wide, lift)
+        grid = [-1, -0.62, 0, 0.62, 1]
+        m.patch(eye, grid, grid, 0.03, frame, on_head, inset=0.1, deep=0.0)
+        m.patch(lambda x, y, lift: eye(x, y, lift, 0.78), grid, grid, 0.038, lens, on_head, inset=0.1, deep=0.0)
+        m.patch(lambda x, y, lift: face(0.45 * s - 0.1 + x * 0.05 + y * 0.03, 2.83 + y * 0.02, lift), [-1, 1], [-1, 1], 0.041, glint, on_head, inset=0.01, deep=0.0)
+        m.patch(face, [s * u for u in (0.72, 1.1, 1.48, 1.85)], [2.822, 2.85], 0.016, frame, on_head, inset=0.004, deep=0.004)
+    m.patch(face, [-0.16, 0, 0.16], [2.815, 2.845], 0.03, frame, on_head, inset=0.006, deep=0.0)
+    return m.finish(material, 700, smooth=50)
+
+
+def second_pieces(m):
+    """Painted into the second picture."""
+    return [
+        guard_jacket(m), guard_hood(m), guard_mask(m),
+        trousers(m, "trousers_guard", "pink", "pink_dark", "black", cargo=True),
+        boots(m, "boots_guard", "black", "rock", "pink", sole="rock"), gloves(m, "gloves_guard", "black", "rock", "pink"),
+        tshirt(m), board_shorts(m), sunglasses(m),
+    ]
 
 
 def pieces(m):
@@ -560,21 +768,115 @@ def pieces(m):
 KENNEY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kenney")
 
 
-def skins():
-    """The painted faces. The man's is Kenney's as it is; the woman's loses the piercing under her lip."""
-    shutil.copy(os.path.join(KENNEY, "skater-masculine.png"), os.path.join(OUT, "riders", "skin_man.png"))
-    image = bpy.data.images.load(os.path.join(KENNEY, "skater-feminine.png"))
-    size, pixels = image.size[0], list(image.pixels)
-    at = lambda x, y: 4 * ((size - 1 - y) * size + x)  # y counts from the top, as in a paint program
-    skin = pixels[at(305, 281):at(305, 281) + 4]
-    for y in range(274, 290):
-        for x in range(314, 330):
-            pixels[at(x, y):at(x, y) + 4] = skin
-    image.pixels = pixels
-    image.filepath_raw = os.path.join(OUT, "riders", "skin_woman.png")
-    image.save()
+# The underwear, and the skin around it in the tones of Kenney's hands. Not from the palette, whose picture it is not in.
+WEAR = {"cloth": "#c3cee0", "shade": "#a9b7cf", "trim": "#3a4468", "skin": "#f59574", "skin_under": "#f58c6a", "skin_line": "#dd7452"}
 
 
+# The rows of the legs in Kenney's picture, and where they lie in ours: the shorts get more room, for a clean edge, and the bare legs less.
+LEG_ROWS = (764, 787, 899, 999, 1024), (764, 787, 983, 1013, 1024)
+
+
+def shorts(data):
+    """Rounds Kenney's hips between the legs, where they have hard corners and the light made a bump. Also moves the legs to their new rows in the picture. Returns the normals."""
+    if data.has_custom_normals:
+        data.attributes.remove(data.attributes["custom_normal"])
+    bm = bmesh.new()
+    bm.from_mesh(data)
+    near = lambda v, side, low, high: abs(v.co.x) < side and low < v.co.z < high
+    for v in bm.verts:
+        if near(v, 0.1, 1.3, 1.45):
+            v.co.y += (1 - abs(v.co.x) / 0.1) * (-0.04 if v.co.y < -0.15 else 0.02 if v.co.y > 0.02 else 0)
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if all(near(v, 0.22, 1.05, 1.56) for v in e.verts)], cuts=2, use_grid_fill=True)
+    for _ in range(6):
+        bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if near(v, 0.17, 1.22, 1.5)], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    for face in bm.faces:
+        face.smooth = True
+    bm.to_mesh(data)
+    bm.free()
+    normals = [Vector(n.vector) for n in data.corner_normals]
+    for corner in data.uv_layers.active.data:
+        x, y = corner.uv.x * 1024, 1024 - corner.uv.y * 1024
+        if x > 611 and y > 764:
+            corner.uv.y = 1 - np.interp(y, *LEG_ROWS) / 1024
+    return normals
+
+
+def skins(bodies):
+    """The painted bodies. Heads and hands are Kenney's, without piercings, gloves and the woman's green strand. The rest is underwear, a sleeveless top and shorts, and bare arms, legs and feet, so that T-shirts and shorts can go over it."""
+    def load(file):
+        image = bpy.data.images.load(os.path.join(KENNEY, file + ".png"))
+        pixels = np.empty(len(image.pixels), "f")
+        image.pixels.foreach_get(pixels)
+        return image, pixels.reshape(image.size[1], image.size[0], 4)[::-1]  # rows from the top, as in a paint program
+
+    images = {"man": load("skater-masculine"), "woman": load("skater-feminine")}
+    man, woman = images["man"][1], images["woman"][1]
+    y, x = np.mgrid[0:1024, 0:1024] + 0.5
+
+    ring = (x > 266) & (x < 277) & (y > 192) & (y < 203)  # in the man's eyebrow, whose edge goes on under it
+    brow = np.clip(x - 267 - 1.5 * (199.5 - y), 0, 1)[..., None]
+    man[ring] = (man[212, 262] * (1 - brow) + man[205, 272] * brow)[ring]
+    woman[274:290, 314:330] = woman[281, 305]  # under her lip
+    strand = (y < 480) & (x < 639) & (woman[..., 1] > woman[..., 0])
+    woman[strand] = woman[20, 300]
+    skin, black = woman[212, 262].copy(), woman[20, 300].copy()  # her hair gets the brown of the ponytail; eye and mouth stay black
+    eye, mouth = (x > 262) & (x < 301) & (y > 209) & (y < 242), (x > 302) & (x < 340) & (y > 254) & (y < 274)
+    hair = np.clip((skin[0] - woman[..., 0]) / (skin[0] - black[0]), 0, 1) * ((y < 480) & (x < 639) & ~eye & ~mouth)
+    woman[..., :3] += hair[..., None] * (np.array(props.rgb("bark")) - black[:3])
+    hands = ((x > 824) & (y > 134) & (y < 524)) | ((x > 639) & (y > 524) & (y < 764))
+    man[hands] = woman[hands]
+
+    fabric = np.zeros((1024, 1024, 1), "f")
+
+    def wear(where, name, light=1.0):
+        colour = np.ones((1024, 1024, 4), "f")
+        colour[..., :3] = [int(WEAR[name][i:i + 2], 16) / 255 for i in (1, 3, 5)] * np.broadcast_to(light, (1024, 1024))[..., None]
+        share = np.asarray(where, "f")[..., None]
+        for pixels in (man, woman):
+            pixels[:] = pixels * (1 - share) + colour * share
+        fabric[:] = fabric * (1 - share) + share * (not name.startswith("skin"))
+
+    between = lambda value, low, high: (value > low) & (value < high)
+    oval = lambda x, y, wide, high: np.clip((1 - np.hypot(x / wide, y / high)) * high + 0.5, 0, 1)  # with a soft edge
+    # The top: back, collar and front lie below each other, the arms left and right of the collar.
+    top, side, front = (x < 639) & (y > 490), np.abs(x - 320), y - 745
+    wear(top, "cloth", 1 - 0.1 * np.clip(np.abs(front) / 260, 0, 1) ** 2)
+    wear(oval(x - 320, y - 748, 50, 38), "trim")
+    wear(between(x, 311, 329) & between(front, 30, 118), "shade")
+    for button in (54, 78, 102):
+        wear(oval(x - 320, front - button, 4.5, 4.5), "trim")
+    arms, hole = top & (np.abs(front) < 86), 63 + 16 * (front / 85) ** 2
+    wear(arms * np.clip(side - hole + 5.5, 0, 1), "trim")
+    wear(arms * np.clip(side - hole + 0.5, 0, 1), "skin")
+    wear(arms * np.clip(side - hole + 0.5, 0, 1) * np.clip((np.abs(front) - 40) / 45, 0, 1), "skin_under")
+    # The shorts, from the waist down, then the legs and the feet. In Kenney's rows, see LEG_ROWS.
+    legs, feet, row = (x > 611) & (y > 764), between(x, 639, 824) & (y < 524), np.interp(y, *reversed(LEG_ROWS))
+    left = np.where(x < 727, 1454 - x, np.where(x > 917, 1834 - x, x))  # the right leg lies mirrored on both sides of the left one
+    waist = np.interp(left, [807, 818, 826, 838], [787, 802, 802, 787])  # the mesh begins lower at the sides
+    height = np.interp(left, [742, 765, 780, 803, 822, 840, 861, 882, 902], [1.11, 1.13, 1.17, 1.21, 1.27, 1.25, 1.19, 1.14, 1.11])  # of the leg's points in row 874
+    hem = 874 + (height - 1.17) * 107  # so that the edge is level
+    wear(legs, "cloth")
+    wear(legs * np.clip((waist + 14 - row) * 1.75 + 0.5, 0, 1), "trim")
+    wear(legs * np.clip((row - hem + 5) * 1.75 + 0.5, 0, 1), "trim")
+    wear(legs * np.clip((row - hem) * 1.75 + 0.5, 0, 1), "skin")
+    wear(feet, "skin")
+    wear((x > 639) & (y < 134), "skin_under")  # the soles
+    for foot in (0, 175):
+        for toe in (711, 719, 728, 738):
+            wear(between(x, toe - 0.8, toe + 0.8) & between(y - foot, 270, 300), "skin_line")
+
+    for name, (image, pixels) in images.items():
+        image.pixels.foreach_set(pixels[::-1].ravel())
+        folds = crease(bodies[name], image)[::-1]
+        share = fabric * 0.85
+        pixels[:] = pixels * (1 - share) + folds * share
+        image.pixels.foreach_set(pixels[::-1].ravel())
+        image.filepath_raw = os.path.join(OUT, "riders", f"skin_{name}.png")
+        image.save()
+
+
+# Two slots have a second part, for what a T-shirt and shorts leave bare: a piece whose name goes on with "short" hides only the first.
+BARE = {"jacket": ("jacket_arms", lambda face: all(abs(p.x) > 0.42 for p in face)), "trousers": ("trousers_legs", lambda face: any(p.z < 1.09 for p in face))}
 SLOTS = {"head": ("Head", "Neck"), "boots": ("Foot", "Toes"), "trousers": ("UpLeg", "Leg", "Hips"), "gloves": ("Hand",),
          "jacket": ("Shoulder", "Arm", "ForeArm", "Spine", "Chest", "UpperChest")}
 
@@ -584,7 +886,7 @@ def slot_of(bone):
     return next(slot for slot, starts in SLOTS.items() if bone.startswith(starts))
 
 
-def body(name, mesh, material):
+def body(name, mesh, normals, material):
     """Cuts one of Kenney's bodies into a mesh per slot, so that clothes can hide what they cover."""
     data, groups, parts = mesh.data, [g.name for g in mesh.vertex_groups], []
     data.materials.clear()
@@ -595,17 +897,28 @@ def body(name, mesh, material):
         for v in face.vertices:
             for g in data.vertices[v].groups:
                 weight[groups[g.group]] = weight.get(groups[g.group], 0) + g.weight
-        return slot_of(max(weight, key=weight.get))
+        found = slot_of(max(weight, key=weight.get))
+        bare, is_bare = BARE.get(found, (found, all))
+        return bare if is_bare([data.vertices[v].co for v in face.vertices]) else found
     slots = [slot(f) for f in data.polygons]
-    for want in SLOTS:
+    for want in [*SLOTS, *(name for name, _ in BARE.values())]:
         part = mesh.copy()
         part.data = data.copy()
         part.name = part.data.name = want
         bm = bmesh.new()
         bm.from_mesh(part.data)
-        bmesh.ops.delete(bm, geom=[f for f, s in zip(bm.faces, slots) if s != want], context="FACES")
+        kept = {f: [normals[l.index] for l in f.loops] for f in bm.faces}
+        shins = set()
+        if want == "boots":  # the feet go up under the trousers, or there would be a gap when the boots are off
+            shins = {f for f, s in zip(bm.faces, slots) if s == "trousers_legs" and all(v.co.z < 0.5 for v in f.verts)}
+        bmesh.ops.delete(bm, geom=[f for f, s in zip(bm.faces, slots) if s != want and f not in shins], context="FACES")
+        if shins:  # a little thinner than the legs, which may be drawn too
+            for v, inward in [(v, -v.normal) for v in bm.verts if v.co.z > 0.25]:
+                v.co += inward * 0.012
         bm.to_mesh(part.data)
+        kept = [n for f in bm.faces for n in kept[f]]
         bm.free()
+        part.data.normals_split_custom_set(kept)  # those of the whole body, or the cuts would show as edges
         parts.append(part)
     print(f"BODY    {name:14} {', '.join(f'{p.name} {len(p.data.polygons)}' for p in parts)}")
     return parts
@@ -643,7 +956,6 @@ if __name__ == "__main__":
     os.makedirs(os.path.join(OUT, "riders"), exist_ok=True)
     steady_files()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    skins()
     skeleton, man = kenney("character-large")
     other, woman = kenney("character-feminine")
     bpy.data.objects.remove(other)
@@ -653,12 +965,21 @@ if __name__ == "__main__":
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     for bone in skeleton.pose.bones:
         bone.matrix_basis.identity()  # the file has a pose in it, and SkeletonRider starts from the shape the clothes are made for
-    for name, mesh in (("man", man), ("woman", woman)):
-        export("body_" + name, skeleton, body(name, mesh, bpy.data.materials.new("Skin")))
+    bodies = {"man": man, "woman": woman}
+    normals = {name: shorts(mesh.data) for name, mesh in bodies.items()}
+    skins(bodies)
+    for name, mesh in bodies.items():
+        export("body_" + name, skeleton, body(name, mesh, normals[name], bpy.data.materials.new("Skin")))
         bpy.data.materials.remove(bpy.data.materials["Skin"])
     cloth = bpy.data.materials.new("Cloth")
     clothes, board = pieces(cloth), props.snowboard(cloth)
     bake(clothes + [board], cloth)
-    for piece in clothes:
+    second = bpy.data.materials.new("Cloth2")
+    more = second_pieces(second)
+    guard_board = props.snowboard(second, "snowboard_guard", "pink", "black", "white", "pink", sign="white")
+    surf = surfboard(second)
+    bake(more + [guard_board, surf], second)
+    for piece in clothes + more:
         export(piece.name, skeleton, [piece])
-    props.export(board)
+    for made in (board, guard_board, surf):
+        props.export(made)

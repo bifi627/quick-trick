@@ -22,6 +22,7 @@ public sealed class ModelsImporter : AssetPostprocessor
         // All models but the snow, what is far away, the riders' bodies, their clothes and the snowboard share one material, so the phone draws them without switching. A new body needs its skin assigned by hand.
         importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Palette"), AssetDatabase.LoadAssetAtPath<Material>(Folder + "Palette.mat"));
         importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Cloth"), AssetDatabase.LoadAssetAtPath<Material>(Folder + "Riders/Cloth.mat"));
+        importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Cloth2"), AssetDatabase.LoadAssetAtPath<Material>(Folder + "Riders/Cloth2.mat"));
         importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Snow"), AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Materials/Field.mat"));
         importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Far"), AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Materials/Far.mat"));
     }
