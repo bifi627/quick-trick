@@ -45,6 +45,10 @@ The app asks Play for an update when it starts and when it comes back from the b
 - The code is `Unity/Assets/Plugins/Android/PlayUpdate.java`, called by `GameRunner`. Google's library is added in `mainTemplate.gradle` beside it, which is a copy of Unity's template with that dependency and those of the Google login (`GoogleLogin.java`). After a Unity update, compare it with the new version's own file (`Editor/Data/PlaybackEngines/AndroidPlayer/Tools/GradleTemplates`).
 - The library sends device metadata, the app's version and its installed modules to Google. That belongs in the Data safety form in Play Console, once the app needs one ([Google's list](https://developer.android.com/guide/playcore/in-app-updates)).
 
+## Release notes
+
+CI fills in the title of the last commit. For a release that collects several merges, ask an agent for the notes with the version testers have now: `/release-notes 0.1.52`. It reads the commits between that version and the draft and gives you the text. Paste it in Play Console (Internal testing, Releases, Edit on the draft) right before publishing: the next merge that changes the game uploads a new draft with its own title.
+
 ## Secrets
 
 Repository settings, Secrets and variables, Actions; or `gh secret set NAME`, which asks for the value.
