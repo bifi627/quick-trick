@@ -86,7 +86,7 @@ public sealed class EndScreen : MonoBehaviour
         Daily known = Leaderboard.Current.Daily?.Find(daily.day); // the server's latest answer. In the next week there is none about this day any more
         daily = known ?? daily;
         int result = runner.Sim.GoalCounts[0], reached = daily.Reached(result);
-        bool finished = runner.Sim.Hearts > 0;
+        bool finished = runner.Sim.Completed;
         Hud.ShowMarks(marks, daily, finished ? result : null);
         rank.Say(!finished ? "daily-not-finished"
             : reached == 0 || daily.Has(reached - 1) ? null
@@ -119,8 +119,7 @@ public sealed class EndScreen : MonoBehaviour
         bool best = challenge == null && runner.Counts && run.Score > runner.BestBefore, done = challenge != null && runner.Sim.Completed;
         screen.EnableInClassList("challenge", challenge != null);
         outcome.EnableInClassList("i-trophy", best);
-        outcome.EnableInClassList("i-coins", runner.Daily?.ForPoints == false);
-        outcome.EnableInClassList("i-points", runner.Daily?.ForPoints == true);
+        foreach (string icon in new[] { "coins", "points", "flag" }) outcome.EnableInClassList("i-" + icon, runner.Daily?.Icon == icon);
         outcome.EnableInClassList("i-check", done);
         outcome.EnableInClassList("hide", !best && !done);
         rank.RemoveFromClassList("hide");

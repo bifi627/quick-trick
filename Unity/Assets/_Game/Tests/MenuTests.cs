@@ -747,6 +747,32 @@ public sealed class MenuTests
     }
 
     [UnityTest]
+    public IEnumerator A_one_heart_counts_metres_and_its_medals_stay_after_the_crash()
+    {
+        (kind, firstMarks, thirdMark) = (DailyChallenge.OneHeart, "20,40", 3000);
+        yield return Load();
+        yield return Press("daily");
+        Assert.That(Look("daily-marks"), Is.EqualTo("[Medal] [Flag] 20 [Medal] [Flag] 40 [Medal] [Flag] 3000"));
+        online = false;
+        yield return Press("daily-play");
+        Assert.That((ui.Q("hearts").childCount, Displayed("clock"), Medals("goal-rows")), Is.EqualTo((1, false, ", , ")));
+        for (int i = 0; i < 1000 && runner.Sim.Distance < 45; i++) runner.Sim.Step(0);
+        yield return null;
+        yield return null; // this goes on before the frame has drawn the HUD
+        Assert.That((Medals("goal-rows"), Shown("medal-pop")), Is.EqualTo(("won, won, ", true)));
+        yield return Quickly(() => runner.CanRestart); // straight on, into the rock that every track begins with
+        yield return null;
+        int metres = runner.Sim.GoalCounts[0];
+        Assert.That((runner.Sim.Hearts, metres), Is.EqualTo((0, (int)runner.Sim.Distance)));
+        Assert.That((ui.Q<Label>("score").text, runner.Sim.Score > metres + 1), Is.EqualTo((metres.ToString(), true)), "metres alone, although a coin was picked up");
+        Assert.That((Look("over-title"), Look("outcome"), Look("final-score"), Look("why")), Is.EqualTo(("One Heart", "[Flag]", metres.ToString(), "[HeartBreak] [Rock]")));
+        Assert.That((Medals("over-marks"), Look("rank")), Is.EqualTo(("waits, waits, ", "Your new medals come with the connection")));
+        Assert.That(Look("over-marks"), Does.EndWith($"3000 -{3000 - metres}"));
+        yield return Press("home");
+        Assert.That((Shown("daily-page"), Look("daily-best")), Is.EqualTo((true, $"Your best: {metres}")));
+    }
+
+    [UnityTest]
     public IEnumerator A_day_of_a_kind_that_this_version_does_not_know_asks_for_the_update_and_leaves_the_others()
     {
         serversDay = "2026-12-30"; // a Wednesday

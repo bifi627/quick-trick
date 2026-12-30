@@ -160,6 +160,7 @@ Button:disabled .pic { opacity: 0.5; }
 .i-coins { --icon: url("Icons/Coin.png"); }
 .i-ramps, .i-ramp { --icon: url("Icons/Ramp.png"); }
 .i-points { --icon: url("Icons/Snowboarder.png"); }
+.i-flag { --icon: url("Icons/Flag.png"); }
 .i-trophy { --icon: url("Icons/Trophy.png"); }
 .i-podium { --icon: url("Pedestal.png"); }
 .i-up { --icon: url("Icons/Up.png"); }
