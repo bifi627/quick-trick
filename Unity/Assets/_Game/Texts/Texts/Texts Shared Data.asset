@@ -52,6 +52,11 @@ MonoBehaviour:
     m_Flags: 0
     m_Metadata:
       m_Items: []
+  - m_Id: 1881659094593536
+    m_Key: daily-one-heart
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
   - m_Id: 1797001522704385
     m_Key: daily-best
     m_Flags: 1

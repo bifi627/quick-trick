@@ -70,7 +70,7 @@ public sealed class TextTests
         string[] keys = Quests.All.Select(quest => "quest-" + quest.Id)
             .Concat(Quests.All.Where(quest => quest.Gates != null).Select(quest => "skip-" + quest.Id))
             .Concat(challenges.Select(challenge => "challenge-" + challenge.Id))
-            .Append("daily-" + DailyChallenge.CoinHunt)
+            .Concat(new[] { DailyChallenge.CoinHunt, DailyChallenge.TrickJam, DailyChallenge.OneHeart }.Select(kind => "daily-" + kind))
             .Concat(Enumerable.Range(1, 7).Select(day => "weekday-" + day))
             .Concat(challenges.SelectMany(challenge => challenge.Prompts).Select(prompt => prompt.Text))
             .Concat(challenges.SelectMany(challenge => challenge.Rules.Goals).Select(goal => goal.Sentence(1)?.Key))
@@ -251,7 +251,7 @@ public sealed class TextTests
         ui.Q<Label>("daily-streak").text = "365";
         foreach (string name in new[] { "daily-total", "daily-streak" }) ui.Q(name).parent.RemoveFromClassList("hide");
         ui.Q<Label>("daily-best").Say("daily-best", 170000);
-        string[] kinds = { "daily-" + DailyChallenge.CoinHunt, "daily-" + DailyChallenge.TrickJam };
+        string[] kinds = { "daily-" + DailyChallenge.CoinHunt, "daily-" + DailyChallenge.TrickJam, "daily-" + DailyChallenge.OneHeart };
         foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("daily-") && key != "daily-best"))
         {
             foreach (string name in new[] { "daily-name", "daily-notice", "daily-note" }) ui.Q<Label>(name).Say(kinds.Contains(key) || name == "daily-notice" || (name == "daily-note" && key is "daily-note" or "daily-outdated") ? key : null); // the card has no other
@@ -324,6 +324,8 @@ public sealed class TextTests
         Hud.ShowMarks(ui.Q("over-marks"), hunt, 1);
         ui.Q<Label>("over-title").Say("daily-" + DailyChallenge.CoinHunt);
         yield return Fits("end of a Coin Hunt");
+        ui.Q<Label>("over-title").Say("daily-" + DailyChallenge.OneHeart);
+        yield return Fits("end of a One Heart");
         Hud.ShowMarks(ui.Q("over-marks"), day, 1);
         ui.Q<Label>("over-title").Say("daily-" + DailyChallenge.TrickJam);
         ui.Q<Label>("final-score").text = "100000";

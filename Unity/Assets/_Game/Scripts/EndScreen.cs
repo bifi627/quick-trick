@@ -119,7 +119,7 @@ public sealed class EndScreen : MonoBehaviour
         bool best = challenge == null && runner.Counts && run.Score > runner.BestBefore, done = challenge != null && runner.Sim.Completed;
         screen.EnableInClassList("challenge", challenge != null);
         outcome.EnableInClassList("i-trophy", best);
-        foreach (string icon in new[] { "coins", "points", "up" }) outcome.EnableInClassList("i-" + icon, runner.Daily?.Icon == icon);
+        foreach (string icon in new[] { "coins", "points", "flag" }) outcome.EnableInClassList("i-" + icon, runner.Daily?.Icon == icon);
         outcome.EnableInClassList("i-check", done);
         outcome.EnableInClassList("hide", !best && !done);
         rank.RemoveFromClassList("hide");

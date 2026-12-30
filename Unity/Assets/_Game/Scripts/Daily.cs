@@ -21,11 +21,11 @@ public class Daily
     /// <summary>What to play, or null if this version of the app cannot: its rules are not the server's, or it does not know the kind.</summary>
     public DailyChallenge Challenge { get; internal set; }
 
-    /// <summary>The goal is points from combos, not coins.</summary>
+    /// <summary>The goal is points from combos.</summary>
     public bool ForPoints => challengeId == DailyChallenge.TrickJam;
 
     /// <summary>The icon of what the goal counts, for <see cref="Hud.Icon"/>.</summary>
-    public string Icon => challengeId switch { DailyChallenge.TrickJam => "points", DailyChallenge.OneHeart => "up", _ => "coins" };
+    public string Icon => challengeId switch { DailyChallenge.TrickJam => "points", DailyChallenge.OneHeart => "flag", _ => "coins" };
 
     /// <summary>The player's best result of the day, 0 without a finished run.</summary>
     public int Best => Math.Max(best, ridden);
@@ -69,7 +69,7 @@ public sealed class DailyWeek : Daily
         if (Account.Parse<DailyWeek>(json) is not { } week || !week.IsComplete) return null;
         week.earlier = week.earlier?.Where(day => day.IsComplete).ToArray() ?? Array.Empty<Daily>();
         if (week.rulesVersion != GameConfig.RulesVersion) return week;
-        foreach (Daily day in week.Days.Where(day => day.challengeId != DailyChallenge.OneHeart)) // the rules know it, but the pages and the HUD do not yet (#114)
+        foreach (Daily day in week.Days)
             try { day.Challenge = new DailyChallenge(day.challengeId, day.seed, day.marks); }
             catch (Exception e) when (e is NotSupportedException or ArgumentException) { } // newer than this app
         return week;
