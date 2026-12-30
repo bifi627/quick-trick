@@ -27,7 +27,7 @@ public sealed class Run
     public int? Medals { get; init; }
     public DateTime ReceivedAt { get; init; } = DateTime.UtcNow;
     public required RunRecord Record { get; init; }
-    /// <summary>The file as the app sent it, without what comes after the end of the run.</summary>
+    /// <summary>What the app sent, without what comes after the end of the run.</summary>
     public required byte[] Replay { get; init; }
 }
 
@@ -112,14 +112,9 @@ public static class RunEndpoints
             if (end.State != RiderState.Over) return Refuse("The run does not end in game over.");
 
             // Nothing plays what comes after the end, so it could be anything. A phone that calculates differently may have seen a later end; its run counts.
-            var file = upload.Replay;
             var steps = (int)Math.Round(end.Time / Simulation.FixedStepSeconds);
-            if (steps < replay.Steering.Count || replay.Inputs.Any(i => i.Step >= steps))
-            {
-                replay.Steering.RemoveRange(steps, replay.Steering.Count - steps);
-                replay.Inputs.RemoveAll(i => i.Step >= steps);
-                file = replay.Encode();
-            }
+            replay.Steering.RemoveRange(steps, replay.Steering.Count - steps);
+            replay.Inputs.RemoveAll(i => i.Step >= steps);
 
             record.Version = upload.Version!;
             var medals = day?.Challenge.Medals(end);
@@ -137,7 +132,7 @@ public static class RunEndpoints
                 RulesVersion = GameConfig.RulesVersion,
                 Platform = upload.Platform!,
                 Record = record,
-                Replay = file,
+                Replay = replay.Encode(), // not the bytes that came: they can hold more than Decode reads
             });
             if (ticket is not null) ticket.UsedAt = DateTime.UtcNow;
             try { await db.SaveChangesAsync(); }

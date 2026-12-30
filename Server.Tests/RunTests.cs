@@ -182,6 +182,12 @@ public partial class ServerTests
         stored.Steering.Should().Equal(honest.Steering);
         stored.Inputs.Should().Equal(honest.Inputs);
         stored.EndHash.Should().Be(honest.EndHash);
+
+        // Behind the packed data, where nobody reads it.
+        var behind = Guid.NewGuid();
+        byte[] file = [.. honest.Encode(), .. new byte[1000]];
+        (await client.PutAsJsonAsync($"/v1/runs/{behind}", new { board = "test", version = "1", platform = "x", replay = file })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await WithDb(db => db.Runs.SingleAsync(r => r.Id == behind))).Replay.Should().Equal(honest.Encode());
     }
 
     [Test]
