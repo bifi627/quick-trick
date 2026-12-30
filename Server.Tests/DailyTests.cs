@@ -62,7 +62,7 @@ public partial class ServerTests
         view.Earlier.Select(d => d.Day).Should().Equal(Enumerable.Range(1, before).Select(i => Today.AddDays(-i)).Reverse());
         view.Earlier.Should().OnlyContain(d => d.Marks.Length == 3);
         if (before == 0) return; // on a Monday, yesterday is in the week before
-        view.Earlier[^1].Should().BeEquivalentTo(new { Seed = HuntSeed, Best = Hunts.Value.TwoMedals.Play().End.GoalCounts[0], Medals = 2 });
+        view.Earlier[^1].Should().BeEquivalentTo(new { ChallengeId = "coin-hunt", Seed = HuntSeed, Best = Hunts.Value.TwoMedals.Play().End.GoalCounts[0], Medals = 2 });
         view.Earlier.SkipLast(1).Should().OnlyContain(d => d.Medals == 0 && d.Best == null && d.ChallengeId == DailyEndpoints.Make(d.Day, d.Seed)!.Id);
     }
 
