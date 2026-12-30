@@ -60,7 +60,7 @@ public sealed class DailyWeek : Daily
         if (Account.Parse<DailyWeek>(json) is not { } week || !week.IsComplete) return null;
         week.earlier = week.earlier?.Where(day => day.IsComplete).ToArray() ?? Array.Empty<Daily>();
         if (week.rulesVersion != GameConfig.RulesVersion) return week;
-        foreach (Daily day in week.Days)
+        foreach (Daily day in week.Days.Where(day => day.challengeId != DailyChallenge.TrickJam)) // the rules know it, but the pages and the HUD do not yet (#114)
             try { day.Challenge = new DailyChallenge(day.challengeId, day.seed, day.marks); }
             catch (Exception e) when (e is NotSupportedException or ArgumentException) { } // newer than this app
         return week;

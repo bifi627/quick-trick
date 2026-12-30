@@ -153,6 +153,16 @@ public class DailyRunTests
     }
 
     [Test]
+    public void A_rail_that_is_ridden_when_the_time_is_over_still_belongs_to_the_combo()
+    {
+        var rail = new TrackObject(ObjectType.Rail, 0, Minute - 20, 0.07, 0.6, length: 40);
+        var (sim, _) = Jam(JamMarks(100, 5000, 9000), [], rail);
+        sim.Distance.Should().BeGreaterThan(rail.Z + rail.Length, "the run goes on to the landing after it");
+        sim.Rail.Should().BeNull();
+        sim.GoalCounts[0].Should().BeCloseTo(480, 10, "all 40 metres pay");
+    }
+
+    [Test]
     public void The_last_landing_ends_the_run_also_on_a_ramp()
     {
         var (sim, launches) = Jam(JamMarks(500, 5000, 9000), [Trick.Flip], Ramp(Minute - 20, 1.2), Ramp(Minute + 16));
