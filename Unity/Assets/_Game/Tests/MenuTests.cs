@@ -625,6 +625,14 @@ public sealed class MenuTests
         Assert.That((Uploaded().Setup.Mode, Uploaded().Setup.Seed), Is.EqualTo((RunSetup.Daily, 54u)));
         yield return Press("daily-back");
         Assert.That(Medals("daily"), Is.EqualTo("won, won, "));
+
+        online = false;
+        yield return Press("daily");
+        yield return Press("daily-play");
+        yield return RideToTheEnd();
+        Leaderboard.Current = NoNetwork.Runs(); // the next day, not loaded yet
+        yield return Press("retry");
+        Assert.That((Shown("daily-page"), runner.Waiting, Look("daily-notice")), Is.EqualTo((true, true, "Loads with a connection")), "not the track of the day before");
     }
 
     private string Medals(string name) => string.Join(", ", ui.Q(name).Query(className: "medal").ToList().Select(medal => string.Join(" ", medal.GetClasses().Intersect(new[] { "won", "waits" }))));

@@ -254,6 +254,13 @@ public sealed class LeaderboardTests
     }
 
     [Test]
+    public void A_challenge_loaded_before_the_app_was_updated_does_not_ask_for_an_update()
+    {
+        File.WriteAllText(Path.Combine(NoNetwork.RunsFolder, "daily.json"), Day("2026-01-01", version: GameConfig.RulesVersion - 1));
+        Assert.That(Reopened().DailyNotice, Is.EqualTo("daily-offline"));
+    }
+
+    [Test]
     public async Task Medals_of_a_run_without_a_connection_wait_until_the_server_has_checked_it([Values] bool refused)
     {
         LogAssert.ignoreFailingMessages = true;

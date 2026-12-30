@@ -59,6 +59,7 @@ public sealed class Leaderboard
         uploads = Path.Combine(folder, "uploads");
         Try(() => { if (File.Exists(ticketFile)) ticket = Account.Parse<Ticket>(File.ReadAllText(ticketFile)); });
         Try(() => { if (File.Exists(dailyFile)) daily = Daily.Parse(File.ReadAllText(dailyFile)); });
+        if (daily?.rulesVersion < GameConfig.RulesVersion) daily = null; // loaded before the app was updated
     }
 
     /// <summary>
@@ -252,7 +253,7 @@ public sealed class Leaderboard
         fresh.ridden = Unsent && fresh.day == daily?.day ? daily.ridden : 0;
         daily = fresh;
         told = now();
-        dailyOld = false;
+        dailyOld = fresh.ridden > 0; // then the server has more to say
         SaveDaily();
     }
 

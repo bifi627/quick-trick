@@ -66,7 +66,8 @@ public sealed class EndScreen : MonoBehaviour
 
     private void Retry()
     {
-        if (runner.Challenge == null || !runner.Sim.Completed) runner.Restart();
+        if (runner.Daily != null && Leaderboard.Current.Daily?.Challenge == null) GetComponent<MenuPages>().Home(); // a new day that is not loaded yet: the page says so
+        else if (runner.Challenge == null || !runner.Sim.Completed) runner.Restart();
         else if (Quests.After(runner.Challenge.Id) is Challenge following) runner.StartChallenge(following.Id);
         else if (runner.FinishedQuest?.Gates == Feature.Endless) GetComponent<MenuPages>().ToEndless();
         else GetComponent<MenuPages>().Home();

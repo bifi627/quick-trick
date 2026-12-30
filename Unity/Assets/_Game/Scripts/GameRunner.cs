@@ -203,8 +203,7 @@ public sealed class GameRunner : MonoBehaviour
     /// <summary>Starts a run of today's challenge. Does nothing if there is none that this version can play.</summary>
     public void StartDaily()
     {
-        // The one of the last run if its day is over and the next is not loaded: the server still takes it for a day.
-        if ((Leaderboard.Current.Daily ?? Daily) is not { Challenge: { } challenge } today) return;
+        if (Leaderboard.Current.Daily is not { Challenge: { } challenge } today) return;
         Counts = false;
         Waiting = false;
         Begin(challenge.CreateSetup(), null);
