@@ -33,7 +33,7 @@ namespace Game.Core
         public int Rails;           // ridden
         public int Coins;
         public int FullLines;
-        public string EndedBy = ""; // "Bail", or the obstacle hit
+        public string EndedBy = ""; // "Bail", or the obstacle hit; empty at a finish line
         public double ShortBy;      // after a bail: seconds of air that were missing
 
         /// <summary>Counts the events of one or more steps. Each event must be passed exactly once.</summary>
@@ -69,6 +69,10 @@ namespace Game.Core
                         break;
                     case EventType.Coin: Coins++; break;
                     case EventType.Line: FullLines++; break;
+                    case EventType.Finish: // what happened on the way did not end the run
+                        EndedBy = "";
+                        ShortBy = 0;
+                        break;
                 }
             }
         }

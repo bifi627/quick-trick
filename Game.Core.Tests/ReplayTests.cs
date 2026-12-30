@@ -156,7 +156,9 @@ public class ReplayTests
     public void A_replay_of_other_rules_or_modes_is_not_played()
     {
         ((Action)(() => new Replay(new RunSetup { RulesVersion = GameConfig.RulesVersion + 1 }).Play())).Should().Throw<NotSupportedException>();
-        ((Action)(() => new Replay(new RunSetup { Mode = "daily" }).Play())).Should().Throw<NotSupportedException>();
+        ((Action)(() => new Replay(new RunSetup { Mode = "weekly" }).Play())).Should().Throw<NotSupportedException>();
+        ((Action)(() => new Replay(new RunSetup { Mode = RunSetup.Quest, ChallengeId = "steer" }).Play())).Should().Throw<NotSupportedException>();
+        ((Action)(() => new Replay(new RunSetup { Mode = RunSetup.Daily, ChallengeId = "other" }).Play())).Should().Throw<NotSupportedException>();
     }
 
     // The guard: committed replays, and what they led to under the rules version they were recorded with.

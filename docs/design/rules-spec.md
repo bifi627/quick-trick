@@ -178,6 +178,16 @@ In code: `Game.Core/QuestProgress.cs`.
 - **A tutorial stays finished.** If a later version adds challenges to a tutorial that a player has finished, it counts like a skipped one: its feature stays open, the new challenges are open, the count is the real one (such as "4 / 6"), and it is done again once all are.
 - Only the done challenges and the finished or skipped tutorials are saved. The rest follows from them.
 
+## Daily runs
+
+Decided by Dennis on 28 and 29 December 2026 (#114); the prototype has nothing like it. The words (daily challenge, mark, medal) are in `docs/glossary.md`. In code: `Game.Core/Daily.cs`; a daily run is a `RunSetup` with mode `daily`, the kind of challenge as challenge id and the seed of the day's track.
+
+- **Everything before "Quest runs" holds**, as in an endless run: the same generated track for the same seed, the same numbers, three hearts, all tricks.
+- **Coin Hunt** (`coin-hunt`), the only kind so far: collect coins on the first 1,500 m, about a minute. Coins picked up in the air or on a rail count like any other.
+- **The end.** The run ends at the finish line or at game over. Reaching the third mark does not end it: the player still has to bring it home.
+- **Medals.** Each of the three marks reached is one medal, judged at the finish line. A game over gives none, however many coins were collected.
+- **The marks** belong to the day's challenge and change nothing in the run. So they are not in the replay, and a day's marks can differ from another's without a new `RulesVersion`. The rules of a kind (length, what counts) are fixed for a `RulesVersion`.
+
 ## Rush (later)
 
 - Banked combos fill a rush bar: `raw / 2500` per combo. The bar drains slowly when idle and halves on a hit.

@@ -7,11 +7,14 @@ Quest mode is being built under issue #16: the tutorial teaches steering, ramps 
 | Term | Meaning |
 | --- | --- |
 | **Run** | One play from start to end, in one mode. |
-| **Mode** | `endless` or `quest`. Decides which track a run gets and where its result goes. A quest run never counts for the endless run log, the personal best or the leaderboard. |
+| **Mode** | `endless`, `quest` or `daily`. Decides which track a run gets and where its result goes. A quest or daily run never counts for the endless run log, the personal best or the leaderboard. |
 | **Track** | What the rider rides on. Either a **map** (hand-built, fixed objects, ends at a finish line) or **generated** (from the generator and a seed). |
 | **Predefined track** | A track that is the same for every player: a map, or a generated track with a fixed seed. |
 | **Goal** | One countable condition over what happens in runs: "collect 10 coins", "land 5 clean Grabs", "bank 3,000 points". The building block of challenges and tasks. |
-| **Challenge** | A single run on a predefined track with one or more goals. All goals must be met in that run, otherwise the player plays it again. `RunSetup.ChallengeId` is the field for the challenge a quest run plays. Each challenge sets its own rules: hearts, allowed tricks, speed. The track is predefined so that the challenge is the same for every player. |
+| **Challenge** | A single run on a predefined track with one or more goals. All goals must be met in that run, otherwise the player plays it again. `RunSetup.ChallengeId` is the field for the challenge a quest run plays, and for the kind of a daily one. Each challenge sets its own rules: hearts, allowed tricks, speed. The track is predefined so that the challenge is the same for every player. |
+| **Daily challenge** | One challenge per day, the same for every player, with one goal and three marks. Can be repeated as often as the player likes; the best run of the day counts. The first kind is **Coin Hunt**: coins before a finish line. |
+| **Mark** | A number that the goal of a daily challenge has to reach for a medal. Three per challenge, each higher than the one before. |
+| **Medal** | What a reached mark gives, so a daily challenge has up to three. Medals have no colours, are only counted, and only the server grants them. |
 | **Quest** | An ordered series of challenges that may give a reward. A quest opens when the one before it is finished. Only a tutorial can be skipped. |
 | **Task** | A goal with a scope (within one run, or across runs) and a reward. Not tied to a track; counts in endless runs only. Examples: 50 Grabs in one run, 200 coins across runs. |
 | **Tutorial** | A quest that gates a feature of the app and can be skipped as a whole after a confirming tap. A skipped tutorial counts as finished. The first one gates Endless. |
@@ -26,6 +29,7 @@ Quest mode is being built under issue #16: the tutorial teaches steering, ramps 
 Quest      = Challenge, Challenge, ... (-> Reward)
 Tutorial   = Quest that gates a feature
 Challenge  = predefined Track + rules + Goal, Goal, ... (+ Prompts)
+Daily challenge = predefined Track + rules + Goal with 3 Marks (-> up to 3 Medals)
 Task       = Goal + scope + Reward
 ```
 

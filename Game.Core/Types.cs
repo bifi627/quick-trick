@@ -1,6 +1,6 @@
 namespace Game.Core
 {
-    /// <summary>Over: the run has ended, by game over or, in a quest run, by <see cref="EventType.Finish"/>.</summary>
+    /// <summary>Over: the run has ended, by game over or, in a quest or daily run, by <see cref="EventType.Finish"/>.</summary>
     public enum RiderState { Ground, Air, Grind, Over }
 
     public enum Trick { Grab, SpinLeft, SpinRight, Flip }
