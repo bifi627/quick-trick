@@ -27,7 +27,7 @@ public sealed class Run
     public int? Medals { get; init; }
     public DateTime ReceivedAt { get; init; } = DateTime.UtcNow;
     public required RunRecord Record { get; init; }
-    /// <summary>The file as the app sent it.</summary>
+    /// <summary>The file as the app sent it, without what comes after the end of the run.</summary>
     public required byte[] Replay { get; init; }
 }
 
@@ -54,6 +54,9 @@ public static class RunEndpoints
             if (await Stored() is { } known) return known;
             if (id == Guid.Empty || !Boards.Exists(upload.Board) || !IsLabel(upload.Version) || !IsLabel(upload.Platform) || upload.Replay is null)
                 return Refuse("The upload is not complete.");
+            var yesterday = DateTime.UtcNow.AddDays(-1);
+            if (await db.Runs.Where(r => r.PlayerId == player.Id && r.ReceivedAt > yesterday).SumAsync(r => (long)r.Replay.Length) >= limits.ReplayBytesPerDay)
+                return Results.Problem("The player has sent too much within a day.", statusCode: StatusCodes.Status429TooManyRequests);
 
             if (!await slots.WaitAsync(SlotWait)) return TryAgain("The server is busy.");
             Replay replay;
@@ -108,6 +111,16 @@ public static class RunEndpoints
                     id, player.Id, upload.Version, upload.Platform, replay.EndHash, end.StateHash());
             if (end.State != RiderState.Over) return Refuse("The run does not end in game over.");
 
+            // Nothing plays what comes after the end, so it could be anything. A phone that calculates differently may have seen a later end; its run counts.
+            var file = upload.Replay;
+            var steps = (int)Math.Round(end.Time / Simulation.FixedStepSeconds);
+            if (steps < replay.Steering.Count || replay.Inputs.Any(i => i.Step >= steps))
+            {
+                replay.Steering.RemoveRange(steps, replay.Steering.Count - steps);
+                replay.Inputs.RemoveAll(i => i.Step >= steps);
+                file = replay.Encode();
+            }
+
             record.Version = upload.Version!;
             var medals = day?.Challenge.Medals(end);
             db.Runs.Add(new Run
@@ -124,7 +137,7 @@ public static class RunEndpoints
                 RulesVersion = GameConfig.RulesVersion,
                 Platform = upload.Platform!,
                 Record = record,
-                Replay = upload.Replay,
+                Replay = file,
             });
             if (ticket is not null) ticket.UsedAt = DateTime.UtcNow;
             try { await db.SaveChangesAsync(); }
@@ -147,7 +160,7 @@ public static class RunEndpoints
                 log.LogInformation("Run {Run} of player {Player} refused: {Why}", id, player.Id, why);
                 return Results.Problem(why, statusCode: StatusCodes.Status422UnprocessableEntity);
             }
-        }).RequireRateLimiting(PerPlayer.Policy);
+        });
 
     private static IResult TryAgain(string why) => Results.Problem(why, statusCode: StatusCodes.Status503ServiceUnavailable);
 

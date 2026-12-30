@@ -23,7 +23,7 @@ public static class BoardEndpoints
         {
             if (!Boards.Exists(board)) return Results.Problem("Unknown board.", statusCode: StatusCodes.Status404NotFound);
             return Results.Ok(await db.BoardFor((await db.PlayerFor(user)).Id, board));
-        }).RequireRateLimiting(PerPlayer.Policy);
+        });
 
     // ponytail: places every player on each request, helped by the index IX_Runs_Board. Cache it for some seconds when that gets slow.
     /// <summary>Equal scores: the earlier run is ahead, so every player has a place of their own.</summary>
