@@ -7,8 +7,8 @@ namespace Server.Tests;
 /// <summary>The marks of a Trick Jam (docs/server.md, "Daily challenge"). Needs no Docker.</summary>
 public class TrickJamTests
 {
-    [TestCase(132_000, new[] { 13_000, 26_000, 46_000 })]
-    [TestCase(104_900, new[] { 10_000, 21_000, 37_000 })]
+    [TestCase(132_000, new[] { 13_000, 40_000, 79_000 })]
+    [TestCase(104_900, new[] { 10_000, 31_000, 63_000 })]
     public void Marks_are_round_shares_of_the_bots_points(int points, int[] marks) => TrickJam.Marks(points).Should().Equal(marks);
 
     [Test]
@@ -28,8 +28,8 @@ public class TrickJamTests
         {
             if (challenge is null) { hearts.Should().BeLessThan(3, $"seed {seed} is refused for a reason"); continue; }
             hearts.Should().Be(3, $"seed {seed}");
-            points.Should().BeGreaterThan(2 * challenge.Marks[2], $"seed {seed}");
-            challenge.Marks.Should().OnlyContain(mark => mark >= 5000 && mark % 1000 == 0);
+            points.Should().BeGreaterThan(challenge.Marks[2], $"seed {seed}");
+            challenge.Marks.Should().Equal(TrickJam.Marks(points)).And.OnlyContain(mark => mark >= 5000 && mark % 1000 == 0);
         }
         int refused = made.Count(m => m.Challenge is null);
         var all = made.Select(m => m.Points).Order().ToList();

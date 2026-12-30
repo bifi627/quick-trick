@@ -57,10 +57,13 @@ How a Coin Hunt is made from a seed (`CoinHunt.cs`; the bot is in `DailyBot.cs`)
 How a Trick Jam is made (`TrickJam.cs`, decided on 30 December 2026):
 
 - **The same bot, but it plans for points**: ramps and rails count, coins do not. In every jump it does the tricks that pay most in that air, with 0.08 seconds to spare. It never bails, so nobody comes near it.
-- **The marks are 10, 20 and 35 %** of its points, to the nearest thousand. They come from the players: of 148 endless runs of 26 players, 45 lasted 60 seconds. Cut off there, they had 13 % of what the bot gets on the same track in the middle, 21 % in the best quarter and 33 % at most. They saw their track for the first time, while a daily track can be learned, so the third mark is a little above the best of them.
-- **Measured** on seeds 1 to 200: 13 refused, because the bot lost a heart. It got 88,000 to 170,000 points (median 130,000), so usual marks are 13,000 / 26,000 / 46,000. The test `On_many_tracks_the_bot_passes_the_third_mark_with_all_hearts_left` prints these numbers for the current rules.
+- **The marks are 10, 30 and 60 %** of its points, to the nearest thousand (chosen by Dennis on 30 December 2026).
+  - *The first* comes from the players: of 148 endless runs of 26 players, 45 lasted 60 seconds. Cut off there, they had 13 % of what the bot gets on the same track in the middle, 21 % in the best quarter and 33 % at most.
+  - *The upper two* come from playing it: with 10, 20 and 35 % Dennis, the most experienced player, got 2, 2 and 3 medals on his first tries. His way: safe tricks to raise the multiplier quickly, then the valuable ones.
+  - *What a share takes*, from the same bot riding less well: one trick in every jump but none in every fourth gives 30 %, one trick in every jump 41 %, at most two tricks in every jump 60 %.
+- **Measured** on seeds 1 to 200: 13 refused, because the bot lost a heart. It got 88,000 to 170,000 points (median 130,000), so usual marks are 13,000 / 39,000 / 78,000. The test `On_many_tracks_the_bot_passes_the_third_mark_with_all_hearts_left` prints these numbers for the current rules.
 - **The third mark ends the run.** It is not in the replay, so the server plays the run again with the rules of its day (`DailyChallenge.CreateRules`), and `tools/check-replay.cs` needs it as `--third`.
-- The shares are placeholders until the challenge has been played on the phone.
+- The upper two shares have not been played yet.
 
 **Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for each of tickets, uploads, boards and the daily challenge. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
 
