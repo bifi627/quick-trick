@@ -19,14 +19,16 @@ public static class DailyBot
     private const double SteeringCost = 0.01; // coins per half-width, so that the bot goes straight where it makes no difference
     private const double Reaction = 0.035; // seconds the board follows behind the finger, so the bot steers that much ahead
 
-    /// <summary>The bot's run of this kind of daily challenge on the track of this seed. It goes on after the third mark.</summary>
-    public static Replay Ride(string kind, uint seed)
+    /// <summary>The bot's run of this kind of daily challenge on the track of this seed.</summary>
+    /// <param name="third">The third mark, if it is to end there. A run on distance needs one.</param>
+    public static Replay Ride(string kind, uint seed, int third = int.MaxValue)
     {
         var setup = new RunSetup { Mode = RunSetup.Daily, ChallengeId = kind, Seed = seed };
         var config = setup.CreateConfig();
-        var rules = setup.CreateRules();
-        bool forPoints = rules.Goals[0].Kind == GoalKind.Points;
-        double[] line = Line(config, setup.CreateTrack(config), double.IsInfinity(rules.FinishAt) ? DistanceAfter(rules.Seconds, config) : rules.FinishAt, forPoints);
+        var rules = DailyChallenge.RulesOf(kind, third);
+        var goal = rules.Goals[0].Kind;
+        bool forPoints = goal == GoalKind.Points;
+        double[] line = Line(config, setup.CreateTrack(config), double.IsInfinity(rules.FinishAt) ? DistanceAfter(rules.Seconds, config) : rules.FinishAt, goal);
 
         var sim = new Simulation(config, setup.CreateTrack(config), rules);
         var recorder = new RunRecorder(sim, setup);
@@ -88,13 +90,14 @@ public static class DailyBot
     }
 
     /// <summary>
-    /// Where to be at every <see cref="Dz"/> metres for the most coins, or for the most points from combos, without a crash. From the end back,
+    /// Where to be at every <see cref="Dz"/> metres for the most coins, or for the most points from combos, or only to come through, without a crash. From the end back,
     /// each place on the grid gets what is still to be had from there on, and the way that leads to it: a place in the next row, or a whole jump
     /// or rail. Points are in thousands and before the multiplier, which a bot that lands everything has at its highest after four jumps.
     /// Ramps are only planned in the middle, where they give full air.
     /// </summary>
-    private static double[] Line(GameConfig config, ITrackSource track, double finish, bool forPoints)
+    private static double[] Line(GameConfig config, ITrackSource track, double finish, GoalKind goal)
     {
+        bool forPoints = goal == GoalKind.Points;
         int rows = (int)(finish / Dz) + 2;
         double[][] coins = Grid<double>(), block = Grid<double>(); // block: what it costs to be there on the snow
         var lips = Grid<bool>();
@@ -110,7 +113,7 @@ public static class DailyBot
             {
                 case ObjectType.Coin:
                     row = (int)Math.Round(o.Z / Dz);
-                    Each(row, row, o.X, touch - Margin, (r, c) => coins[r][c] += forPoints ? 0 : 1);
+                    Each(row, row, o.X, touch - Margin, (r, c) => coins[r][c] += goal == GoalKind.Coins ? 1 : 0);
                     break;
                 case ObjectType.Ramp:
                     double middle = touch * config.Sweet - Margin;

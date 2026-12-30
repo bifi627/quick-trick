@@ -19,6 +19,8 @@ namespace Game.Core
         Multiplier,
         /// <summary>Points banked by combos. Coins and metres are not banked.</summary>
         Points,
+        /// <summary>Metres from the start. No event tells them, so <see cref="Simulation"/> counts them itself.</summary>
+        Metres,
     }
 
     /// <summary>What to tell the player: the key of a text and the numbers in it. The app has the text in each language (Texts.json).</summary>
@@ -57,7 +59,7 @@ namespace Game.Core
         /// <param name="count">How many there are so far.</param>
         public Message? Sentence(int count) => Kind switch
         {
-            GoalKind.Coins or GoalKind.Ramps or GoalKind.Points => null,
+            GoalKind.Coins or GoalKind.Ramps or GoalKind.Points or GoalKind.Metres => null,
             GoalKind.Combo => new Message("goal-combo", count, Count, AtLeast),
             GoalKind.Multiplier => new Message("goal-multiplier", count, Count, AtLeast),
             _ => new Message(Trick switch { Trick.SpinLeft => "goal-clean-spin-left", Trick.SpinRight => "goal-clean-spin-right", Trick.Flip => "goal-clean-flip", _ => "goal-clean-grab" }, count, Count),
@@ -74,6 +76,7 @@ namespace Game.Core
         {
             switch (Kind)
             {
+                case GoalKind.Metres: return false;
                 case GoalKind.Coins: return e.Type == EventType.Coin;
                 case GoalKind.Ramps: return e.Type == EventType.Launch;
                 case GoalKind.CleanLanding: return e.Type == EventType.Land && (e.Tricks & 1 << (int)Trick) != 0;
@@ -98,6 +101,8 @@ namespace Game.Core
         public readonly int Enough;
         /// <summary>False: a bail or crash happens as always, but the heart stays.</summary>
         public readonly bool HeartLoss;
+        /// <summary>True: the goals are judged after a game over too, because that is how the run is meant to end.</summary>
+        public readonly bool GameOverCounts;
         /// <summary>False: the rider goes through everything they would crash into. For the art test scene, which also changes it during a run.</summary>
         public bool Crashes = true;
         public readonly IReadOnlyList<Goal> Goals;
@@ -105,12 +110,13 @@ namespace Game.Core
 
         /// <param name="tricks">The tricks the run allows; null for all.</param>
         public RunRules(double finishAt = double.PositiveInfinity, bool heartLoss = true, Trick[]? tricks = null, Goal[]? goals = null,
-            double seconds = double.PositiveInfinity, int enough = int.MaxValue)
+            double seconds = double.PositiveInfinity, int enough = int.MaxValue, bool gameOverCounts = false)
         {
             FinishAt = finishAt;
             Seconds = seconds;
             Enough = enough;
             HeartLoss = heartLoss;
+            GameOverCounts = gameOverCounts;
             this.tricks = tricks;
             Goals = goals ?? Array.Empty<Goal>();
         }

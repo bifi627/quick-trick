@@ -212,4 +212,99 @@ public class DailyRunTests
         }
         ends.Should().HaveCount(3);
     }
+
+    // One Heart: as far as possible, the first crash or bail ends it.
+
+    private static DailyChallenge HeartMarks(params int[] marks) => new(DailyChallenge.OneHeart, 5, marks);
+
+    private static Simulation OneHeart(DailyChallenge challenge, params TrackObject[] track)
+    {
+        var sim = new Simulation(challenge.CreateSetup().CreateConfig(), new FixedTrack(track), challenge.CreateRules());
+        while (sim.State != RiderState.Over) sim.Step(0);
+        return sim;
+    }
+
+    [Test]
+    public void The_first_crash_ends_a_one_heart_and_the_metres_until_then_count()
+    {
+        var challenge = HeartMarks(100, 290, 900);
+        Simulation sim = OneHeart(challenge, Coin(20), Rock(300), Rock(500));
+
+        sim.Hearts.Should().Be(0);
+        sim.Events[^1].Type.Should().Be(EventType.Over);
+        sim.GoalCounts[0].Should().Be(300, "the metres of the crash");
+        sim.Completed.Should().BeTrue("it is meant to end like this");
+        challenge.Medals(sim).Should().Be(2);
+    }
+
+    [Test]
+    public void The_third_mark_is_the_finish_line_of_a_one_heart()
+    {
+        var challenge = HeartMarks(100, 200, 900);
+        Simulation sim = OneHeart(challenge, Rock(1000));
+
+        sim.Distance.Should().BeInRange(900, 901);
+        sim.Hearts.Should().Be(1);
+        sim.Speed.Should().BeApproximately(34, 0.1, "changing the numbers of a kind needs a higher RulesVersion");
+        sim.Time.Should().BeApproximately(28.8, 0.1);
+        FasterEvents(new DailyChallenge(DailyChallenge.OneHeart, 5, 1, 2, 3000)).Should().Equal([500, 1000], "it is as fast as it gets at 750 m");
+
+        static List<int> FasterEvents(DailyChallenge challenge)
+        {
+            var run = new Simulation(challenge.CreateSetup().CreateConfig(), new FixedTrack(), challenge.CreateRules());
+            var at = new List<int>();
+            while (run.State != RiderState.Over)
+            {
+                run.Events.Clear();
+                run.Step(0);
+                if (run.Events.Any(e => e.Type == EventType.Faster)) at.Add((int)run.Distance);
+            }
+            return at;
+        }
+        sim.Events[^1].Type.Should().Be(EventType.Finish);
+        challenge.Medals(sim).Should().Be(3);
+    }
+
+    [Test]
+    public void The_track_of_a_one_heart_has_no_ramps_or_rails_and_gets_more_crowded_until_750_metres()
+    {
+        double early = 0, level = 0, late = 0;
+        for (uint seed = 1; seed <= 100; seed++)
+        {
+            var setup = new DailyChallenge(DailyChallenge.OneHeart, seed, 1, 2, 3).CreateSetup();
+            var track = new List<TrackObject>();
+            setup.CreateTrack(setup.CreateConfig()).Extend(3000, track);
+            track.Should().NotContain(o => o.Type == ObjectType.Ramp || o.Type == ObjectType.Rail);
+            double Obstacles(double from) => track.Count(o => o.Type != ObjectType.Coin && o.Z >= from && o.Z < from + 500);
+            early += Obstacles(100);
+            level += Obstacles(1000);
+            late += Obstacles(2400);
+        }
+        level.Should().BeGreaterThan(early * 1.15);
+        late.Should().BeApproximately(level, level * 0.05);
+
+        var pinned = new DailyChallenge(DailyChallenge.OneHeart, 1, 1, 2, 3).CreateSetup();
+        var objects = new List<TrackObject>();
+        pinned.CreateTrack(pinned.CreateConfig()).Extend(3000, objects);
+        (objects.Count, Math.Round(objects[^1].Z, 6)).Should().Be((920, 2992.998365), "another track needs a higher RulesVersion");
+    }
+
+    [Test]
+    public void A_replayed_one_heart_gives_the_same_result_and_end_hash_however_it_ended()
+    {
+        var medals = new HashSet<int>();
+        for (uint seed = 1; seed <= 300 && medals.Count < 4; seed++)
+        {
+            var challenge = new DailyChallenge(DailyChallenge.OneHeart, seed, 200, 500, 800);
+            var (sim, _, replay) = ReplayTests.PlayBot(challenge.CreateSetup(), challenge.CreateRules());
+            Replay read = Replay.Decode(replay.Encode());
+            var (end, _) = read.Play(challenge.CreateRules());
+
+            end.StateHash().Should().Be(sim.StateHash()).And.Be(read.EndHash);
+            challenge.Medals(end).Should().Be(challenge.Medals(sim));
+            (end.Hearts == 1).Should().Be(challenge.Medals(end) == 3, "only the third mark ends it with the heart left");
+            medals.Add(challenge.Medals(end));
+        }
+        medals.Should().HaveCount(4);
+    }
 }

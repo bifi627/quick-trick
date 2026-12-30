@@ -17,7 +17,7 @@ public sealed class Day
 }
 
 /// <summary>Today's challenge and what the player has won. An app with another rules version must not start it: its run would be refused.</summary>
-/// <param name="Best">The player's best result of the day, such as coins. Null until a run has reached the finish line.</param>
+/// <param name="Best">The player's best result of the day, such as coins. Null until a run has counted: not after a game over, except in a One Heart.</param>
 /// <param name="Medals">Of today's best run.</param>
 /// <param name="Total">The medals of all days, today's included.</param>
 /// <param name="Streak">Days in a row with a medal won on the day itself, up to today, or up to yesterday while today has none.</param>
@@ -29,7 +29,7 @@ public sealed record EarlierDay(DateOnly Day, string ChallengeId, uint Seed, int
 public static class DailyEndpoints
 {
     private const int MostTries = 50; // a few seeds in a hundred make no good challenge
-    // The days take turns. TrickJam.Make joins once the published app can play it: older ones tell the player to update.
+    // The days take turns. TrickJam.Make and OneHeart.Make join once the published app can play them: older ones tell the player to update.
     private static readonly Func<uint, DailyChallenge?>[] Kinds = [CoinHunt.Make];
 
     public static void MapDaily(this IEndpointRouteBuilder v1) =>

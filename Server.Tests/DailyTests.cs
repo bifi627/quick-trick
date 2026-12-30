@@ -204,6 +204,27 @@ public partial class ServerTests
         (await Daily(client)).Should().BeEquivalentTo(new { ChallengeId = "trick-jam", Medals = 3, Total = 3 });
     }
 
+    [Test]
+    public async Task A_one_heart_counts_after_the_game_over()
+    {
+        var challenge = OneHeart.Make(15)!;
+        var setup = challenge.CreateSetup();
+        var config = setup.CreateConfig();
+        var bot = OneHeart.Ride(15);
+        var sim = new Simulation(config, setup.CreateTrack(config), challenge.CreateRules());
+        var recorder = new RunRecorder(sim, setup);
+        for (int i = 0; sim.State != RiderState.Over; i++) recorder.Step(sim.Distance < 600 ? bot.Steering[i] * Replay.SteerUnit : 0); // then straight into the next obstacle
+        sim.Hearts.Should().Be(0);
+        sim.Distance.Should().BeInRange(600, 1500);
+        await RemoveDays();
+        await SetDay(Today, challenge.Id, challenge.Seed, [.. challenge.Marks]);
+        var client = Client(Token("one heart"));
+
+        (await Hunted(client, recorder.Replay, Today)).Should().Be(1);
+
+        (await Daily(client)).Should().BeEquivalentTo(new { ChallengeId = "one-heart", Best = (int)sim.Distance, Medals = 1, Total = 1 });
+    }
+
     [TestCase("other seed", "The run is not of that day's challenge.")]
     [TestCase("other challenge", "The run is not of that day's challenge.")]
     [TestCase("day nobody was given", "The run is not of that day's challenge.")]

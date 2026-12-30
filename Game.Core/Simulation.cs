@@ -62,10 +62,10 @@ namespace Game.Core
         public double AirElapsed { get; private set; }
         public double AirTotal { get; private set; }
 
-        /// <summary>A quest or daily run ended with all of its goals met. Never true after a game over.</summary>
+        /// <summary>A quest or daily run ended with all of its goals met. After a game over only with <see cref="RunRules.GameOverCounts"/>.</summary>
         public bool Completed { get; private set; }
 
-        /// <summary>How far each of the rules' goals is: how often it has happened, or the points banked, in the same order.</summary>
+        /// <summary>How far each of the rules' goals is: how often it has happened, the points banked or the metres, in the same order.</summary>
         public IReadOnlyList<int> GoalCounts => goalCounts;
 
         /// <summary>The ramp the rider is on, on the way up to its lip, or null.</summary>
@@ -134,12 +134,18 @@ namespace Game.Core
             for (int j = before; j < Events.Count; j++) // also when the rider came down on a ramp, which is the next jump at once
                 comboOver |= Events[j].Type == EventType.Land || Events[j].Type == EventType.Sloppy || Events[j].Type == EventType.Bail;
             for (int i = 0; i < goalCounts.Length; i++)
-                for (int j = before; j < Events.Count; j++)
-                    goalCounts[i] += rules.Goals[i].Adds(Events[j]);
-            if (State == RiderState.Over) return; // game over, whatever else this step brought
+            {
+                for (int j = before; j < Events.Count; j++) goalCounts[i] += rules.Goals[i].Adds(Events[j]);
+                if (rules.Goals[i].Kind == GoalKind.Metres) goalCounts[i] = Math.Max(goalCounts[i], (int)Distance); // a crash throws the rider back
+            }
 
             bool met = goalCounts.Length > 0;
             for (int i = 0; i < goalCounts.Length; i++) met &= goalCounts[i] >= rules.Goals[i].Count;
+            if (State == RiderState.Over) // game over, whatever else this step brought
+            {
+                Completed = met && rules.GameOverCounts;
+                return;
+            }
             bool ends = double.IsInfinity(rules.FinishAt) && double.IsInfinity(rules.Seconds) ? met
                 : Distance >= rules.FinishAt || (Time >= rules.Seconds && comboOver) || (goalCounts.Length > 0 && goalCounts[0] >= rules.Enough);
             if (!ends) return;
@@ -157,7 +163,7 @@ namespace Game.Core
             if (Distance >= nextLevel)
             {
                 nextLevel += cfg.LevelInterval;
-                Events.Add(new GameEvent(EventType.Faster));
+                if (Cruise > cfg.CruiseAt(Distance - cfg.LevelInterval)) Events.Add(new GameEvent(EventType.Faster)); // a One Heart stops getting faster
             }
             if (Stumble > 0)
             {
