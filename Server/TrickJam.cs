@@ -5,8 +5,8 @@ namespace Server;
 /// <summary>Makes a Trick Jam from a seed, as <see cref="CoinHunt"/> makes a hunt: the marks are shares of the points a bot got on this track.</summary>
 public static class TrickJam
 {
-    // Percent of the bot's points. It never bails and always finds the best combo that fits, so no player comes near it: the runs behind these numbers are in docs/server.md.
-    private static readonly int[] Shares = [10, 20, 35];
+    // Percent of the bot's points. It never bails and always finds the best combo that fits, so no player comes near it. Where the numbers come from: docs/server.md.
+    private static readonly int[] Shares = [10, 30, 60];
 
     /// <summary>The bot's run on the track of this seed.</summary>
     public static Replay Ride(uint seed) => DailyBot.Ride(DailyChallenge.TrickJam, seed);
