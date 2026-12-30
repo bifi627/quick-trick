@@ -90,8 +90,12 @@ namespace Game.Core
     /// </summary>
     public sealed class RunRules
     {
-        /// <summary>The run ends here and the goals are judged. Infinite: the run ends as soon as all goals are met, if it has any.</summary>
+        /// <summary>The run ends here and the goals are judged. Without this and <see cref="Seconds"/> it ends as soon as all goals are met, if it has any.</summary>
         public readonly double FinishAt;
+        /// <summary>The run ends after this many seconds and the goals are judged. A combo that is open then may still land and counts.</summary>
+        public readonly double Seconds;
+        /// <summary>The run ends as soon as its first goal gets this far, even before the finish line or the end of the time.</summary>
+        public readonly int Enough;
         /// <summary>False: a bail or crash happens as always, but the heart stays.</summary>
         public readonly bool HeartLoss;
         /// <summary>False: the rider goes through everything they would crash into. For the art test scene, which also changes it during a run.</summary>
@@ -100,9 +104,12 @@ namespace Game.Core
         private readonly Trick[]? tricks;
 
         /// <param name="tricks">The tricks the run allows; null for all.</param>
-        public RunRules(double finishAt = double.PositiveInfinity, bool heartLoss = true, Trick[]? tricks = null, Goal[]? goals = null)
+        public RunRules(double finishAt = double.PositiveInfinity, bool heartLoss = true, Trick[]? tricks = null, Goal[]? goals = null,
+            double seconds = double.PositiveInfinity, int enough = int.MaxValue)
         {
             FinishAt = finishAt;
+            Seconds = seconds;
+            Enough = enough;
             HeartLoss = heartLoss;
             this.tricks = tricks;
             Goals = goals ?? Array.Empty<Goal>();

@@ -168,6 +168,26 @@ namespace Game.Core
             return copy;
         }
 
+        public double TrickPoints(System.Collections.Generic.IReadOnlyList<Trick> tricks) => TrickPoints(tricks, tricks.Count);
+
+        /// <summary>What the first tricks of a combo are worth before the multiplier.</summary>
+        public double TrickPoints(System.Collections.Generic.IReadOnlyList<Trick> tricks, int count)
+        {
+            // Repeats pay less: each further use of the same trick in one combo is worth RepeatDecay of the one before.
+            // The chain bonus only grows when a trick differs from the one right before it.
+            double sum = 0;
+            int chain = 0;
+            for (int i = 0; i < count; i++)
+            {
+                TrickDef def = Def(tricks[i]);
+                double points = def.Points;
+                for (int j = 0; j < i; j++) if (Def(tricks[j]) == def) points *= RepeatDecay;
+                sum += points;
+                if (i == 0 || Def(tricks[i - 1]) != def) chain++;
+            }
+            return sum * (1 + ChainBonus * (chain - 1));
+        }
+
         /// <summary>Spin left and spin right are the same trick for scoring.</summary>
         public TrickDef Def(Trick trick)
         {

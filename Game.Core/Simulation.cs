@@ -130,6 +130,9 @@ namespace Game.Core
             if (State == RiderState.Over) return;
             int before = Events.Count;
             Advance(drag);
+            bool comboOver = State == RiderState.Ground;
+            for (int j = before; j < Events.Count; j++) // also when the rider came down on a ramp, which is the next jump at once
+                comboOver |= Events[j].Type == EventType.Land || Events[j].Type == EventType.Sloppy || Events[j].Type == EventType.Bail;
             for (int i = 0; i < goalCounts.Length; i++)
                 for (int j = before; j < Events.Count; j++)
                     goalCounts[i] += rules.Goals[i].Adds(Events[j]);
@@ -137,7 +140,8 @@ namespace Game.Core
 
             bool met = goalCounts.Length > 0;
             for (int i = 0; i < goalCounts.Length; i++) met &= goalCounts[i] >= rules.Goals[i].Count;
-            bool ends = double.IsInfinity(rules.FinishAt) ? met : Distance >= rules.FinishAt;
+            bool ends = double.IsInfinity(rules.FinishAt) && double.IsInfinity(rules.Seconds) ? met
+                : Distance >= rules.FinishAt || (Time >= rules.Seconds && comboOver) || (goalCounts.Length > 0 && goalCounts[0] >= rules.Enough);
             if (!ends) return;
             State = RiderState.Over;
             Completed = met;
@@ -480,22 +484,7 @@ namespace Game.Core
         }
 
         /// <summary>What the first tricks of the open combo and its rails are worth before the multiplier.</summary>
-        private double Points(int n)
-        {
-            // Repeats pay less: each further use of the same trick in one combo is worth RepeatDecay of the one before.
-            // The chain bonus only grows when a trick differs from the one right before it.
-            double sum = 0;
-            int chain = 0;
-            for (int i = 0; i < n; i++)
-            {
-                TrickDef def = cfg.Def(queue[i]);
-                double points = def.Points;
-                for (int j = 0; j < i; j++) if (cfg.Def(queue[j]) == def) points *= cfg.RepeatDecay;
-                sum += points;
-                if (i == 0 || cfg.Def(queue[i - 1]) != def) chain++;
-            }
-            return sum * (1 + cfg.ChainBonus * (chain - 1)) + GrindPoints;
-        }
+        private double Points(int n) => cfg.TrickPoints(queue, n) + GrindPoints;
 
         /// <summary>
         /// The rider keeps the part of their speed that runs along the surface they hit and loses the part that runs into it.

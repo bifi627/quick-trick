@@ -28,7 +28,9 @@ public sealed record EarlierDay(DateOnly Day, string ChallengeId, uint Seed, int
 
 public static class DailyEndpoints
 {
-    private const int MostTries = 50; // about one seed in a hundred makes no good challenge
+    private const int MostTries = 50; // a few seeds in a hundred make no good challenge
+    // The days take turns. TrickJam.Make joins once the published app can play it: older ones tell the player to update.
+    private static readonly Func<uint, DailyChallenge?>[] Kinds = [CoinHunt.Make];
 
     public static void MapDaily(this IEndpointRouteBuilder v1) =>
         v1.MapGet("/daily", async (ClaimsPrincipal user, ServerDb db) =>
@@ -60,7 +62,7 @@ public static class DailyEndpoints
     {
         var seed = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(sizeof(uint)));
         DailyChallenge? made = null;
-        for (var i = 0; made is null && i < MostTries; i++) made = CoinHunt.Make(unchecked(seed + (uint)i));
+        for (var i = 0; made is null && i < MostTries; i++) made = Kinds[date.DayNumber % Kinds.Length](unchecked(seed + (uint)i));
         if (made is null) throw new InvalidOperationException($"No good daily challenge from seed {seed} on.");
 
         // The first requests of a day can arrive together: the database keeps one of their challenges, and everybody gets that one.

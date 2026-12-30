@@ -104,15 +104,16 @@ namespace Game.Core
         }
 
         /// <summary>Plays the run again and returns its end state and record (without date and app version, which a replay does not know).</summary>
+        /// <param name="rules">Those of the day's challenge, see <see cref="DailyChallenge.CreateRules"/>. Null: what the setup says, which is all but a daily run's third mark.</param>
         /// <exception cref="NotSupportedException">The run was made with other rules or a mode or daily challenge this version does not have.</exception>
-        public (Simulation End, RunRecord Record) Play()
+        public (Simulation End, RunRecord Record) Play(RunRules? rules = null)
         {
             if (Setup.RulesVersion != GameConfig.RulesVersion)
                 throw new NotSupportedException($"The replay has rules version {Setup.RulesVersion}, this is {GameConfig.RulesVersion}.");
             if (Setup.Mode != RunSetup.Endless && Setup.Mode != RunSetup.Daily) throw new NotSupportedException($"Unknown mode '{Setup.Mode}'.");
 
             GameConfig config = Setup.CreateConfig();
-            var sim = new Simulation(config, Setup.CreateTrack(config), Setup.CreateRules());
+            var sim = new Simulation(config, Setup.CreateTrack(config), rules ?? Setup.CreateRules());
             var record = new RunRecord { Seed = Setup.Seed, Tricks = Setup.Tricks };
             int next = 0;
             for (int step = 0; step <= Steering.Count; step++)

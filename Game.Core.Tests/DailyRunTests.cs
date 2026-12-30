@@ -100,4 +100,106 @@ public class DailyRunTests
     [TestCase(new[] { 10, 10, 20 })]
     [TestCase(new[] { 10, 30, 20 })]
     public void Marks_that_make_no_sense_are_refused(int[] marks) => ((Action)(() => Marks(marks))).Should().Throw<ArgumentException>();
+
+    // Trick Jam: 60 seconds for points from combos.
+
+    private const double Minute = 1530; // about where the rider is after it
+
+    private static TrackObject Ramp(double z, double air = 2.4) => new(ObjectType.Ramp, 0, z, 0.15, air);
+
+    /// <summary>A Trick Jam straight on, with these tricks in every jump.</summary>
+    private static (Simulation End, int Launches) Jam(DailyChallenge challenge, Trick[] tricks, params TrackObject[] track)
+    {
+        var sim = new Simulation(new GameConfig(), new FixedTrack(track), challenge.CreateRules());
+        int launches = 0;
+        while (sim.State != RiderState.Over)
+        {
+            sim.Events.Clear();
+            sim.Step(0);
+            if (!sim.Events.Any(e => e.Type == EventType.Launch)) continue;
+            launches++;
+            foreach (Trick trick in tricks) sim.QueueTrick(trick);
+        }
+        return (sim, launches);
+    }
+
+    private static DailyChallenge JamMarks(params int[] marks) => new(DailyChallenge.TrickJam, 5, marks);
+
+    [Test]
+    public void A_trick_jam_ends_after_60_seconds_and_only_banked_points_count()
+    {
+        var (sim, _) = Jam(JamMarks(500, 1800, 9000), [Trick.Flip], Coin(20), Ramp(100), Ramp(300));
+
+        sim.Time.Should().BeApproximately(60, 0.01, "changing it needs a higher RulesVersion");
+        sim.Distance.Should().BeApproximately(Minute, 10);
+        sim.Completed.Should().BeTrue();
+        sim.Events[^1].Type.Should().Be(EventType.Finish);
+        sim.GoalCounts.Should().Equal(600 + 2 * 600);
+        JamMarks(500, 1800, 9000).Medals(sim).Should().Be(2);
+    }
+
+    [Test]
+    public void A_combo_that_is_open_when_the_time_is_over_still_lands_and_counts()
+    {
+        var (sim, _) = Jam(JamMarks(500, 5000, 9000), [Trick.Flip], Ramp(Minute - 20));
+        sim.Time.Should().BeInRange(60.5, 62.5);
+        sim.GoalCounts.Should().Equal(600);
+        JamMarks(500, 5000, 9000).Medals(sim).Should().Be(1);
+
+        (sim, _) = Jam(JamMarks(500, 5000, 9000), [Trick.Flip, Trick.Flip, Trick.Flip], Ramp(100), Ramp(Minute - 20));
+        sim.Hearts.Should().Be(1, "both jumps were bails");
+        sim.Completed.Should().BeFalse("there are no points");
+        JamMarks(500, 5000, 9000).Medals(sim).Should().Be(0);
+    }
+
+    [Test]
+    public void The_last_landing_ends_the_run_also_on_a_ramp()
+    {
+        var (sim, launches) = Jam(JamMarks(500, 5000, 9000), [Trick.Flip], Ramp(Minute - 20, 1.2), Ramp(Minute + 16));
+        launches.Should().Be(2, "the first jump comes down on the second ramp");
+        sim.Time.Should().BeInRange(60, 61.5);
+        sim.GoalCounts.Should().Equal(600);
+    }
+
+    [Test]
+    public void The_third_mark_ends_a_trick_jam_at_once()
+    {
+        var challenge = JamMarks(100, 200, 1800);
+        var (sim, _) = Jam(challenge, [Trick.Flip], Ramp(100), Ramp(300), Ramp(500));
+        sim.Distance.Should().BeInRange(300, 400);
+        sim.Completed.Should().BeTrue();
+        challenge.Medals(sim).Should().Be(3);
+    }
+
+    [Test]
+    public void Points_give_no_medal_after_a_game_over()
+    {
+        TrackObject[] track = [Ramp(100), Rock(300), Rock(500), Rock(700)];
+        var (sim, _) = Jam(JamMarks(100, 200, 9000), [Trick.Flip], track);
+        sim.Hearts.Should().Be(0);
+        sim.GoalCounts.Should().Equal(600);
+        JamMarks(100, 200, 9000).Medals(sim).Should().Be(0);
+        JamMarks(100, 200, 9000).Medals(Jam(JamMarks(100, 200, 9000), [Trick.Flip], track[..^1]).End).Should().Be(2);
+    }
+
+    [Test]
+    public void A_replayed_trick_jam_gives_the_same_result_and_end_hash_however_it_ended()
+    {
+        var ends = new HashSet<string>();
+        for (uint seed = 1; seed <= 300 && ends.Count < 3; seed++)
+        {
+            var challenge = new DailyChallenge(DailyChallenge.TrickJam, seed, 1000, 2000, seed % 2 == 0 ? 6000 : 99000);
+            var (sim, record, replay) = ReplayTests.PlayBot(challenge.CreateSetup(), challenge.CreateRules());
+            Replay read = Replay.Decode(replay.Encode());
+            var (end, again) = read.Play(challenge.CreateRules());
+
+            end.StateHash().Should().Be(sim.StateHash()).And.Be(read.EndHash);
+            again.Should().BeEquivalentTo(record, o => o.IncludingFields());
+            challenge.Medals(end).Should().Be(challenge.Medals(sim));
+            string how = end.Hearts == 0 ? "game over" : challenge.Medals(end) == 3 ? "third mark" : "time";
+            if (how == "third mark" && sim.Time < 60) read.Play().End.State.Should().NotBe(RiderState.Over, "only the marks say that the run was over");
+            if (ends.Add(how)) TestContext.Out.WriteLine($"seed {seed}: {how} after {record.Seconds} s, {end.GoalCounts[0]} points, {end.Hearts} hearts");
+        }
+        ends.Should().HaveCount(3);
+    }
 }
