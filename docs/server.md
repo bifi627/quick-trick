@@ -46,10 +46,11 @@ If the end hash in the file differs from the server's, the run counts all the sa
 
 How a Coin Hunt is made from a seed (`CoinHunt.cs`):
 
-- **A bot has reached every mark.** It plans the line with the most coins over the whole track, rides it in the real rules, and its replay is checked like a player's. The marks are 40, 65 and 90 % of what it collected, to the nearest ten and never more than it had.
-- **The bot is no superhuman and no expert.** It steers at most 1.5 slope half-widths a second, which is a guess until #116 measures people. It stays on the snow: coins on rails and above ramps are left out, so a good player can beat it.
+- **A bot has reached every mark.** It plans the way with the most coins over the whole track, ramps and rails included, rides it in the real rules, and its replay is checked like a player's. The marks are 45, 75 and 100 % of what it collected, to the nearest ten and never more than it had.
+- **The bot is no superhuman and no expert.** It steers at most 1.5 slope half-widths a second, which is a guess until #116 measures people; in the first replay of a daily run the player was below that 95 % of the time on the snow. It does no tricks and takes ramps only in the middle, for full air. On the first day's track it gets 111 coins (81 before it learned ramps and rails). Dennis got 93, 101 and 112 there in his first four tries, one of them without reaching the finish.
 - **`Make` returns null for a bad track**: fewer than 80 coins for the bot, or a heart lost. Then the next seed is tried.
-- **Measured** on 30 December 2026 on seeds 1 to 300: 27 refused, three of the 300 with a lost heart. The bot collected 49 to 164 coins (median 108) and 44 to 84 % of those on the track (median 70 %). The most common marks are 40 / 70 / 100 and 50 / 80 / 110. The test `On_many_tracks_the_bot_reaches_the_third_mark_with_all_hearts_left` prints these numbers for the current rules.
+- **Measured** on 30 December 2026 on seeds 1 to 300: 4 refused, two of the 300 with a lost heart. The bot collected 75 to 176 coins (median 126) and 69 to 95 % of those on the track (median 81 %). The most common marks are 60 / 100 / 130 and 50 / 80 / 100. The test `On_many_tracks_the_bot_reaches_the_third_mark_with_all_hearts_left` prints these numbers for the current rules.
+- **The third mark is all the bot got** with its three hearts left. A player may spend hearts, on mistakes or on a coin that costs one: that made the 112 fun (30 December 2026). "All coins on the track" is no mark, because on almost no track can they all be collected.
 - The shares and the 80 are placeholders until the challenge has been played on the phone.
 
 **Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for each of tickets, uploads, boards and the daily challenge. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.

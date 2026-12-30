@@ -7,11 +7,11 @@ namespace Server.Tests;
 /// <summary>The planner of the daily challenge (docs/server.md, "Daily challenge"). Needs no Docker.</summary>
 public class CoinHuntTests
 {
-    [TestCase(105, new[] { 40, 70, 90 })]
-    [TestCase(97, new[] { 40, 60, 90 })]
-    [TestCase(100, new[] { 40, 70, 90 })] // 65 is halfway: up
-    [TestCase(39, new[] { 20, 30, 30 })]  // 35 would be 40, which nobody reached
-    [TestCase(20, new[] { 10, 10, 20 })]
+    [TestCase(105, new[] { 50, 80, 100 })] // 110 is more than it got
+    [TestCase(97, new[] { 40, 70, 90 })]
+    [TestCase(100, new[] { 50, 80, 100 })] // 45 and 75 are halfway: up
+    [TestCase(39, new[] { 20, 30, 30 })]  // 39 would be 40, which nobody reached
+    [TestCase(20, new[] { 10, 20, 20 })]
     [TestCase(9, new[] { 0, 0, 0 })]
     public void Marks_are_round_shares_of_what_the_bot_collected(int coins, int[] marks)
     {
@@ -37,8 +37,9 @@ public class CoinHuntTests
         Parallel.For(1, Seeds + 1, i =>
         {
             uint seed = (uint)i;
-            var (end, _) = Replay.Decode(CoinHunt.Ride(seed).Encode()).Play();
-            made.Add((seed, CoinHunt.Make(seed), end.GoalCounts[0], end.Hearts, CoinsOnTrack(seed)));
+            var ride = Replay.Decode(CoinHunt.Ride(seed).Encode());
+            var (end, _) = ride.Play();
+            made.Add((seed, CoinHunt.Make(ride), end.GoalCounts[0], end.Hearts, CoinsOnTrack(seed)));
         });
 
         foreach (var (seed, challenge, coins, hearts, _) in made)
@@ -55,6 +56,17 @@ public class CoinHuntTests
         foreach (var marks in made.Where(m => m.Challenge is not null).GroupBy(m => string.Join(" / ", m.Challenge!.Marks)).OrderByDescending(g => g.Count()))
             TestContext.Out.WriteLine($"{marks.Count(),4} x {marks.Key}");
         refused.Should().BeLessThan(Seeds / 2, "the next seed is usually a good one");
+    }
+
+    [Test]
+    public void The_bot_takes_ramps_and_rails()
+    {
+        const uint FirstDay = 283407000; // the challenge of 30 December 2026; the first player to try it got 93 coins, and a bot that stayed on the snow 81
+        var (end, record) = CoinHunt.Ride(FirstDay).Play();
+        record.Rails.Should().BePositive();
+        record.Jumps.Should().BePositive();
+        end.GoalCounts[0].Should().BeGreaterThan(100);
+        CoinHunt.Make(FirstDay)!.Marks.Should().Equal(50, 80, 110);
     }
 
     [Test]
