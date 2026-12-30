@@ -25,7 +25,7 @@ public class Daily
     public bool ForPoints => challengeId == DailyChallenge.TrickJam;
 
     /// <summary>The icon of what the goal counts, for <see cref="Hud.Icon"/>.</summary>
-    public string Icon => ForPoints ? "points" : "coins";
+    public string Icon => challengeId switch { DailyChallenge.TrickJam => "points", DailyChallenge.OneHeart => "up", _ => "coins" };
 
     /// <summary>The player's best result of the day, 0 without a finished run.</summary>
     public int Best => Math.Max(best, ridden);
