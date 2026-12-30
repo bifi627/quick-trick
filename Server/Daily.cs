@@ -29,8 +29,7 @@ public sealed record EarlierDay(DateOnly Day, string ChallengeId, uint Seed, int
 public static class DailyEndpoints
 {
     private const int MostTries = 50; // a few seeds in a hundred make no good challenge
-    // The days take turns. TrickJam.Make and OneHeart.Make join once the published app can play them: older ones tell the player to update.
-    private static readonly Func<uint, DailyChallenge?>[] Kinds = [CoinHunt.Make];
+    private static readonly Func<uint, DailyChallenge?>[] Kinds = [CoinHunt.Make, TrickJam.Make, OneHeart.Make];
 
     public static void MapDaily(this IEndpointRouteBuilder v1) =>
         v1.MapGet("/daily", async (ClaimsPrincipal user, ServerDb db) =>
@@ -58,11 +57,14 @@ public static class DailyEndpoints
         return [.. days.OrderBy(d => d.Date)];
     }
 
+    /// <summary>The kinds take turns by date. Null if this seed makes no good challenge.</summary>
+    public static DailyChallenge? Make(DateOnly date, uint seed) => Kinds[date.DayNumber % Kinds.Length](seed);
+
     private static async Task<Day> MakeDay(this ServerDb db, DateOnly date)
     {
         var seed = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(sizeof(uint)));
         DailyChallenge? made = null;
-        for (var i = 0; made is null && i < MostTries; i++) made = Kinds[date.DayNumber % Kinds.Length](unchecked(seed + (uint)i));
+        for (var i = 0; made is null && i < MostTries; i++) made = Make(date, unchecked(seed + (uint)i));
         if (made is null) throw new InvalidOperationException($"No good daily challenge from seed {seed} on.");
 
         // The first requests of a day can arrive together: the database keeps one of their challenges, and everybody gets that one.

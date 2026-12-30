@@ -46,6 +46,10 @@ public partial class ServerTests
         DailyEndpoints.Streak(won.Select(Today.AddDays).ToHashSet(), Today).Should().Be(streak);
 
     [Test]
+    public void The_three_kinds_take_turns() => // seed 7 is good for all three
+        Enumerable.Range(0, 4).Select(i => DailyEndpoints.Make(new DateOnly(2026, 12, 31).AddDays(i), 7)!.Id).Should().Equal("coin-hunt", "trick-jam", "one-heart", "coin-hunt");
+
+    [Test]
     public async Task The_earlier_days_of_the_week_are_given_out_with_what_the_player_won()
     {
         await SetHunts();
@@ -56,10 +60,10 @@ public partial class ServerTests
 
         int before = ((int)Today.DayOfWeek + 6) % 7; // days since Monday
         view.Earlier.Select(d => d.Day).Should().Equal(Enumerable.Range(1, before).Select(i => Today.AddDays(-i)).Reverse());
-        view.Earlier.Should().OnlyContain(d => d.Marks.Length == 3 && d.ChallengeId == "coin-hunt");
+        view.Earlier.Should().OnlyContain(d => d.Marks.Length == 3);
         if (before == 0) return; // on a Monday, yesterday is in the week before
-        view.Earlier[^1].Should().BeEquivalentTo(new { Seed = HuntSeed, Best = Hunts.Value.TwoMedals.Play().End.GoalCounts[0], Medals = 2 });
-        view.Earlier.SkipLast(1).Should().OnlyContain(d => d.Medals == 0 && d.Best == null);
+        view.Earlier[^1].Should().BeEquivalentTo(new { ChallengeId = "coin-hunt", Seed = HuntSeed, Best = Hunts.Value.TwoMedals.Play().End.GoalCounts[0], Medals = 2 });
+        view.Earlier.SkipLast(1).Should().OnlyContain(d => d.Medals == 0 && d.Best == null && d.ChallengeId == DailyEndpoints.Make(d.Day, d.Seed)!.Id);
     }
 
     [Test]
@@ -113,8 +117,9 @@ public partial class ServerTests
 
         DailyView first = views[0];
         views.Should().AllBeEquivalentTo(first);
-        first.Should().BeEquivalentTo(new { Day = Today, ChallengeId = "coin-hunt", GameConfig.RulesVersion, Best = (int?)null, Medals = 0, Total = 0 });
-        first.Marks.Should().Equal(CoinHunt.Make(first.Seed)!.Marks, "the bot has reached them on this very track");
+        var made = DailyEndpoints.Make(Today, first.Seed)!;
+        first.Should().BeEquivalentTo(new { Day = Today, ChallengeId = made.Id, GameConfig.RulesVersion, Best = (int?)null, Medals = 0, Total = 0 });
+        first.Marks.Should().Equal(made.Marks, "they were made for this very track");
         (await Daily(Client(Token("late")))).Should().BeEquivalentTo(first);
         (await WithDb(db => db.Days.CountAsync())).Should().Be(first.Earlier.Length + 1, "each day of the week has one");
     }
