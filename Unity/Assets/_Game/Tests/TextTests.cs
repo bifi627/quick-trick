@@ -241,7 +241,7 @@ public sealed class TextTests
         Object.FindAnyObjectByType<MenuPages>().enabled = false;
         foreach (string name in new[] { "daily-name", "daily-best", "daily-notice", "daily-marks", "daily-week" }) ui.Q(name).RemoveFromClassList("hide");
         Daily Day(string kind, string marks) => DailyWeek.Parse($"{{\"day\":\"2026-01-01\",\"challengeId\":\"{kind}\",\"marks\":[{marks}]}}");
-        Daily hunt = Day(DailyChallenge.CoinHunt, "1000,2000,3000"), day = Day(DailyChallenge.TrickJam, "10000,30000,60000");
+        Daily hunt = Day(DailyChallenge.CoinHunt, "1000,2000,3000"), day = Day(DailyChallenge.TrickJam, "10000,60000,100000");
         ui.Q("landing").AddToClassList("show"); // the card too: it lies behind the page
         Hud.ShowMarks(ui.Q("daily-marks"), hunt);
         yield return Fits("marks of a Coin Hunt");
@@ -250,7 +250,7 @@ public sealed class TextTests
         ui.Q<Label>("daily-total").text = "1000";
         ui.Q<Label>("daily-streak").text = "365";
         foreach (string name in new[] { "daily-total", "daily-streak" }) ui.Q(name).parent.RemoveFromClassList("hide");
-        ui.Q<Label>("daily-best").Say("daily-best", 100000);
+        ui.Q<Label>("daily-best").Say("daily-best", 170000);
         string[] kinds = { "daily-" + DailyChallenge.CoinHunt, "daily-" + DailyChallenge.TrickJam };
         foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("daily-") && key != "daily-best"))
         {
