@@ -83,14 +83,16 @@ public sealed class EndScreen : MonoBehaviour
     private void ShowMedals()
     {
         Daily daily = runner.Daily;
-        if (Leaderboard.Current.Daily is { } now && now.day == daily.day) daily = now; // the server's latest answer
+        bool today = Leaderboard.Current.Daily?.day == daily.day;
+        if (today) daily = Leaderboard.Current.Daily; // the server's latest answer. After midnight there is none about this day any more
         int coins = runner.Sim.GoalCounts[0], reached = daily.Reached(coins);
         bool finished = runner.Sim.Hearts > 0;
         Hud.ShowMarks(marks, daily, finished ? coins : null);
         rank.Say(!finished ? "daily-not-finished"
             : reached == 0 || daily.Has(reached - 1) ? null
-            : daily.Waits(reached - 1) ? Leaderboard.Current.DailyNotice ?? "daily-waiting"
-            : "daily-refused");
+            : !daily.Waits(reached - 1) ? "daily-refused"
+            : today ? Leaderboard.Current.DailyNotice
+            : Leaderboard.Current.Unsent ? "daily-waiting" : "last-stored");
         rank.EnableInClassList("hide", rank.text == "");
     }
 

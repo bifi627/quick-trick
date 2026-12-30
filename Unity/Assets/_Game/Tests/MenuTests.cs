@@ -623,6 +623,12 @@ public sealed class MenuTests
         Assert.That((RunLog.Runs.Count, uploaded), Is.EqualTo((0, (string)null)));
         Assert.That((Look("over-marks"), Medals("over-marks")), Is.EqualTo(("[Medal] [Coin] 40 [Medal] [Coin] 70 [Medal] [Coin] 100 -7", "waits, waits, ")));
         Assert.That(Look("rank"), Is.EqualTo("Your new medals come with the connection"));
+        Leaderboard before = Leaderboard.Current;
+        Leaderboard.Current = new Leaderboard(Path.Combine(Application.temporaryCachePath, "none"), "test"); // after midnight, with the run sent
+        yield return null;
+        yield return null;
+        Assert.That((Look("rank"), Medals("over-marks")), Is.EqualTo(("Your run is stored", "waits, waits, ")), "nothing about the new day");
+        Leaderboard.Current = before;
         yield return Press("retry");
         Assert.That((runner.Daily?.challengeId, runner.Record.Seed, runner.Sim.Distance < 5), Is.EqualTo(("coin-hunt", 54u, true)), "the same track again");
         yield return Abort();

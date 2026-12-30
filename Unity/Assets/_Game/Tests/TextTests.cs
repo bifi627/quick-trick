@@ -238,10 +238,11 @@ public sealed class TextTests
         QuestSave.Skip(Quests.Tutorial);
         yield return Press("daily");
         Object.FindAnyObjectByType<MenuPages>().enabled = false;
-        foreach (string name in new[] { "daily-name", "daily-best", "daily-notice" }) ui.Q(name).RemoveFromClassList("hide");
-        foreach (string card in new[] { "daily", "daily-marks" }) ui.Q(card).Query(className: "hide").ForEach(part => part.RemoveFromClassList("hide"));
+        foreach (string name in new[] { "daily-name", "daily-best", "daily-notice", "daily-marks" }) ui.Q(name).RemoveFromClassList("hide");
+        Daily day = Daily.Parse($"{{\"day\":\"2026-01-01\",\"challengeId\":\"{DailyChallenge.CoinHunt}\",\"marks\":[1000,2000,3000]}}");
         ui.Q("landing").AddToClassList("show"); // the card too: it lies behind the page
-        ui.Q("daily-marks").Query<Label>().ForEach(label => label.text = "1000");
+        Hud.ShowMarks(ui.Q("daily-marks"), day);
+        Assert.That(ui.Q("daily-marks").Query<Label>().Where(label => label.text.EndsWith("000")).ToList().Count, Is.EqualTo(3));
         ui.Q<Label>("daily-total").text = "1000";
         ui.Q<Label>("daily-best").Say("daily-best", 1000);
         foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("daily-") && key != "daily-best"))
@@ -298,18 +299,32 @@ public sealed class TextTests
         }
         ui.Q("pause-screen").RemoveFromClassList("show");
         // The end screen's own test has its rows. Here all that can stand under them, and a goal that was missed.
+        Object.FindAnyObjectByType<EndScreen>().enabled = false; // it would hide this again at once
         ui.Q("over").AddToClassList("show");
         ui.Q("quest-done").AddToClassList("opens-endless");
-        foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("last-") || key.StartsWith("daily-not-") || key == "daily-refused" || key.StartsWith("next-") || key is "bailed" or "not-saved" or "practice-unranked"))
+        foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("last-") || key.StartsWith("next-") || key is "bailed" or "not-saved" or "practice-unranked"))
         {
             ui.Q<Label>("rank").Say(key, 0.25);
-            ui.Q<Label>("next-run").Say(key, 0.25);
+            ui.Q<Label>("next-run").Say(key.StartsWith("last-") ? null : key, 0.25); // those are only about the run that is over
             ui.Q("why").Clear();
             var why = new Label();
             why.Say(key, 0.25);
             ui.Q("why").Add(why);
             yield return Fits(key);
         }
+        // After a daily run.
+        ui.Q("over").AddToClassList("daily");
+        Hud.ShowMarks(ui.Q("over-marks"), day, 1);
+        ui.Q<Label>("over-title").Say("daily-" + DailyChallenge.CoinHunt);
+        ui.Q<Label>("final-score").text = "1000";
+        Assert.That(ui.Q("over-marks").Query<Label>().Where(label => label.text == "-999").ToList().Count, Is.EqualTo(1));
+        foreach (string key in new[] { "daily-not-finished", "daily-refused", "daily-waiting", "last-sending", "last-stored" })
+        {
+            ui.Q<Label>("rank").Say(key);
+            yield return Fits("daily run, " + key);
+            Assert.That(Hidden(ui.Q("over-marks")) || Hidden(ui.Q("rank")), Is.False);
+        }
+        ui.Q("over").RemoveFromClassList("daily");
         ui.Q("over").AddToClassList("challenge");
         foreach (Goal goal in Quests.All.SelectMany(quest => quest.Challenges).SelectMany(challenge => challenge.Rules.Goals))
         {
