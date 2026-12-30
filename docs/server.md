@@ -11,8 +11,9 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 | `PUT /v1/player/replaced` with the old player's token in the header `Replaced-Player` | yes, of the login | the login's player as above, or 400 if it is not a login that replaces an anonymous player, or if the old token is expired or bad |
 | `DELETE /v1/player` | yes | 204, also if there is no such player (any more) |
 | `POST /v1/tickets` with `{"board":"endless"}` or `"test"` | yes | `{"ticketId":"...","board":"endless","mode":"endless","challengeId":"","seed":123,"rulesVersion":2}` |
-| `PUT /v1/runs/<run id>` with `{"board":"...","version":"...","platform":"...","replay":"<base64>"}` | yes | `{"score":4711,"ranked":true}`: the server's score |
+| `PUT /v1/runs/<run id>` with `{"board":"...","version":"...","platform":"...","replay":"<base64>"}` | yes | `{"score":4711,"ranked":true}`: the server's score. A daily run also sends `"day":"2026-12-30"` and gets `"medals":2`, what this run has won |
 | `GET /v1/boards/endless` or `/test` | yes | `{"me":{"place":62,"run":"<run id>"},"rows":[{"place":1,"name":"Dennis","tag":1000,"score":4711}, ...]}`; `me` is null without a ranked run |
+| `GET /v1/daily` | yes | `{"day":"2026-12-30","challengeId":"coin-hunt","seed":123,"marks":[40,70,100],"rulesVersion":2,"best":57,"medals":1,"total":37}`: today's challenge, the player's best result and medals of today, and their medals of all days. `best` is null until a run has reached the finish line |
 
 **Players.** The app signs in with Firebase Authentication, anonymously and only once there is progress to keep, and sends the ID token as `Authorization: Bearer`. The server checks signature, issuer, audience and expiry with ASP.NET's JWT bearer handling, which fetches Google's keys itself, and answers 401 otherwise. It keeps one row per Firebase uid. A new player has a generated name, so declining the name prompt needs no request. The tag shown after a name ("Dennis #1000") is the row's id: unique, never changes, starts at 1000. Names are not unique; their rules (2 to 16 letters, digits, spaces and `- _ .`) are in `PlayerName`. There is no word filter for now (decided on 23 December 2026: a simple word list refuses harmless names and is easy to get around). Endpoints for the app go into the `/v1` group in `Program.cs`, which demands a token, and get the player with `db.PlayerFor(user)`.
 
@@ -35,7 +36,15 @@ If the end hash in the file differs from the server's, the run counts all the sa
 
 **Boards.** A board is not a table: it is the best ranked run of each player among the `Runs` with its `board` key, computed for each request (`Board.cs`). Of equal scores the one the server received first is ahead, so every player has their own place. `rows` holds the first 50 places and five players on each side of the asking one; with a gap between them, `place` jumps. The player ahead of me is the row with `me.place` - 1. `me.run` is the run that counts for me: the app compares it with the run it just sent to know whether that one was a new best. The index `IX_Runs_Board` holds all the query reads, so the replays stay untouched; measured on 24 December 2026 with 50,000 runs of 4,500 players: 15 ms.
 
-**Daily challenge** (#114). No endpoint serves it yet; what exists is the part that makes a challenge from a seed (`CoinHunt.cs`). The rules of such a run are in `docs/design/rules-spec.md`, "Daily runs".
+**Daily challenge** (#114, `Daily.cs`). One challenge a day, the same for every player, from 00:00 to 24:00 UTC. The rules of such a run are in `docs/design/rules-spec.md`, "Daily runs".
+
+- **The table `Days`** has one row per date: kind of challenge, seed, marks. The first request of a day writes it, from a random seed that `CoinHunt.cs` accepts. Nothing changes a row afterwards, and Dennis can write one in advance ("Replacing a daily challenge" below).
+- **Runs** go through the same upload as others, with the day whose challenge they played. There is no ticket: everybody knows the track. Such a run is refused (422) if its seed or kind is not that day's, or if it arrives before the day begins or more than 24 hours after its end. It is stored like any other, never ranked, with its day, its result (`Goal`, null after a game over) and its medals. `Board` says only which kind of build sent it.
+- **The day is what the app says.** The app offers only today's challenge, so it is also the day the run was played on. Once missed days can be played (step 6), the upload needs a second field for that.
+- **Medals** are counted when asked for: the best run of each day, added up. So only runs the server has checked count, and they belong to the player who sent them.
+- **New rules in the middle of a day** leave the row as it is, but the same seed can then make another track, for which the marks were not tested. That lasts until midnight UTC.
+
+How a Coin Hunt is made from a seed (`CoinHunt.cs`):
 
 - **A bot has reached every mark.** It plans the line with the most coins over the whole track, rides it in the real rules, and its replay is checked like a player's. The marks are 40, 65 and 90 % of what it collected, to the nearest ten and never more than it had.
 - **The bot is no superhuman and no expert.** It steers at most 1.5 slope half-widths a second, which is a guess until #116 measures people. It stays on the snow: coins on rails and above ramps are left out, so a good player can beat it.
@@ -43,7 +52,7 @@ If the end hash in the file differs from the server's, the run counts all the sa
 - **Measured** on 30 December 2026 on seeds 1 to 300: 27 refused, three of the 300 with a lost heart. The bot collected 49 to 164 coins (median 108) and 44 to 84 % of those on the track (median 70 %). The most common marks are 40 / 70 / 100 and 50 / 80 / 110. The test `On_many_tracks_the_bot_reaches_the_third_mark_with_all_hearts_left` prints these numbers for the current rules.
 - The shares and the 80 are placeholders until the challenge has been played on the phone.
 
-**Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for each of tickets, uploads and boards. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
+**Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for each of tickets, uploads, boards and the daily challenge. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
 
 **Browsers.** The web version runs on another address than the API, so the server allows that address and the one of the page to delete an account (CORS): `https://play.quicktrick.bifigames.dev` and `https://account.quicktrick.bifigames.dev`. The variable `WebOrigin` replaces both, for example with `http://localhost:8123` for a build on your machine that talks to a server on your machine. CORS comes before the sign-in check in `Program.cs`; otherwise the browser hides a 401 and the game would not fetch a new token.
 
@@ -67,6 +76,16 @@ If the end hash in the file differs from the server's, the run counts all the sa
 
   The server applies pending migrations when it starts, before it listens. `Initial` is empty; the first table came with `Players`. A new field in `RunRecord` is a new column and needs a migration too: without it the server does not start and its tests fail.
 - The container Railway builds: `docker build -f Server/Dockerfile .` from the repository root. A project the server newly references needs its own `COPY` line there; CI builds the image to catch a missing one.
+
+## Replacing a daily challenge
+
+Only a day that has not begun: players may have won medals on today's. Pick a seed and let the tool make the marks; it refuses a seed that makes no good Coin Hunt:
+
+```
+dotnet run tools/coin-hunt.cs -- 2027-01-06 7
+```
+
+It prints an `INSERT` statement. Run it in the database (how to connect: "Removing a name, a score or a player"). `INSERT 0 1` means that it is done, `INSERT 0 0` that the day has begun and nothing was changed. Other marks can be typed into the statement, but then no bot has reached them; the database accepts only three, each higher than the one before. A challenge written long in advance has to be made again when `RulesVersion` rises.
 
 ## How a deploy works
 

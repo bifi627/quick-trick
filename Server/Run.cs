@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using Game.Core;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -16,6 +17,12 @@ public sealed class Run
     public Guid? TicketId { get; init; }
     public required int RulesVersion { get; init; }
     public required string Platform { get; init; }
+    /// <summary>A daily run: the day whose challenge it played, as the app says. The app offers only today's, so it is also the day it was played on. Null for any other run.</summary>
+    public DateOnly? Day { get; init; }
+    /// <summary>A daily run: what it reached of the goal, such as coins. Null if it does not count, because it ended in game over.</summary>
+    public int? Goal { get; init; }
+    /// <summary>A daily run: the medals it has won, 0 to 3.</summary>
+    public int? Medals { get; init; }
     public DateTime ReceivedAt { get; init; } = DateTime.UtcNow;
     public required RunRecord Record { get; init; }
     /// <summary>The file as the app sent it.</summary>
@@ -23,9 +30,11 @@ public sealed class Run
 }
 
 /// <summary>The ticket's id is in the replay. The board counts only without a ticket: a ticket has its own.</summary>
-public sealed record RunUpload(string? Board, string? Version, string? Platform, byte[]? Replay);
+/// <param name="Day">The day whose challenge was played. Only for a daily run, which has no ticket.</param>
+public sealed record RunUpload(string? Board, string? Version, string? Platform, byte[]? Replay, DateOnly? Day = null);
 
-public sealed record RunView(int Score, bool Ranked);
+/// <param name="Medals">What this run has won. Left out if it is not a daily one.</param>
+public sealed record RunView(int Score, bool Ranked, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Medals);
 
 /// <summary>
 /// Answers to an upload: 200 stored (now or earlier), 401, 408, 429 or 5xx try again later, any other 4xx refused for good.
@@ -46,6 +55,7 @@ public static class RunEndpoints
             if (!await slots.WaitAsync(SlotWait)) return TryAgain("The server is busy.");
             Replay replay;
             Ticket? ticket = null;
+            Day? day = null;
             Simulation end;
             RunRecord record;
             try
@@ -73,7 +83,14 @@ public static class RunEndpoints
                     if (age < length) return Refuse("The run is longer than the time since its ticket was given out.");
                     if (setup.Seed != ticket.Seed) return Refuse("The run was played with another seed than the ticket's.");
                 }
-                if (setup.Mode != (ticket?.Mode ?? RunSetup.Endless) || setup.ChallengeId != (ticket?.ChallengeId ?? "")) return Refuse("The run is of another mode.");
+                if (upload.Day is { } date)
+                {
+                    if (ticket is not null || setup.Mode != RunSetup.Daily) return Refuse("The run is of another mode.");
+                    if (!DailyEndpoints.IsOpen(date, DateTime.UtcNow)) return Refuse("The day of the run is over or has not begun.");
+                    day = await db.Days.AsNoTracking().SingleOrDefaultAsync(d => d.Date == date);
+                    if (day is null || setup.Seed != day.Seed || setup.ChallengeId != day.ChallengeId) return Refuse("The run is not of that day's challenge.");
+                }
+                else if (setup.Mode != (ticket?.Mode ?? RunSetup.Endless) || setup.ChallengeId != (ticket?.ChallengeId ?? "")) return Refuse("The run is of another mode.");
 
                 (end, record) = replay.Play();
             }
@@ -86,6 +103,7 @@ public static class RunEndpoints
             if (end.State != RiderState.Over) return Refuse("The run does not end in game over.");
 
             record.Version = upload.Version!;
+            var medals = day?.Challenge.Medals(end);
             db.Runs.Add(new Run
             {
                 Id = id,
@@ -93,6 +111,9 @@ public static class RunEndpoints
                 Board = ticket?.Board ?? upload.Board!,
                 Ranked = ticket is not null,
                 TicketId = ticket?.Id,
+                Day = day?.Date,
+                Goal = day is not null && end.Completed ? end.GoalCounts[0] : null,
+                Medals = medals,
                 RulesVersion = GameConfig.RulesVersion,
                 Platform = upload.Platform!,
                 Record = record,
@@ -105,13 +126,13 @@ public static class RunEndpoints
                 // Another upload with this run id or this ticket was faster.
                 return await Stored() ?? Refuse("The ticket is used.");
             }
-            return Results.Ok(new RunView(record.Score, ticket is not null));
+            return Results.Ok(new RunView(record.Score, ticket is not null, medals));
 
             async Task<IResult?> Stored()
             {
-                var run = await db.Runs.Where(r => r.Id == id).Select(r => new { r.PlayerId, r.Record.Score, r.Ranked }).SingleOrDefaultAsync();
+                var run = await db.Runs.Where(r => r.Id == id).Select(r => new { r.PlayerId, r.Record.Score, r.Ranked, r.Medals }).SingleOrDefaultAsync();
                 if (run is null) return null;
-                return run.PlayerId == player.Id ? Results.Ok(new RunView(run.Score, run.Ranked)) : Refuse("The run id is taken.");
+                return run.PlayerId == player.Id ? Results.Ok(new RunView(run.Score, run.Ranked, run.Medals)) : Refuse("The run id is taken.");
             }
 
             IResult Refuse(string why)
