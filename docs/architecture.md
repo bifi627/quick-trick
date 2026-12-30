@@ -33,7 +33,7 @@ For Dennis to make, with advice, when they come up:
 /Game.Core/              plain C# library: the rules. No Unity references.
 /Game.Core.Tests/        unit tests, golden-case tests, simulated player groups
 /Server/                 the leaderboard server: ASP.NET, Postgres, Dockerfile
-/Server.Tests/           the server against a real Postgres in a container
+/Server.Tests/           the server against a real Postgres in a container, and the planner of the daily challenge, which needs none
 /Web/                    the container that serves the web version and the page to delete an account: nginx
 /Unity/                  the Unity project (open this folder in Unity Hub)
    Assets/_Game/         everything we author: Scripts, Scenes, Prefabs, Art, Audio, Data
