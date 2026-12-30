@@ -82,6 +82,17 @@ public partial class ServerTests
     }
 
     [Test]
+    public async Task A_phone_whose_clock_is_ahead_loses_nothing()
+    {
+        await SetHunts();
+        var client = Client(Token("fast clock"));
+
+        (await Hunted(client, Hunts.Value.TwoMedals, Today, Today.AddDays(1))).Should().Be(2);
+
+        (await Daily(client)).Streak.Should().Be(1, "it was played today");
+    }
+
+    [Test]
     public async Task An_offline_run_sent_after_midnight_keeps_the_streak()
     {
         await SetHunts();

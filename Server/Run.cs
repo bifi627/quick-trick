@@ -33,7 +33,7 @@ public sealed class Run
 
 /// <summary>The ticket's id is in the replay. The board counts only without a ticket: a ticket has its own.</summary>
 /// <param name="Day">The day whose challenge was played. Only for a daily run, which has no ticket.</param>
-/// <param name="PlayedOn">The day it was played on. Apps that offer only today's challenge leave it out: then it is the same day.</param>
+/// <param name="PlayedOn">The day it was played on, in UTC like all days. Apps that offer only today's challenge leave it out: then it is the same day.</param>
 public sealed record RunUpload(string? Board, string? Version, string? Platform, byte[]? Replay, DateOnly? Day = null, DateOnly? PlayedOn = null);
 
 /// <param name="Medals">What this run has won. Left out if it is not a daily one.</param>
@@ -59,6 +59,9 @@ public static class RunEndpoints
             Replay replay;
             Ticket? ticket = null;
             Day? day = null;
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            // A phone's clock can be ahead, but no run comes from the future.
+            var played = upload.PlayedOn > today ? today : upload.PlayedOn ?? upload.Day;
             Simulation end;
             RunRecord record;
             try
@@ -89,7 +92,7 @@ public static class RunEndpoints
                 if (upload.Day is { } date)
                 {
                     if (ticket is not null || setup.Mode != RunSetup.Daily) return Refuse("The run is of another mode.");
-                    if (!DailyEndpoints.TakesRun(date, upload.PlayedOn ?? date, DateTime.UtcNow)) return Refuse("The day of the run is over or has not begun.");
+                    if (!DailyEndpoints.TakesRun(date, played!.Value, DateTime.UtcNow)) return Refuse("The day of the run is over or has not begun.");
                     day = await db.Days.AsNoTracking().SingleOrDefaultAsync(d => d.Date == date);
                     if (day is null || setup.Seed != day.Seed || setup.ChallengeId != day.ChallengeId) return Refuse("The run is not of that day's challenge.");
                 }
@@ -115,7 +118,7 @@ public static class RunEndpoints
                 Ranked = ticket is not null,
                 TicketId = ticket?.Id,
                 Day = day?.Date,
-                Late = day is not null && upload.PlayedOn > day.Date,
+                Late = day is not null && played > day.Date,
                 Goal = day is not null && end.Completed ? end.GoalCounts[0] : null,
                 Medals = medals,
                 RulesVersion = GameConfig.RulesVersion,
