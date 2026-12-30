@@ -20,7 +20,11 @@ public sealed class Day
 /// <param name="Best">The player's best result of the day, such as coins. Null until a run has reached the finish line.</param>
 /// <param name="Medals">Of today's best run.</param>
 /// <param name="Total">The medals of all days, today's included.</param>
-public sealed record DailyView(DateOnly Day, string ChallengeId, uint Seed, int[] Marks, int RulesVersion, int? Best, int Medals, int Total);
+/// <param name="Streak">Days in a row with a medal won on the day itself, up to today, or up to yesterday while today has none.</param>
+/// <param name="Earlier">The days of this week before today, from Monday on. They can still be played.</param>
+public sealed record DailyView(DateOnly Day, string ChallengeId, uint Seed, int[] Marks, int RulesVersion, int? Best, int Medals, int Total, int Streak, EarlierDay[] Earlier);
+
+public sealed record EarlierDay(DateOnly Day, string ChallengeId, uint Seed, int[] Marks, int? Best, int Medals);
 
 public static class DailyEndpoints
 {
@@ -30,19 +34,30 @@ public static class DailyEndpoints
         v1.MapGet("/daily", async (ClaimsPrincipal user, ServerDb db) =>
         {
             var player = await db.PlayerFor(user);
-            var day = await db.DayFor(DateOnly.FromDateTime(DateTime.UtcNow));
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var week = await db.DaysOfWeek(today);
             // The best run of a day counts, however many there are.
-            var won = await db.Runs.Where(r => r.PlayerId == player.Id && r.Day != null).GroupBy(r => r.Day)
-                .Select(runs => new { Day = runs.Key, Best = runs.Max(r => r.Goal), Medals = runs.Max(r => r.Medals) ?? 0 }).ToListAsync();
-            var today = won.SingleOrDefault(w => w.Day == day.Date);
-            return new DailyView(day.Date, day.ChallengeId, day.Seed, day.Marks, GameConfig.RulesVersion, today?.Best, today?.Medals ?? 0, won.Sum(w => w.Medals));
+            var won = await db.Runs.Where(r => r.PlayerId == player.Id && r.Day != null).GroupBy(r => r.Day!.Value)
+                .Select(runs => new { Day = runs.Key, Best = runs.Max(r => r.Goal), Medals = runs.Max(r => r.Medals) ?? 0, OnTheDay = runs.Max(r => r.Late ? 0 : r.Medals) > 0 })
+                .ToDictionaryAsync(w => w.Day);
+            var days = week.Select(d => new EarlierDay(d.Date, d.ChallengeId, d.Seed, d.Marks, won.GetValueOrDefault(d.Date)?.Best, won.GetValueOrDefault(d.Date)?.Medals ?? 0)).ToArray();
+            var last = days[^1];
+            return new DailyView(last.Day, last.ChallengeId, last.Seed, last.Marks, GameConfig.RulesVersion, last.Best, last.Medals, won.Values.Sum(w => w.Medals),
+                Streak(won.Values.Where(w => w.OnTheDay).Select(w => w.Day).ToHashSet(), today), days[..^1]);
         }).RequireRateLimiting(PerPlayer.Policy);
 
-    /// <summary>The challenge of this date, which is made now if there is none.</summary>
-    public static async Task<Day> DayFor(this ServerDb db, DateOnly date)
+    /// <summary>Monday to this date. A day nobody asked for has no challenge yet, so it gets one now: it can still be played.</summary>
+    private static async Task<List<Day>> DaysOfWeek(this ServerDb db, DateOnly date)
     {
-        if (await Stored() is { } known) return known;
+        var monday = Monday(date);
+        var days = await db.Days.AsNoTracking().Where(d => d.Date >= monday && d.Date <= date).ToListAsync();
+        for (var d = monday; d <= date; d = d.AddDays(1))
+            if (days.All(known => known.Date != d)) days.Add(await db.MakeDay(d));
+        return [.. days.OrderBy(d => d.Date)];
+    }
 
+    private static async Task<Day> MakeDay(this ServerDb db, DateOnly date)
+    {
         var seed = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(sizeof(uint)));
         DailyChallenge? made = null;
         for (var i = 0; made is null && i < MostTries; i++) made = CoinHunt.Make(unchecked(seed + (uint)i));
@@ -53,12 +68,24 @@ public static class DailyEndpoints
             INSERT INTO "Days" ("Date", "ChallengeId", "Seed", "Marks") VALUES ({date}, {made.Id}, {(long)made.Seed}, {made.Marks.ToArray()})
             ON CONFLICT ("Date") DO NOTHING
             """);
-        return (await Stored())!;
-
-        Task<Day?> Stored() => db.Days.AsNoTracking().SingleOrDefaultAsync(d => d.Date == date);
+        return await db.Days.AsNoTracking().SingleAsync(d => d.Date == date);
     }
 
-    /// <summary>A run can arrive from the start of its day until 24 hours after the end, because it may have been played offline.</summary>
+    /// <param name="won">The days with a medal won on the day itself.</param>
+    public static int Streak(IReadOnlySet<DateOnly> won, DateOnly today)
+    {
+        var last = won.Contains(today) ? today : today.AddDays(-1); // today can still be won
+        var streak = 0;
+        while (won.Contains(last.AddDays(-streak))) streak++;
+        return streak;
+    }
+
+    /// <summary>Whether a run on the challenge of a date is taken now: played on that day or a later one of the same week, Monday to Sunday.</summary>
+    public static bool TakesRun(DateOnly date, DateOnly played, DateTime now) => date <= played && Monday(date) == Monday(played) && IsOpen(played, now);
+
+    private static DateOnly Monday(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+
+    /// <summary>A run can arrive from the start of the day it was played on until 24 hours after the end, because it may have been played offline.</summary>
     public static bool IsOpen(DateOnly date, DateTime now)
     {
         var start = date.ToDateTime(TimeOnly.MinValue);

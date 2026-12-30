@@ -17,8 +17,10 @@ public sealed class Run
     public Guid? TicketId { get; init; }
     public required int RulesVersion { get; init; }
     public required string Platform { get; init; }
-    /// <summary>A daily run: the day whose challenge it played, as the app says. The app offers only today's, so it is also the day it was played on. Null for any other run.</summary>
+    /// <summary>A daily run: the day whose challenge it played, as the app says. Null for any other run.</summary>
     public DateOnly? Day { get; init; }
+    /// <summary>A daily run that was played on a later day of the week. Its medals count for the total, not for the streak.</summary>
+    public bool Late { get; init; }
     /// <summary>A daily run: what it reached of the goal, such as coins. Null if it does not count, because it ended in game over.</summary>
     public int? Goal { get; init; }
     /// <summary>A daily run: the medals it has won, 0 to 3.</summary>
@@ -31,7 +33,8 @@ public sealed class Run
 
 /// <summary>The ticket's id is in the replay. The board counts only without a ticket: a ticket has its own.</summary>
 /// <param name="Day">The day whose challenge was played. Only for a daily run, which has no ticket.</param>
-public sealed record RunUpload(string? Board, string? Version, string? Platform, byte[]? Replay, DateOnly? Day = null);
+/// <param name="PlayedOn">The day it was played on. Apps that offer only today's challenge leave it out: then it is the same day.</param>
+public sealed record RunUpload(string? Board, string? Version, string? Platform, byte[]? Replay, DateOnly? Day = null, DateOnly? PlayedOn = null);
 
 /// <param name="Medals">What this run has won. Left out if it is not a daily one.</param>
 public sealed record RunView(int Score, bool Ranked, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Medals);
@@ -86,7 +89,7 @@ public static class RunEndpoints
                 if (upload.Day is { } date)
                 {
                     if (ticket is not null || setup.Mode != RunSetup.Daily) return Refuse("The run is of another mode.");
-                    if (!DailyEndpoints.IsOpen(date, DateTime.UtcNow)) return Refuse("The day of the run is over or has not begun.");
+                    if (!DailyEndpoints.TakesRun(date, upload.PlayedOn ?? date, DateTime.UtcNow)) return Refuse("The day of the run is over or has not begun.");
                     day = await db.Days.AsNoTracking().SingleOrDefaultAsync(d => d.Date == date);
                     if (day is null || setup.Seed != day.Seed || setup.ChallengeId != day.ChallengeId) return Refuse("The run is not of that day's challenge.");
                 }
@@ -112,6 +115,7 @@ public static class RunEndpoints
                 Ranked = ticket is not null,
                 TicketId = ticket?.Id,
                 Day = day?.Date,
+                Late = day is not null && upload.PlayedOn > day.Date,
                 Goal = day is not null && end.Completed ? end.GoalCounts[0] : null,
                 Medals = medals,
                 RulesVersion = GameConfig.RulesVersion,

@@ -24,6 +24,76 @@ public partial class ServerTests
     public void A_day_takes_runs_from_its_start_until_24_hours_after_its_end(string now, bool open) =>
         DailyEndpoints.IsOpen(new DateOnly(2026, 12, 30), DateTime.Parse(now, System.Globalization.CultureInfo.InvariantCulture)).Should().Be(open);
 
+    // 30 December 2026 is a Wednesday.
+    [TestCase("2026-12-30", "2026-12-30", "2026-12-30T12:00", true)]
+    [TestCase("2026-12-28", "2026-12-30", "2026-12-30T12:00", true)]  // Monday's, missed
+    [TestCase("2026-12-28", "2027-01-03", "2027-01-04T23:59", true)]  // on Sunday, offline
+    [TestCase("2026-12-28", "2027-01-03", "2027-01-05T00:00", false)] // too late to arrive
+    [TestCase("2026-12-28", "2027-01-04", "2027-01-04T12:00", false)] // the next week
+    [TestCase("2026-12-27", "2026-12-28", "2026-12-28T12:00", false)] // the week before
+    [TestCase("2026-12-31", "2026-12-30", "2026-12-30T12:00", false)] // not begun
+    [TestCase("2026-12-30", "2026-12-31", "2026-12-30T12:00", false)] // played in the future
+    public void A_missed_day_can_be_played_until_its_week_is_over(string day, string played, string now, bool taken) =>
+        DailyEndpoints.TakesRun(DateOnly.Parse(day), DateOnly.Parse(played), DateTime.Parse(now, System.Globalization.CultureInfo.InvariantCulture)).Should().Be(taken);
+
+    [TestCase(0)]
+    [TestCase(1, 0)]
+    [TestCase(1, -1)]          // today can still be won
+    [TestCase(0, -2, -3)]      // yesterday was missed
+    [TestCase(3, 0, -1, -2, -4)]
+    [TestCase(8, -1, -2, -3, -4, -5, -6, -7, -8)] // longer than a week
+    public void The_streak_is_the_days_in_a_row_up_to_today_or_yesterday(int streak, params int[] won) =>
+        DailyEndpoints.Streak(won.Select(Today.AddDays).ToHashSet(), Today).Should().Be(streak);
+
+    [Test]
+    public async Task The_earlier_days_of_the_week_are_given_out_with_what_the_player_won()
+    {
+        await SetHunts();
+        var client = Client(Token("weekly"));
+        await Hunted(client, Hunts.Value.TwoMedals, Today.AddDays(-1));
+
+        var view = await Daily(client);
+
+        int before = ((int)Today.DayOfWeek + 6) % 7; // days since Monday
+        view.Earlier.Select(d => d.Day).Should().Equal(Enumerable.Range(1, before).Select(i => Today.AddDays(-i)).Reverse());
+        view.Earlier.Should().OnlyContain(d => d.Marks.Length == 3 && d.ChallengeId == "coin-hunt");
+        if (before == 0) return; // on a Monday, yesterday is in the week before
+        view.Earlier[^1].Should().BeEquivalentTo(new { Seed = HuntSeed, Best = Hunts.Value.TwoMedals.Play().End.GoalCounts[0], Medals = 2 });
+        view.Earlier.SkipLast(1).Should().OnlyContain(d => d.Medals == 0 && d.Best == null);
+    }
+
+    [Test]
+    public async Task A_late_medal_counts_for_the_total_and_not_for_the_streak()
+    {
+        await SetHunts();
+        await SetDay(Today.AddDays(-2), HuntSeed, [.. Hunt.Marks]);
+        // The day before the one it was played on, both in the same week. On a Monday, the run was played yesterday.
+        var played = Today.DayOfWeek == DayOfWeek.Monday ? Today.AddDays(-1) : Today;
+        var missed = played.AddDays(-1);
+        var client = Client(Token("late medals"));
+
+        (await Hunted(client, Hunts.Value.TwoMedals, missed, played)).Should().Be(2);
+        (await Won()).Should().Be((2, 0));
+
+        await Hunted(client, Hunts.Value.TwoMedals, played, played);
+        (await Won()).Should().Be((4, 1), "the day itself was won, the one before only late");
+
+        async Task<(int, int)> Won() { var view = await Daily(client); return (view.Total, view.Streak); }
+    }
+
+    [Test]
+    public async Task An_offline_run_sent_after_midnight_keeps_the_streak()
+    {
+        await SetHunts();
+        var client = Client(Token("streak"));
+        await Hunted(client, Hunts.Value.TwoMedals, Today);
+        (await Daily(client)).Streak.Should().Be(1);
+
+        await Hunted(client, Hunts.Value.TwoMedals, Today.AddDays(-1), Today.AddDays(-1));
+
+        (await Daily(client)).Streak.Should().Be(2);
+    }
+
     [Test]
     public async Task All_players_get_the_same_challenge_also_when_they_ask_together_first()
     {
@@ -35,7 +105,7 @@ public partial class ServerTests
         first.Should().BeEquivalentTo(new { Day = Today, ChallengeId = "coin-hunt", GameConfig.RulesVersion, Best = (int?)null, Medals = 0, Total = 0 });
         first.Marks.Should().Equal(CoinHunt.Make(first.Seed)!.Marks, "the bot has reached them on this very track");
         (await Daily(Client(Token("late")))).Should().BeEquivalentTo(first);
-        (await WithDb(db => db.Days.CountAsync())).Should().Be(1);
+        (await WithDb(db => db.Days.CountAsync())).Should().Be(first.Earlier.Length + 1, "each day of the week has one");
     }
 
     [Test]
@@ -154,16 +224,16 @@ public partial class ServerTests
 
     private static async Task<DailyView> Daily(HttpClient client) => (await client.GetFromJsonAsync<DailyView>("/v1/daily"))!;
 
-    private static async Task<(HttpStatusCode Status, string Body)> UploadDaily(HttpClient client, Replay replay, DateOnly? day, Guid? id = null)
+    private static async Task<(HttpStatusCode Status, string Body)> UploadDaily(HttpClient client, Replay replay, DateOnly? day, Guid? id = null, DateOnly? playedOn = null)
     {
-        var answer = await client.PutAsJsonAsync($"/v1/runs/{id ?? Guid.NewGuid()}", new { board = "test", version = "1.2.3", platform = "Android", replay = replay.Encode(), day });
+        var answer = await client.PutAsJsonAsync($"/v1/runs/{id ?? Guid.NewGuid()}", new { board = "test", version = "1.2.3", platform = "Android", replay = replay.Encode(), day, playedOn });
         return (answer.StatusCode, await answer.Content.ReadAsStringAsync());
     }
 
     /// <summary>Sends a run that must be taken, and returns the medals in the answer.</summary>
-    private static async Task<int> Hunted(HttpClient client, Replay replay, DateOnly day)
+    private static async Task<int> Hunted(HttpClient client, Replay replay, DateOnly day, DateOnly? playedOn = null)
     {
-        var (status, body) = await UploadDaily(client, replay, day);
+        var (status, body) = await UploadDaily(client, replay, day, playedOn: playedOn);
         status.Should().Be(HttpStatusCode.OK, body);
         return JsonSerializer.Deserialize<JsonElement>(body).GetProperty("medals").GetInt32();
     }
