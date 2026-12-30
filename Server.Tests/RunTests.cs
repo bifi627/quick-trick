@@ -67,6 +67,21 @@ public partial class ServerTests
         await TicketFor(Client(Token("modest")), "test");
     }
 
+    [TestCase("PUT", "/v1/player")]
+    [TestCase("PUT", "/v1/player/name")]
+    [TestCase("PUT", "/v1/player/quests")]
+    [TestCase("PUT", "/v1/player/replaced")]
+    [TestCase("DELETE", "/v1/player")]
+    public async Task The_limit_is_for_every_request_about_the_player_too(string method, string path)
+    {
+        var client = Client(Token("restless " + method + path));
+        for (var i = 0; i < RequestsPerHour; i++) (await Ask()).Should().NotBe(HttpStatusCode.TooManyRequests);
+
+        (await Ask()).Should().Be(HttpStatusCode.TooManyRequests);
+
+        async Task<HttpStatusCode> Ask() => (await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(new { name = "Dennis" }) })).StatusCode;
+    }
+
     [Test]
     public async Task A_run_without_a_ticket_is_stored_unranked_on_the_board_it_names()
     {
@@ -142,6 +157,54 @@ public partial class ServerTests
         // Played, it would be a good run: the steps after game over change nothing.
         var replay = Bot(1, change: r => r.Steering.AddRange(new int[30 * 60 * 120 + 1 - r.Steering.Count]));
         await ShouldBeRefused(Client(Token("marathon")), replay, "The run is too long.");
+    }
+
+    [Test]
+    public async Task What_comes_after_the_end_of_a_run_is_not_stored()
+    {
+        var client = Client(Token("padder"));
+        var honest = Bot(1);
+        int steps = honest.Steering.Count;
+        var id = Guid.NewGuid();
+        var padded = Bot(1, change: r =>
+        {
+            r.Inputs.Add(new ReplayInput(steps, InputKind.FingerDown)); // right after the last step
+            r.Steering.AddRange(Enumerable.Range(0, 100_000).Select(i => i * 7919 % 127));
+            r.Inputs.Add(new ReplayInput(steps + 50_000, InputKind.FingerDown));
+        });
+
+        var (status, answer) = await Upload(client, id, padded);
+
+        status.Should().Be(HttpStatusCode.OK, answer);
+        var run = await WithDb(db => db.Runs.SingleAsync(r => r.Id == id));
+        run.Record.Score.Should().Be(ExpectedScore(1));
+        var stored = Replay.Decode(run.Replay);
+        stored.Steering.Should().Equal(honest.Steering);
+        stored.Inputs.Should().Equal(honest.Inputs);
+        stored.EndHash.Should().Be(honest.EndHash);
+
+        // Behind the packed data, where nobody reads it.
+        var behind = Guid.NewGuid();
+        byte[] file = [.. honest.Encode(), .. new byte[1000]];
+        (await client.PutAsJsonAsync($"/v1/runs/{behind}", new { board = "test", version = "1", platform = "x", replay = file })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await WithDb(db => db.Runs.SingleAsync(r => r.Id == behind))).Replay.Should().Equal(honest.Encode());
+    }
+
+    [Test]
+    public async Task A_player_can_store_only_so_much_within_a_day_and_others_are_not_affected()
+    {
+        var client = Client(Token("hoarder"));
+        var full = Guid.NewGuid();
+        (await Upload(client, full, Bot(1))).Status.Should().Be(HttpStatusCode.OK);
+        await WithDb(db => db.Runs.Where(r => r.Id == full).ExecuteUpdateAsync(set => set.SetProperty(r => r.Replay, new byte[8 * 1024 * 1024])));
+        var next = Guid.NewGuid();
+
+        (await Upload(client, next, Bot(1))).Status.Should().Be(HttpStatusCode.TooManyRequests, "the app keeps the run and sends it again later");
+        (await Upload(client, full, Bot(1))).Status.Should().Be(HttpStatusCode.OK, "it is stored already");
+        (await Upload(Client(Token("frugal")), Guid.NewGuid(), Bot(1))).Status.Should().Be(HttpStatusCode.OK);
+
+        await WithDb(db => db.Runs.Where(r => r.Id == full).ExecuteUpdateAsync(set => set.SetProperty(r => r.ReceivedAt, DateTime.UtcNow.AddHours(-25))));
+        (await Upload(client, next, Bot(1))).Status.Should().Be(HttpStatusCode.OK);
     }
 
     [Test]
@@ -310,12 +373,13 @@ public partial class ServerTests
     private sealed class LogCapture : ILoggerProvider, ILogger
     {
         public ConcurrentQueue<string> Warnings { get; } = new();
+        public ConcurrentQueue<string> Infos { get; } = new();
         public ILogger CreateLogger(string category) => this;
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-        public bool IsEnabled(LogLevel level) => level >= LogLevel.Warning;
+        public bool IsEnabled(LogLevel level) => level >= LogLevel.Information;
         public void Log<TState>(LogLevel level, EventId id, TState state, Exception? e, Func<TState, Exception?, string> format)
         {
-            if (IsEnabled(level)) Warnings.Enqueue(format(state, e));
+            if (IsEnabled(level)) (level == LogLevel.Information ? Infos : Warnings).Enqueue(format(state, e));
         }
         public void Dispose() { }
     }

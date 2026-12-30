@@ -9,8 +9,10 @@ public sealed class RunLimits
     /// <summary>Replays played at the same time.</summary>
     public int ParallelReplays { get; init; } = 2;
     public int TicketHours { get; init; } = 24;
-    /// <summary>Of each player, for each of tickets, uploads, boards and the daily challenge.</summary>
+    /// <summary>Of each player, for each endpoint.</summary>
     public int RequestsPerHour { get; init; } = 300;
+    /// <summary>Replays kept of each player within 24 hours: more than 20 hours of play. Without it, one account could fill the database.</summary>
+    public int ReplayBytesPerDay { get; init; } = 8 * 1024 * 1024;
 }
 
 /// <summary>Lets <see cref="RunLimits.ParallelReplays"/> replays through at a time.</summary>

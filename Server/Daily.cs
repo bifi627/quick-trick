@@ -28,15 +28,16 @@ public sealed record EarlierDay(DateOnly Day, string ChallengeId, uint Seed, int
 
 public static class DailyEndpoints
 {
+    private static readonly SemaphoreSlim Making = new(1);
     private const int MostTries = 50; // a few seeds in a hundred make no good challenge
     private static readonly Func<uint, DailyChallenge?>[] Kinds = [CoinHunt.Make, TrickJam.Make, OneHeart.Make];
 
     public static void MapDaily(this IEndpointRouteBuilder v1) =>
-        v1.MapGet("/daily", async (ClaimsPrincipal user, ServerDb db) =>
+        v1.MapGet("/daily", async (ClaimsPrincipal user, ServerDb db, ILogger<Day> log) =>
         {
             var player = await db.PlayerFor(user);
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var week = await db.DaysOfWeek(today);
+            var week = await db.DaysOfWeek(today, log);
             // The best run of a day counts, however many there are.
             var won = await db.Runs.Where(r => r.PlayerId == player.Id && r.Day != null).GroupBy(r => r.Day!.Value)
                 .Select(runs => new { Day = runs.Key, Best = runs.Max(r => r.Goal), Medals = runs.Max(r => r.Medals) ?? 0, OnTheDay = runs.Max(r => r.Late ? 0 : r.Medals) > 0 })
@@ -45,29 +46,42 @@ public static class DailyEndpoints
             var last = days[^1];
             return new DailyView(last.Day, last.ChallengeId, last.Seed, last.Marks, GameConfig.RulesVersion, last.Best, last.Medals, won.Values.Sum(w => w.Medals),
                 Streak(won.Values.Where(w => w.OnTheDay).Select(w => w.Day).ToHashSet(), today), days[..^1]);
-        }).RequireRateLimiting(PerPlayer.Policy);
+        });
 
     /// <summary>Monday to this date. A day nobody asked for has no challenge yet, so it gets one now: it can still be played.</summary>
-    private static async Task<List<Day>> DaysOfWeek(this ServerDb db, DateOnly date)
+    private static async Task<List<Day>> DaysOfWeek(this ServerDb db, DateOnly date, ILogger log)
     {
         var monday = Monday(date);
         var days = await db.Days.AsNoTracking().Where(d => d.Date >= monday && d.Date <= date).ToListAsync();
         for (var d = monday; d <= date; d = d.AddDays(1))
-            if (days.All(known => known.Date != d)) days.Add(await db.MakeDay(d));
+            if (days.All(known => known.Date != d)) days.Add(await db.MakeDay(d, log));
         return [.. days.OrderBy(d => d.Date)];
     }
 
     /// <summary>The kinds take turns by date. Null if this seed makes no good challenge.</summary>
     public static DailyChallenge? Make(DateOnly date, uint seed) => Kinds[date.DayNumber % Kinds.Length](seed);
 
-    private static async Task<Day> MakeDay(this ServerDb db, DateOnly date)
+    /// <summary>One at a time: it takes a second of computing, and after midnight everybody asks at once. Whoever had to wait finds the day made.</summary>
+    private static async Task<Day> MakeDay(this ServerDb db, DateOnly date, ILogger log)
+    {
+        await Making.WaitAsync();
+        try
+        {
+            if (await db.Days.AsNoTracking().SingleOrDefaultAsync(d => d.Date == date) is { } known) return known;
+            log.LogInformation("Making the daily challenge of {Date}", date);
+            return await db.WriteDay(date);
+        }
+        finally { Making.Release(); }
+    }
+
+    private static async Task<Day> WriteDay(this ServerDb db, DateOnly date)
     {
         var seed = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(sizeof(uint)));
         DailyChallenge? made = null;
         for (var i = 0; made is null && i < MostTries; i++) made = Make(date, unchecked(seed + (uint)i));
         if (made is null) throw new InvalidOperationException($"No good daily challenge from seed {seed} on.");
 
-        // The first requests of a day can arrive together: the database keeps one of their challenges, and everybody gets that one.
+        // During a deploy two servers run, and Dennis can write a day by hand: the database keeps the first, and everybody gets that one.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO "Days" ("Date", "ChallengeId", "Seed", "Marks") VALUES ({date}, {made.Id}, {(long)made.Seed}, {made.Marks.ToArray()})
             ON CONFLICT ("Date") DO NOTHING

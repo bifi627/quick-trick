@@ -17,6 +17,7 @@ server {
 	root /usr/share/nginx/html;
 
 	add_header Content-Encoding $encoding;
+	add_header Content-Security-Policy "frame-ancestors 'none'"; # as above
 	# The names stay the same from build to build, so the browser asks each time. Unchanged files answer 304.
 	add_header Cache-Control no-cache;
 

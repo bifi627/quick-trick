@@ -113,6 +113,7 @@ public partial class ServerTests
     public async Task All_players_get_the_same_challenge_also_when_they_ask_together_first()
     {
         await RemoveDays();
+        _log.Infos.Clear();
         var views = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => Daily(Client(Token("early " + i)))));
 
         DailyView first = views[0];
@@ -122,6 +123,7 @@ public partial class ServerTests
         first.Marks.Should().Equal(made.Marks, "they were made for this very track");
         (await Daily(Client(Token("late")))).Should().BeEquivalentTo(first);
         (await WithDb(db => db.Days.CountAsync())).Should().Be(first.Earlier.Length + 1, "each day of the week has one");
+        _log.Infos.Count(l => l.StartsWith("Making the daily challenge")).Should().Be(first.Earlier.Length + 1, "making one is expensive, so nobody makes one that somebody else is making");
     }
 
     [Test]

@@ -45,5 +45,5 @@ public static class TicketEndpoints
             db.Tickets.Add(ticket);
             await db.SaveChangesAsync();
             return Results.Ok(new TicketView(ticket.Id, ticket.Board, ticket.Mode, ticket.ChallengeId, ticket.Seed, ticket.RulesVersion));
-        }).RequireRateLimiting(PerPlayer.Policy);
+        });
 }

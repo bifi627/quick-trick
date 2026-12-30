@@ -60,7 +60,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
-var v1 = app.MapGroup("/v1").RequireAuthorization().AddEndpointFilter(PlayerEndpoints.RefuseDeleted);
+var v1 = app.MapGroup("/v1").RequireAuthorization().RequireRateLimiting(PerPlayer.Policy).AddEndpointFilter(PlayerEndpoints.RefuseDeleted);
 v1.MapPlayer();
 v1.MapTickets();
 v1.MapRuns();
