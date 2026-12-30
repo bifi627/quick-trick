@@ -13,6 +13,8 @@ namespace Game.Core
         public const string CoinHunt = "coin-hunt";
         /// <summary>As many points from combos as possible in a minute.</summary>
         public const string TrickJam = "trick-jam";
+        /// <summary>As far as possible with a single heart.</summary>
+        public const string OneHeart = "one-heart";
 
         public readonly string Id; // in RunSetup.ChallengeId: which kind it is
         public readonly uint Seed; // of the track
@@ -38,16 +40,17 @@ namespace Game.Core
         /// The rules of a kind of daily challenge. Its one goal only counts: 1 is the least that is worth anything, the marks are the challenge's.
         /// A change here needs a higher <see cref="GameConfig.RulesVersion"/>.
         /// </summary>
-        /// <param name="third">The third mark, which ends a run on time. Without it such a run always takes the whole time.</param>
+        /// <param name="third">The third mark, which ends a run on time and is the finish line of one on distance. Without it such a run goes on.</param>
         /// <exception cref="NotSupportedException">This version does not have it.</exception>
         public static RunRules RulesOf(string id, int third = int.MaxValue) => id switch
         {
             CoinHunt => new RunRules(finishAt: 1500, goals: new[] { new Goal(GoalKind.Coins, 1) }),
             TrickJam => new RunRules(seconds: 60, enough: third, goals: new[] { new Goal(GoalKind.Points, 1) }),
+            OneHeart => new RunRules(finishAt: third, gameOverCounts: true, goals: new[] { new Goal(GoalKind.Metres, 1) }),
             _ => throw new NotSupportedException($"Unknown daily challenge '{id}'."),
         };
 
-        /// <summary>The medals this run has won, 0 to 3. None before its end, and none after a game over.</summary>
+        /// <summary>The medals this run has won, 0 to 3. None before its end, and after a game over only in a <see cref="OneHeart"/>.</summary>
         public int Medals(Simulation run)
         {
             int medals = 0;

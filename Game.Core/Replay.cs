@@ -26,6 +26,7 @@ namespace Game.Core
         {
             if (Mode == Quest) return Quests.Find(ChallengeId).CreateConfig();
             var config = new GameConfig();
+            if (Mode == Daily && ChallengeId == DailyChallenge.OneHeart) config.Hearts = 1;
             if (StartMetres > 0)
             {
                 double start = config.CruiseAt(StartMetres), wider = Math.Sqrt(start / config.BaseSpeed);
