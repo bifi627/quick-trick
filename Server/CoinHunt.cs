@@ -10,6 +10,8 @@ public static class CoinHunt
 {
     /// <summary>How fast the bot steers at most, in slope half-widths per second. A guess at what a person does; #116 can measure it.</summary>
     private const double Steering = 1.5;
+    /// <summary>The same limit when it is off its plan, such as after a rail it did not mean to take.</summary>
+    private const double CatchUp = 2.5;
     /// <summary>A bot that collects fewer makes no challenge: the track has too little to hunt.</summary>
     public const int FewestCoins = 80;
     private static readonly int[] Shares = [45, 75, 100]; // percent of the bot's coins
@@ -57,6 +59,8 @@ public static class CoinHunt
             int row = Math.Clamp((int)at, 0, line.Length - 2);
             double want = line[row] + (line[row + 1] - line[row]) * Math.Clamp(at - row, 0, 1);
             var before = sim.State;
+            double most = CatchUp * Simulation.FixedStepSeconds;
+            want = finger + Math.Clamp(want - finger, -most, most);
             recorder.Step((want - finger) / (before == RiderState.Air ? config.AirSteer : 1));
             // A rail or a hit moves the point the finger holds: start again from the rider.
             finger = before == RiderState.Grind || sim.State == RiderState.Grind || sim.Stumble > 0 ? sim.X : want;
@@ -68,7 +72,7 @@ public static class CoinHunt
     /// <summary>
     /// Where to be at every <see cref="Dz"/> metres for the most coins, without a crash. From the finish line back, each place on the
     /// grid gets the coins still to be had from there on, and the way that leads to them: a place in the next row, or a whole jump or rail.
-    /// Ramps are only taken in the middle, where they give full air.
+    /// Ramps are only planned in the middle, where they give full air.
     /// </summary>
     private static double[] Line(GameConfig config, ITrackSource track, double finish)
     {
