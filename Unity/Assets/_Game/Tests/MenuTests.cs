@@ -19,6 +19,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 public sealed class MenuTests
 {
     private bool online;
+    private string serversDay, week; // week: the earlier days as the server answers them, and the streak
     private int tickets, wonToday; // wonToday: medals, once a daily run was uploaded
     private int thirdMark;
     private bool refuseRuns;
@@ -40,6 +41,7 @@ public sealed class MenuTests
         online = true;
         tickets = wonToday = 0;
         thirdMark = 100;
+        serversDay = week = null;
         refuseRuns = false;
         uploaded = null;
         soundBefore = PlayerPrefs.GetInt("sound", 1);
@@ -94,7 +96,7 @@ public sealed class MenuTests
             if (body.Contains("\"day\"")) wonToday = 2;
         }
         else if (url.EndsWith("/v1/daily")) // seed 54: Ride gets to the finish with 93 coins
-            answer = $"{{\"day\":\"{System.DateTime.UtcNow:yyyy-MM-dd}\",\"challengeId\":\"coin-hunt\",\"seed\":54,\"marks\":[40,70,{thirdMark}],\"rulesVersion\":{GameConfig.RulesVersion},"
+            answer = $"{{\"day\":\"{serversDay ?? System.DateTime.UtcNow.ToString("yyyy-MM-dd")}\",{week}\"challengeId\":\"coin-hunt\",\"seed\":54,\"marks\":[40,70,{thirdMark}],\"rulesVersion\":{GameConfig.RulesVersion},"
                 + $"\"best\":{(wonToday == 0 ? "null" : "93")},\"medals\":{wonToday},\"total\":{37 + wonToday}}}";
         else if (url.Contains("/v1/boards/"))
             answer = "{\"me\":{\"place\":2,\"run\":\"x\"},\"rows\":[{\"place\":1,\"name\":\"A\",\"tag\":1001,\"score\":900},{\"place\":2,\"name\":\"B\",\"tag\":1002,\"score\":800}]}";
@@ -599,7 +601,7 @@ public sealed class MenuTests
         Assert.That(Medals("daily"), Is.EqualTo(", , "));
         yield return Press("daily");
         Assert.That((Shown("daily-page"), Shown("landing"), Displayed("board-open")), Is.EqualTo((true, false, false)));
-        Assert.That(Look("daily-page"), Is.EqualTo("DAILY CHALLENGE [Back] [Medal] 37 Coin Hunt [Medal] [Coin] 40 [Medal] [Coin] 70 [Medal] [Coin] 100 [Play]"));
+        Assert.That(Look("daily-page"), Is.EqualTo($"DAILY CHALLENGE [Back] [Medal] 37 {Look("daily-week")} Coin Hunt [Medal] [Coin] 40 [Medal] [Coin] 70 [Medal] [Coin] 100 [Play]"));
         yield return Press("daily-back");
         Assert.That(Shown("landing"));
         yield return Press("daily");
@@ -653,6 +655,48 @@ public sealed class MenuTests
         yield return Press("retry");
         Assert.That((Shown("daily-page"), runner.Waiting, Look("daily-notice")), Is.EqualTo((true, true, "Loads with a connection")), "not the track of the day before");
     }
+
+    [UnityTest]
+    public IEnumerator The_week_shows_the_medals_and_a_missed_day_can_be_played()
+    {
+        serversDay = "2026-12-30"; // a Wednesday
+        string Earlier(string day, int seed, int medals) => $"{{\"day\":\"{day}\",\"challengeId\":\"coin-hunt\",\"seed\":{seed},\"marks\":[50,90,130],\"best\":{(medals == 0 ? "null" : "95")},\"medals\":{medals}}}";
+        week = $"\"streak\":4,\"earlier\":[{Earlier("2026-12-28", 54, 0)},{Earlier("2026-12-29", 55, 2)}],";
+        yield return Load();
+        yield return Press("daily");
+        Assert.That(ui.Q<Label>("daily-streak").text, Is.EqualTo("4"));
+        Assert.That(ui.Query<Button>(className: "day").ToList().Select(day => (day.Q<Label>().text, day.enabledSelf)), Is.EqualTo(new[]
+            { ("Mo", true), ("Tu", true), ("We", true), ("Th", false), ("Fr", false), ("Sa", false), ("Su", false) }));
+        Assert.That((Medals("day-1"), Medals("day-2"), Medals("day-3"), ChosenDay()), Is.EqualTo((", , ", "won, won, ", ", , ", "day-3")));
+
+        yield return Press("day-2");
+        Assert.That((ChosenDay(), Look("daily-best"), Medals("daily-marks"), Look("daily-notice")), Is.EqualTo(("day-2", "Your best: 95", "won, won, ", "Counts for medals, not for the streak")));
+        yield return Press("day-3");
+        Assert.That((ChosenDay(), Look("daily-best"), Look("daily-notice")), Is.EqualTo(("day-3", "", "")));
+        yield return Press("day-1");
+        yield return Press("daily-play");
+        Assert.That((runner.Record.Seed, runner.DailyIsLate), Is.EqualTo((54u, true)));
+        online = false;
+        yield return RideToTheEnd();
+        Assert.That((Medals("over-marks"), Look("rank")), Is.EqualTo(("waits, waits, ", "Your new medals come with the connection")));
+        yield return Press("retry");
+        Assert.That((runner.Record.Seed, runner.DailyIsLate, runner.Sim.Distance < 5), Is.EqualTo((54u, true, true)), "the missed one again");
+        yield return Abort();
+        Assert.That((Shown("daily-page"), ChosenDay(), Medals("day-1"), Medals("day-3")), Is.EqualTo((true, "day-1", "waits, waits, ", ", , ")));
+
+        online = true;
+        runner.SyncSeconds = 0f;
+        yield return null;
+        yield return null;
+        Assert.That(uploaded, Does.Contain("\"day\":\"2026-12-28\"").And.Contain("\"playedOn\":\"2026-12-30\""));
+        yield return Press("daily-back");
+        yield return Press("daily");
+        Assert.That(ChosenDay(), Is.EqualTo("day-3"), "the card leads to today");
+        yield return Press("daily-play");
+        Assert.That((runner.Daily.day, runner.DailyIsLate), Is.EqualTo(("2026-12-30", false)));
+    }
+
+    private string ChosenDay() => string.Join(" ", ui.Query(className: "day").Where(day => day.ClassListContains("chosen")).ToList().Select(day => day.name));
 
     [UnityTest]
     public IEnumerator On_the_end_screen_the_medals_turn_gold_once_the_server_has_checked_the_run_and_go_if_it_refuses([Values] bool refused)

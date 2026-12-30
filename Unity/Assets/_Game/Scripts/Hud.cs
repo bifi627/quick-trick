@@ -149,7 +149,7 @@ public sealed class Hud : MonoBehaviour
         }
     }
 
-    private static VisualElement Medal()
+    public static VisualElement Medal()
     {
         VisualElement medal = Icon("medal");
         medal.AddToClassList("medal");

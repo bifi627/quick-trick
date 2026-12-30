@@ -84,6 +84,9 @@ public sealed class GameRunner : MonoBehaviour
     public Challenge Challenge { get; private set; }
     /// <summary>The day's challenge that this run plays, or null.</summary>
     public Daily Daily { get; private set; }
+    private string dailyStart; // the date on which that run began
+    /// <summary>It is a missed one: its day was over when the run started.</summary>
+    public bool DailyIsLate => Daily != null && Daily.day != dailyStart;
     /// <summary>How many marks of the daily challenge this run has reached so far. They only count at the finish line.</summary>
     public int MarksReached { get; private set; }
     /// <summary>True in the frame in which it reached one more.</summary>
@@ -186,12 +189,12 @@ public sealed class GameRunner : MonoBehaviour
         EnhancedTouchSupport.Disable();
     }
 
-    /// <summary>Plays again after the end: the same challenge, today's daily one, or an endless run on a new track.</summary>
+    /// <summary>Plays again after the end: the same challenge, today's daily one, the missed one again, or an endless run on a new track.</summary>
     public void Restart()
     {
         if (!CanRestart) return;
         if (Challenge != null) StartChallenge(Challenge.Id);
-        else if (Daily != null) StartDaily();
+        else if (Daily != null) StartDaily(DailyIsLate ? Daily.day : null);
         else StartRun();
     }
 
@@ -204,14 +207,16 @@ public sealed class GameRunner : MonoBehaviour
         Begin(new RunSetup { Mode = RunSetup.Quest, ChallengeId = id }, null);
     }
 
-    /// <summary>Starts a run of today's challenge. Does nothing if there is none that this version can play.</summary>
-    public void StartDaily()
+    /// <summary>Starts a run of the daily challenge. Does nothing if there is none that this version can play.</summary>
+    /// <param name="day">The date of an earlier one of this week. Null, or a day that is not of this week (any more), is today.</param>
+    public void StartDaily(string day = null)
     {
-        if (Leaderboard.Current.Daily is not { Challenge: { } challenge } today) return;
+        if (Leaderboard.Current.Daily is not { } week || (week.Find(day) ?? week) is not { Challenge: { } challenge } daily) return;
         Counts = false;
         Waiting = false;
         Begin(challenge.CreateSetup(), null);
-        Daily = today;
+        Daily = daily;
+        dailyStart = week.day; // the server's day: this phone's clock can be wrong
     }
 
     /// <summary>Starts an endless run on a new random track, or on the given one, which is how a test gets a track it knows.</summary>
@@ -311,7 +316,7 @@ public sealed class GameRunner : MonoBehaviour
             Record.Date = DateTime.UtcNow.ToString("s") + "Z";
             if (Counts) RunLog.Add(Record, replayable ? recorder.Replay : null);
             if (Counts && replayable) Leaderboard.Current.Add(recorder.Replay, Practice);
-            if (Daily != null) Leaderboard.Current.AddDaily(recorder.Replay, Daily, Sim.Completed ? Sim.GoalCounts[0] : 0);
+            if (Daily != null) Leaderboard.Current.AddDaily(recorder.Replay, Daily, Sim.Completed ? Sim.GoalCounts[0] : 0, dailyStart);
             if (Challenge != null && Sim.Completed) FinishedQuest = QuestSave.Complete(Challenge.Id);
         }
         if (Time.unscaledTime >= lastSync + SyncSeconds)

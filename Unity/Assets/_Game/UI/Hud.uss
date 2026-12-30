@@ -163,6 +163,7 @@ Button:disabled .pic { opacity: 0.5; }
 .i-locked { --icon: url("Icons/Lock.png"); }
 .i-lock-open { --icon: url("Icons/LockOpen.png"); }
 .i-medal { --icon: url("Icons/Medal.png"); }
+.i-flame { --icon: url("Icons/Flame.png"); }
 .i-heart-break { --icon: url("Icons/HeartBreak.png"); }
 .i-rock { --icon: url("Icons/Rock.png"); }
 .i-tree { --icon: url("Icons/Tree.png"); }
@@ -171,6 +172,7 @@ Button:disabled .pic { opacity: 0.5; }
 .pic.i-coins, .pic.i-trophy { -unity-background-image-tint-color: rgb(255, 210, 70); }
 .pic.i-check, .mark.i-done { -unity-background-image-tint-color: rgb(130, 245, 150); }
 Button.i-check .pic, Button.i-done .pic { -unity-background-image-tint-color: rgb(20, 145, 75); }
+.pic.i-flame { -unity-background-image-tint-color: rgb(255, 150, 60); }
 .pic.i-heart-break { -unity-background-image-tint-color: rgb(250, 80, 100); }
 
 /* What opens over other pages hides them: MenuPages sets both classes. */
@@ -247,7 +249,18 @@ Button .medal.won { -unity-background-image-tint-color: rgb(230, 130, 20); }
 #daily-page .page-title { font-size: 92px; }
 #daily-page .wall { margin-bottom: 12px; }
 #daily-page .wall Label { margin: 0; padding: 0; }
-#daily-total { font-size: 56px; }
+#daily-total, #daily-streak { font-size: 56px; }
+.line > .line { margin: 0 32px; }
+#daily-week { margin: 20px 0; }
+.day { width: 116px; height: 142px; min-height: 0; margin: 0 3px; padding: 14px 0 0 0; justify-content: center; align-items: center; background-image: url("Wood/BoardSquare.png"); -unity-slice-left: 0; -unity-slice-right: 0; -unity-slice-top: 0; -unity-slice-bottom: 0; }
+#daily-week .day Label { font-size: 42px; color: rgb(12, 26, 71); }
+#daily-week .day.chosen Label { color: white; }
+.day .medal { width: 30px; height: 30px; }
+.day.chosen .medal { -unity-background-image-tint-color: rgb(40, 85, 150); }
+.day.chosen .medal.waits { -unity-background-image-tint-color: rgb(215, 232, 255); }
+.day.chosen .medal.won { -unity-background-image-tint-color: rgb(255, 225, 80); }
+.day:disabled .line { visibility: hidden; }
+.day.chosen { background-image: url("Wood/BoardSquare.png"); -unity-background-image-tint-color: rgb(90, 160, 235); }
 #daily-name { font-size: 84px; }
 .marks { flex-direction: row; margin: 24px 0; }
 .daily-mark { width: 270px; align-items: center; }

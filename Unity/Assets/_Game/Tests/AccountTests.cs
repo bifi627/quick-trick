@@ -459,7 +459,7 @@ public sealed class AccountTests
         Assert.That((board.Daily.total, board.Daily.Waits(0), board.Daily.Best, board.Unsent), Is.EqualTo((1, false, 0, false)));
 
         Assert.That(await account.SignOut(), Is.Null);
-        Assert.That((board.Daily, new Leaderboard(NoNetwork.RunsFolder, "test", () => now).Daily), Is.EqualTo(((Daily)null, (Daily)null)), "a player who signed out leaves none either");
+        Assert.That((board.Daily, new Leaderboard(NoNetwork.RunsFolder, "test", () => now).Daily), Is.EqualTo(((DailyWeek)null, (DailyWeek)null)), "a player who signed out leaves none either");
     }
 
     private async Task<Account> Reconnected()

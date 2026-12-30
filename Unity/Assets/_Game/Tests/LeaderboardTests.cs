@@ -199,9 +199,9 @@ public sealed class LeaderboardTests
     }
 
     /// <summary>A day's challenge as the server answers it, with the marks 40, 70 and 100.</summary>
-    private static string Day(string day, string best = "null", int medals = 0, int total = 0, int? version = null, string kind = DailyChallenge.CoinHunt) =>
+    private static string Day(string day, string best = "null", int medals = 0, int total = 0, int? version = null, string kind = DailyChallenge.CoinHunt, string earlier = "") =>
         $"{{\"day\":\"{day}\",\"challengeId\":\"{kind}\",\"seed\":4000000000,\"marks\":[40,70,100],\"rulesVersion\":{version ?? GameConfig.RulesVersion},"
-        + $"\"best\":{best},\"medals\":{medals},\"total\":{total}}}";
+        + $"\"best\":{best},\"medals\":{medals},\"total\":{total},\"earlier\":[{earlier}]}}";
 
     private Leaderboard Reopened() => new(NoNetwork.RunsFolder, "test", () => now);
 
@@ -209,7 +209,7 @@ public sealed class LeaderboardTests
     public async Task Todays_challenge_is_loaded_once_and_played_without_a_connection_until_midnight()
     {
         LogAssert.ignoreFailingMessages = true;
-        Assert.That((board.Daily, board.DailyNotice), Is.EqualTo(((Daily)null, "daily-offline")));
+        Assert.That((board.Daily, board.DailyNotice), Is.EqualTo(((DailyWeek)null, "daily-offline")));
         int asked = 0;
         daily = () => { asked++; return Day("2026-01-01", "57", 1, 37); };
         await board.Sync();
@@ -286,6 +286,46 @@ public sealed class LeaderboardTests
         await board.Sync();
         Assert.That((board.Daily.Best, board.Daily.Has(1), board.Daily.Waits(1), board.Daily.total, board.DailyNotice), Is.EqualTo((refused ? 45 : 75, !refused, false, refused ? 10 : 11, (string)null)));
         Assert.That(uploads.Select(run => Regex.Match(run.Body, "\"day\":\"(.*?)\"").Groups[1].Value), Is.Not.Empty.And.All.EqualTo("2026-01-01"));
+    }
+
+    [Test]
+    public async Task Medals_of_a_missed_day_wait_on_that_day_and_its_run_says_when_it_was_played()
+    {
+        LogAssert.ignoreFailingMessages = true;
+        now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        daily = () => Day("2026-01-01", earlier: Day("2025-12-31", "45", 1));
+        await board.Sync();
+        online = false;
+        board.AddDaily(new Replay(board.Daily.earlier[0].Challenge.CreateSetup()), board.Daily.earlier[0], 75, "2026-01-01");
+        await board.Sync();
+        board = Reopened();
+        Assert.That((board.Daily.earlier[0].Waits(1), board.Daily.Waits(0), board.DailyNotice), Is.EqualTo((true, false, "daily-waiting")));
+
+        online = true;
+        daily = () => Day("2026-01-01", earlier: Day("2025-12-31", "75", 2));
+        await board.Sync();
+        Assert.That((board.Daily.earlier[0].Has(1), board.Daily.earlier[0].Waits(1), board.DailyNotice), Is.EqualTo((true, false, (string)null)));
+        Assert.That(uploads.Last().Body, Does.Contain("\"day\":\"2025-12-31\"").And.Contain("\"playedOn\":\"2026-01-01\""));
+    }
+
+    [Test]
+    public async Task After_midnight_a_run_that_was_not_sent_yet_waits_on_its_own_day()
+    {
+        LogAssert.ignoreFailingMessages = true;
+        daily = () => Day("2026-01-01");
+        await board.Sync();
+        online = false;
+        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), board.Daily, 75);
+        await board.Sync();
+
+        now = new DateTime(2026, 1, 2, 0, 0, 1, DateTimeKind.Utc);
+        online = true;
+        answer = (429, ""); // the server answers, but takes no runs
+        daily = () => Day("2026-01-02", earlier: Day("2026-01-01"));
+        await board.Sync();
+
+        Assert.That((board.Daily.earlier[0].Waits(1), board.Daily.Waits(0), board.DailyNotice), Is.EqualTo((true, false, "daily-waiting")));
+        Assert.That(uploads.Last().Body, Does.Contain("\"playedOn\":\"2026-01-01\""));
     }
 
     [Test]

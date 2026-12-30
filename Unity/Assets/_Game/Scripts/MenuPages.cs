@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Game.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -6,7 +7,7 @@ using UnityEngine.UIElements;
 
 /// <summary>
 /// The pages before a run: the landing page with the game modes, the page of endless with its play button and Ranked or Practice, the one of the daily
-/// challenge with its marks and medals, and the Quests page with every quest and its challenges. The very first start of the app goes into the
+/// challenge with the week, its marks and medals, and the Quests page with every quest and its challenges. The very first start of the app goes into the
 /// tutorial instead, and until that is finished, a warning stands before the pages of endless and of the daily challenge.
 /// Also shows the icons top right, which the end screen shares, and answers Android's back gesture.
 /// </summary>
@@ -20,10 +21,12 @@ public sealed class MenuPages : MonoBehaviour
 
     private enum Page { Landing, Warning, Endless, Daily, Quests }
 
-    private VisualElement root, hud, landing, warning, mode, dailyPage, marks, questPage, questList, corner, board;
+    private VisualElement root, hud, landing, warning, mode, dailyPage, marks, questPage, questList, corner, board, dailyWeek;
     private Button endless, daily, quests, modeBack, dailyBack, dailyPlay, questsBack, warningBack, warningPlay, warningSkip, play, ranked, practice, home;
-    private Label note, questsNote, dailyNote, dailyName, dailyBest, dailyTotal, dailyNotice;
+    private Label note, questsNote, dailyNote, dailyName, dailyBest, dailyTotal, dailyStreak, dailyNotice;
     private List<VisualElement> cardMedals; // three, lowest first
+    private readonly Button[] days = new Button[7]; // Monday first
+    private string chosenDay; // the date of an earlier day whose challenge the page shows, null for today
     private Button sure; // the skip button that was tapped once
     private Page page, warned = Page.Endless; // warned: the one that the warning stands before
     private int received; // QuestSave.Received, as the page shows it
@@ -49,7 +52,10 @@ public sealed class MenuPages : MonoBehaviour
         dailyName = root.Q<Label>("daily-name");
         dailyBest = root.Q<Label>("daily-best");
         dailyTotal = root.Q<Label>("daily-total");
+        dailyStreak = root.Q<Label>("daily-streak");
         dailyNotice = root.Q<Label>("daily-notice");
+        dailyWeek = root.Q("daily-week");
+        AddDays();
         cardMedals = daily.Query(className: "medal").ToList();
         marks = root.Q("daily-marks");
         modeBack = root.Q<Button>("mode-back");
@@ -65,7 +71,7 @@ public sealed class MenuPages : MonoBehaviour
         endless.clicked += OpenEndless;
         daily.clicked += OpenDaily;
         dailyBack.clicked += OpenLanding;
-        dailyPlay.clicked += runner.StartDaily;
+        dailyPlay.clicked += PlayDaily;
         quests.clicked += OpenQuests;
         modeBack.clicked += OpenLanding;
         questsBack.clicked += OpenLanding;
@@ -90,7 +96,7 @@ public sealed class MenuPages : MonoBehaviour
         endless.clicked -= OpenEndless;
         daily.clicked -= OpenDaily;
         dailyBack.clicked -= OpenLanding;
-        dailyPlay.clicked -= runner.StartDaily;
+        dailyPlay.clicked -= PlayDaily;
         quests.clicked -= OpenQuests;
         modeBack.clicked -= OpenLanding;
         questsBack.clicked -= OpenLanding;
@@ -142,32 +148,77 @@ public sealed class MenuPages : MonoBehaviour
     /// <summary>Today's challenge on its card and its page. Asked every frame: the server's answer can come at any time, and so can the next day.</summary>
     private void ShowDaily()
     {
-        Daily today = Leaderboard.Current.Daily;
-        string kind = today?.Challenge == null ? null : "daily-" + today.challengeId, notice = Leaderboard.Current.DailyNotice;
+        DailyWeek today = Leaderboard.Current.Daily;
+        string kind = KindOf(today), notice = Leaderboard.Current.DailyNotice;
         dailyNote.Say(kind ?? (today == null ? "daily-note" : notice));
-        dailyName.Say(kind);
-        dailyName.EnableInClassList("hide", kind == null);
-        marks.EnableInClassList("hide", kind == null);
-        if (kind != null) Hud.ShowMarks(marks, today);
         for (int i = 0; i < cardMedals.Count; i++)
         {
             cardMedals[i].EnableInClassList("hide", kind == null);
             if (kind != null) Hud.ShowMedal(cardMedals[i], today.Has(i), today.Waits(i));
         }
-        dailyBest.Say(kind == null || today.Best == 0 ? null : "daily-best", today?.Best ?? 0);
+
+        Daily shown = today?.Find(chosenDay) ?? today;
+        kind = KindOf(shown);
+        if (kind != null && shown != today) notice ??= "daily-late";
+        ShowWeek(today, shown);
+        dailyName.Say(kind);
+        dailyName.EnableInClassList("hide", kind == null);
+        marks.EnableInClassList("hide", kind == null);
+        if (kind != null) Hud.ShowMarks(marks, shown);
+        dailyBest.Say(kind == null || shown.Best == 0 ? null : "daily-best", shown?.Best ?? 0);
         dailyBest.EnableInClassList("hide", dailyBest.text == "");
         dailyTotal.text = today?.total.ToString();
         dailyTotal.parent.EnableInClassList("hide", today == null);
+        dailyStreak.text = today?.streak.ToString();
+        dailyStreak.parent.EnableInClassList("hide", today == null || today.streak == 0);
         dailyNotice.Say(notice);
         dailyNotice.EnableInClassList("hide", notice == null);
         dailyPlay.SetEnabled(kind != null);
+    }
+
+    private static string KindOf(Daily day) => day?.Challenge == null ? null : "daily-" + day.challengeId;
+
+    /// <summary>A board for each day of the week: its name, and its medals once it has begun.</summary>
+    private void AddDays()
+    {
+        dailyWeek.Clear();
+        for (int i = 0; i < days.Length; i++)
+        {
+            var day = days[i] = new Button { name = "day-" + (i + 1) };
+            day.AddToClassList("day");
+            var weekday = new Label { pickingMode = PickingMode.Ignore };
+            weekday.Say("weekday-" + (i + 1));
+            day.Add(weekday);
+            var medals = new VisualElement { pickingMode = PickingMode.Ignore };
+            medals.AddToClassList("line");
+            for (int m = 0; m < 3; m++) medals.Add(Hud.Medal());
+            day.Add(medals);
+            int tapped = i;
+            day.clicked += () => chosenDay = Leaderboard.Current.Daily?.earlier.FirstOrDefault(earlier => earlier.Weekday == tapped)?.day;
+            dailyWeek.Add(day);
+        }
+    }
+
+    private void ShowWeek(DailyWeek today, Daily shown)
+    {
+        dailyWeek.EnableInClassList("hide", KindOf(today) == null);
+        if (KindOf(today) == null) return;
+        for (int i = 0; i < days.Length; i++)
+        {
+            Daily day = today.Days.FirstOrDefault(d => d.Weekday == i);
+            days[i].SetEnabled(day?.Challenge != null);
+            days[i].EnableInClassList("chosen", day != null && day == shown);
+            if (day == null) continue; // not begun: disabled, which hides the medals
+            var medals = days[i][1];
+            for (int m = 0; m < 3; m++) Hud.ShowMedal(medals[m], day.Has(m), day.Waits(m));
+        }
     }
 
     /// <summary>Leaves the run for the page it was started on. A first start of the app began in the tutorial: that leads to the landing page.</summary>
     public void Home()
     {
         if (runner.IsEndless) OpenEndless();
-        else if (runner.Daily != null) OpenDaily();
+        else if (runner.Daily != null) OpenDaily(runner.DailyIsLate ? runner.Daily.day : null);
         else Open(page);
         runner.ShowWaiting();
     }
@@ -193,8 +244,12 @@ public sealed class MenuPages : MonoBehaviour
 
     private void OpenEndless() => OpenMode(Page.Endless);
 
-    private void OpenDaily()
+    private void OpenDaily() => OpenDaily(null);
+
+    /// <param name="day">The date of an earlier day of this week, or null for today.</param>
+    private void OpenDaily(string day)
     {
+        chosenDay = day;
         _ = Leaderboard.Current.Sync(); // if today's is not loaded yet
         OpenMode(Page.Daily);
     }
@@ -299,6 +354,8 @@ public sealed class MenuPages : MonoBehaviour
     }
 
     private void Play() => runner.StartRun();
+
+    private void PlayDaily() => runner.StartDaily(chosenDay);
 
     /// <summary>One step back from whatever is on top. From the landing page it leaves the app; during a run it pauses.</summary>
     private void Back()
