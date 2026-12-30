@@ -163,7 +163,7 @@ namespace Game.Core
             if (Distance >= nextLevel)
             {
                 nextLevel += cfg.LevelInterval;
-                Events.Add(new GameEvent(EventType.Faster));
+                if (Cruise > cfg.CruiseAt(Distance - cfg.LevelInterval)) Events.Add(new GameEvent(EventType.Faster)); // a One Heart stops getting faster
             }
             if (Stumble > 0)
             {

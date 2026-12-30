@@ -247,6 +247,20 @@ public class DailyRunTests
         sim.Hearts.Should().Be(1);
         sim.Speed.Should().BeApproximately(34, 0.1, "changing the numbers of a kind needs a higher RulesVersion");
         sim.Time.Should().BeApproximately(28.8, 0.1);
+        FasterEvents(new DailyChallenge(DailyChallenge.OneHeart, 5, 1, 2, 3000)).Should().Equal([500, 1000], "it is as fast as it gets at 750 m");
+
+        static List<int> FasterEvents(DailyChallenge challenge)
+        {
+            var run = new Simulation(challenge.CreateSetup().CreateConfig(), new FixedTrack(), challenge.CreateRules());
+            var at = new List<int>();
+            while (run.State != RiderState.Over)
+            {
+                run.Events.Clear();
+                run.Step(0);
+                if (run.Events.Any(e => e.Type == EventType.Faster)) at.Add((int)run.Distance);
+            }
+            return at;
+        }
         sim.Events[^1].Type.Should().Be(EventType.Finish);
         challenge.Medals(sim).Should().Be(3);
     }
@@ -268,6 +282,11 @@ public class DailyRunTests
         }
         level.Should().BeGreaterThan(early * 1.15);
         late.Should().BeApproximately(level, level * 0.05);
+
+        var pinned = new DailyChallenge(DailyChallenge.OneHeart, 1, 1, 2, 3).CreateSetup();
+        var objects = new List<TrackObject>();
+        pinned.CreateTrack(pinned.CreateConfig()).Extend(3000, objects);
+        (objects.Count, Math.Round(objects[^1].Z, 6)).Should().Be((920, 2992.998365), "another track needs a higher RulesVersion");
     }
 
     [Test]

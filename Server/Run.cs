@@ -21,7 +21,7 @@ public sealed class Run
     public DateOnly? Day { get; init; }
     /// <summary>A daily run that was played on a later day of the week. Its medals count for the total, not for the streak.</summary>
     public bool Late { get; init; }
-    /// <summary>A daily run: what it reached of the goal, such as coins. Null if it does not count, because it ended in game over.</summary>
+    /// <summary>A daily run: what it reached of the goal, such as coins. Null if it does not count, because it ended in game over and is no One Heart.</summary>
     public int? Goal { get; init; }
     /// <summary>A daily run: the medals it has won, 0 to 3.</summary>
     public int? Medals { get; init; }
