@@ -267,8 +267,8 @@ public sealed class LeaderboardTests
         daily = () => Day("2026-01-01", "45", 1, 10);
         await board.Sync();
         online = false;
-        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), "2026-01-01", 75);
-        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), "2026-01-01", 50);
+        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), board.Daily, 75);
+        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), board.Daily, 50);
         await board.Sync();
         board = Reopened();
         foreach (bool answered in new[] { false, true })
@@ -297,7 +297,7 @@ public sealed class LeaderboardTests
         board.Add(new Replay(board.NextRun()), practice: true);
         await board.Sync();
         string told = board.LastRunNotice;
-        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), "2026-01-01", 0);
+        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), board.Daily, 0);
         await board.Sync();
         Assert.That(uploads.Select(run => run.Body.Contains("\"day\"")), Is.EqualTo(new[] { false, true }), "the server refuses an empty one");
         Assert.That((board.LastRunNotice, board.LastRunPlace.Value.Place, board.Daily.Best), Is.EqualTo((told, 3, 0)));

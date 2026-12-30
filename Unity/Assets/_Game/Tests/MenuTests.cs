@@ -20,6 +20,8 @@ public sealed class MenuTests
 {
     private bool online;
     private int tickets, wonToday; // wonToday: medals, once a daily run was uploaded
+    private int thirdMark;
+    private bool refuseRuns;
     private string uploaded; // the body of the last upload
     private int soundBefore, vibrationBefore;
     private Keyboard keyboard;
@@ -37,6 +39,8 @@ public sealed class MenuTests
     {
         online = true;
         tickets = wonToday = 0;
+        thirdMark = 100;
+        refuseRuns = false;
         uploaded = null;
         soundBefore = PlayerPrefs.GetInt("sound", 1);
         vibrationBefore = PlayerPrefs.GetInt("vibration", 1);
@@ -85,11 +89,12 @@ public sealed class MenuTests
         else if (url.Contains("/v1/runs/"))
         {
             uploaded = body;
+            if (refuseRuns) return Task.FromResult((422L, "{}"));
             answer = "{\"score\":1,\"ranked\":false}";
             if (body.Contains("\"day\"")) wonToday = 2;
         }
         else if (url.EndsWith("/v1/daily")) // seed 54: Ride gets to the finish with 93 coins
-            answer = $"{{\"day\":\"{System.DateTime.UtcNow:yyyy-MM-dd}\",\"challengeId\":\"coin-hunt\",\"seed\":54,\"marks\":[40,70,100],\"rulesVersion\":{GameConfig.RulesVersion},"
+            answer = $"{{\"day\":\"{System.DateTime.UtcNow:yyyy-MM-dd}\",\"challengeId\":\"coin-hunt\",\"seed\":54,\"marks\":[40,70,{thirdMark}],\"rulesVersion\":{GameConfig.RulesVersion},"
                 + $"\"best\":{(wonToday == 0 ? "null" : "93")},\"medals\":{wonToday},\"total\":{37 + wonToday}}}";
         else if (url.Contains("/v1/boards/"))
             answer = "{\"me\":{\"place\":2,\"run\":\"x\"},\"rows\":[{\"place\":1,\"name\":\"A\",\"tag\":1001,\"score\":900},{\"place\":2,\"name\":\"B\",\"tag\":1002,\"score\":800}]}";
@@ -605,11 +610,25 @@ public sealed class MenuTests
         yield return Press("daily");
         yield return Press("daily-play");
         Assert.That((runner.Daily?.challengeId, runner.Counts, runner.Record.Seed, Displayed("hud")), Is.EqualTo(("coin-hunt", false, 54u, true)));
+        Assert.That(Look("goals"), Is.EqualTo("[Medal] [Medal] [Medal] [Coin] 0 / 40"));
+        Ride(until: () => runner.Sim.GoalCounts[0] >= 40);
+        yield return null;
+        yield return null; // this goes on before the frame has drawn the HUD
+        Assert.That((Medals("goal-rows"), Shown("medal-pop"), Medals("medal-pop")), Is.EqualTo(("won, , ", true, "won, , ")));
+        Assert.That(Look("goals"), Does.EndWith(" / 70"));
         yield return RideToTheEnd();
         Assert.That(FinishShown());
         Assert.That((ui.Q<Label>("over-title").text, ui.Q<Label>("final-score").text), Is.EqualTo(("Coin Hunt", "93")));
-        Assert.That(new[] { "gap", "place", "rank", "next", "share", "board-open", "why" }.Where(name => Look(name) != ""), Is.Empty);
+        Assert.That(new[] { "gap", "place", "no-rank", "stats", "next", "share", "board-open", "why" }.Where(name => Look(name) != ""), Is.Empty);
         Assert.That((RunLog.Runs.Count, uploaded), Is.EqualTo((0, (string)null)));
+        Assert.That((Look("over-marks"), Medals("over-marks")), Is.EqualTo(("[Medal] [Coin] 40 [Medal] [Coin] 70 [Medal] [Coin] 100 -7", "waits, waits, ")));
+        Assert.That(Look("rank"), Is.EqualTo("Your new medals come with the connection"));
+        Leaderboard before = Leaderboard.Current;
+        Leaderboard.Current = new Leaderboard(Path.Combine(Application.temporaryCachePath, "none"), "test"); // after midnight, with the run sent
+        yield return null;
+        yield return null;
+        Assert.That((Look("rank"), Medals("over-marks")), Is.EqualTo(("Your run is stored", "waits, waits, ")), "nothing about the new day");
+        Leaderboard.Current = before;
         yield return Press("retry");
         Assert.That((runner.Daily?.challengeId, runner.Record.Seed, runner.Sim.Distance < 5), Is.EqualTo(("coin-hunt", 54u, true)), "the same track again");
         yield return Abort();
@@ -633,6 +652,50 @@ public sealed class MenuTests
         Leaderboard.Current = NoNetwork.Runs(); // the next day, not loaded yet
         yield return Press("retry");
         Assert.That((Shown("daily-page"), runner.Waiting, Look("daily-notice")), Is.EqualTo((true, true, "Loads with a connection")), "not the track of the day before");
+    }
+
+    [UnityTest]
+    public IEnumerator On_the_end_screen_the_medals_turn_gold_once_the_server_has_checked_the_run_and_go_if_it_refuses([Values] bool refused)
+    {
+        refuseRuns = refused;
+        yield return Load();
+        yield return Press("daily");
+        yield return Press("daily-play");
+        yield return RideToTheEnd();
+        Assert.That((Medals("over-marks"), Look("rank")), Is.EqualTo(refused ? (", , ", "Not counted: the server refused the run") : ("won, won, ", "")));
+        yield return Press("home");
+        Assert.That(Medals("daily-marks"), Is.EqualTo(refused ? ", , " : "won, won, "));
+        yield return Press("daily-back");
+        yield return Press("endless");
+        yield return Press("play");
+        Assert.That(Displayed("goals"), Is.False, "nothing is left in an endless run");
+        yield return Quickly(() => runner.CanRestart);
+        Assert.That((Displayed("stats"), Displayed("over-marks"), Look("outcome")), Is.EqualTo((true, false, "[Trophy]")));
+    }
+
+    [UnityTest]
+    public IEnumerator After_the_third_mark_the_run_goes_on_to_the_finish_and_without_it_there_are_no_medals()
+    {
+        thirdMark = 80;
+        yield return Load();
+        yield return Press("daily");
+        yield return Press("daily-play");
+        Ride(until: () => runner.Sim.GoalCounts[0] >= 80);
+        yield return null;
+        yield return null; // this goes on before the frame has drawn the HUD
+        Assert.That((Medals("goal-rows"), runner.Sim.State == RiderState.Over), Is.EqualTo(("won, won, won", false)));
+        Assert.That(Look("goals"), Is.EqualTo($"[Medal] [Medal] [Medal] [Coin] {runner.Sim.GoalCounts[0]} Get to the finish!"));
+        yield return Abort();
+
+        online = false; // the stand-in server gives every daily run medals
+        yield return Press("daily-play");
+        while (runner.Sim.Hearts > 1) runner.Sim.Step(0); // into everything that stands in the way
+        yield return Quickly(() => runner.CanRestart);
+        yield return null;
+        Assert.That(runner.Sim.Hearts, Is.Zero);
+        Assert.That((Medals("over-marks"), Look("rank")), Is.EqualTo((", , ", "Medals only count at the finish")));
+        Assert.That(Look("why"), Does.StartWith("[HeartBreak]"));
+        Assert.That(Look("over-marks"), Does.Not.Contain("-"), "the finish was missing, not coins");
     }
 
     private string Medals(string name) => string.Join(", ", ui.Q(name).Query(className: "medal").ToList().Select(medal => string.Join(" ", medal.GetClasses().Intersect(new[] { "won", "waits" }))));

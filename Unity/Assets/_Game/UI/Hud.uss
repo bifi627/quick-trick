@@ -66,6 +66,17 @@ Label, Button, TextField { color: white; -unity-font-definition: url("Wood/Rubik
 #goals #finish { display: none; color: rgb(150, 255, 165); }
 #goals.met #finish { display: flex; }
 #goals.met #goal-rows { display: none; }
+#goals.all-marks #finish { display: flex; } /* the medals only count there */
+#goals .medal { margin-right: 0; }
+/* A mark was reached. */
+#medal-pop { position: absolute; top: 27%; left: 0; right: 0; flex-direction: row; justify-content: center; opacity: 0; scale: 0.4 0.4; transition: opacity 0.15s, scale 0.3s ease-out-back; }
+#medal-pop.show { opacity: 1; scale: 1 1; }
+#medal-pop .plate { flex-direction: row; padding: 44px 44px 34px 44px; }
+#medal-pop .medal { width: 150px; height: 150px; margin: 0 12px; }
+#medal-pop .medal.new { scale: 1.3 1.3; margin: 0 34px; }
+/* On brown wood. */
+#goals .medal, #medal-pop .medal { -unity-background-image-tint-color: rgb(165, 128, 98); }
+#goals .medal.won, #medal-pop .medal.won { -unity-background-image-tint-color: rgb(255, 210, 70); }
 /* Hud sets how high it is. */
 #steer-line { position: absolute; left: 0; right: 0; height: 62px; translate: 0 50%; flex-direction: row; justify-content: space-between; }
 .steer-mark { width: 84px; background-image: url("Wood/Peg.png"); transition: opacity 0.3s; } /* the tip is at half its height: on the end of the zone */
@@ -198,7 +209,7 @@ Button.i-check .pic, Button.i-done .pic { -unity-background-image-tint-color: rg
 #endless-open, #endless-name, #quest-done.opens-endless #quest-medal { display: none; }
 #quest-done.opens-endless #endless-open, #quest-done.opens-endless #endless-name { display: flex; }
 #over.challenge #final-score, #over.challenge #gap, #over.challenge #place, #over.challenge .rank, #over.challenge #stats, #over.challenge #next, #over.challenge #share { display: none; }
-#over.daily #gap, #over.daily #place, #over.daily .rank, #over.daily #next, #over.daily #share { display: none; }
+#over.daily #gap, #over.daily #place, #over.daily #no-rank, #over.daily #stats, #over.daily #next, #over.daily #share { display: none; }
 #over .wall #stats { flex-shrink: 1; overflow: hidden; } /* on a short screen the last rows are cut off */
 .row { flex-shrink: 0; flex-direction: row; justify-content: space-between; padding: 4px 8px; border-bottom-width: 3px; border-bottom-color: rgb(213, 223, 238); }
 .row Label { font-size: 34px; }
@@ -238,10 +249,15 @@ Button .medal.won { -unity-background-image-tint-color: rgb(230, 130, 20); }
 #daily-page .wall Label { margin: 0; padding: 0; }
 #daily-total { font-size: 56px; }
 #daily-name { font-size: 84px; }
-#daily-marks { flex-direction: row; margin: 24px 0; }
+.marks { flex-direction: row; margin: 24px 0; }
 .daily-mark { width: 270px; align-items: center; }
-.daily-mark > .medal { width: 130px; height: 130px; margin: 0 0 12px 0; }
-#daily-marks Label { font-size: 60px; }
+.daily-mark > .medal { width: 130px; height: 130px; margin: 0 0 12px 0; transition: scale 0.3s ease-out-back; }
+.daily-mark > .medal.small { scale: 0 0; }
+.marks .line Label { font-size: 60px; }
+#over .marks .behind, .behind { height: 56px; font-size: 46px; color: rgb(255, 170, 158); }
+#daily-marks .behind { display: none; }
+#over-marks { display: none; }
+#over.daily #over-marks { display: flex; }
 #daily-best { font-size: 46px; }
 #daily-play { width: 876px; }
 

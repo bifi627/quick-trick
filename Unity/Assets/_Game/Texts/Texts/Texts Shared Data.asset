@@ -67,6 +67,16 @@ MonoBehaviour:
     m_Flags: 0
     m_Metadata:
       m_Items: []
+  - m_Id: 1802964115910656
+    m_Key: daily-not-finished
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1802964120104960
+    m_Key: daily-refused
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
   - m_Id: 1928065026
     m_Key: new-here
     m_Flags: 0

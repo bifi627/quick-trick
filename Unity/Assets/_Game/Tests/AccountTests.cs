@@ -449,7 +449,7 @@ public sealed class AccountTests
         await account.Connect();
         await board.Sync();
         busy = "/v1/runs/";
-        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), board.Daily.day, 75);
+        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), board.Daily, 75);
         await board.Sync();
         Assert.That((board.Daily.total, board.Daily.Waits(1)), Is.EqualTo((2, true)));
 

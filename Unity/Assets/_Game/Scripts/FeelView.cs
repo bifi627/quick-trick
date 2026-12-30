@@ -92,6 +92,11 @@ public sealed class FeelView : MonoBehaviour
         bool raised = sim.Events.Exists(e => e.Type == EventType.Land || e.Type == EventType.Sloppy || e.Type == EventType.Bail || e.Type == EventType.Crash);
         powder.transform.position = new Vector3(rider.position.x, raised ? rider.position.y : powder.transform.position.y, rider.position.z); // it stays down when the next jump starts at once
         foreach (GameEvent e in sim.Events) React(e);
+        if (runner.NewMark)
+        {
+            Burst(60, 3f, sparkColor);
+            Vibration.Play(50);
+        }
         if (sim.State == RiderState.Air) airtime = sim.AirElapsed; // after the events: a landing on a ramp starts the next jump at once
 
         // Slow motion and shake run on real time, or slow motion would stretch itself.

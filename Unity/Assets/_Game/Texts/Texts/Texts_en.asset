@@ -163,6 +163,8 @@ MonoBehaviour:
   - rid: 8028862194527502340
   - rid: 8028862194527502341
   - rid: 8028862194527502361
+  - rid: 8028862194900271104
+  - rid: 8028862194900271105
   references:
     version: 2
     RefIds:
@@ -1198,3 +1200,17 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: One track a day, three medals
+    - rid: 8028862194900271104
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1802964115910656
+        m_Metadata:
+          m_Items: []
+        m_Value: Medals only count at the finish
+    - rid: 8028862194900271105
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1802964120104960
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Not counted: the server refused the run'

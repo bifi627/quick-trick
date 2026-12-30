@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Game.Core;
 
 /// <summary>
@@ -20,6 +21,9 @@ public sealed class Daily
 
     /// <summary>The player's best result of the day, 0 without a finished run.</summary>
     public int Best => Math.Max(best, ridden);
+
+    /// <summary>How many marks a result reaches.</summary>
+    public int Reached(int result) => marks.Count(mark => mark <= result);
 
     /// <summary>The server has granted the medal for this mark, 0 to 2.</summary>
     public bool Has(int mark) => mark < medals;

@@ -84,6 +84,10 @@ public sealed class GameRunner : MonoBehaviour
     public Challenge Challenge { get; private set; }
     /// <summary>The day's challenge that this run plays, or null.</summary>
     public Daily Daily { get; private set; }
+    /// <summary>How many marks of the daily challenge this run has reached so far. They only count at the finish line.</summary>
+    public int MarksReached { get; private set; }
+    /// <summary>True in the frame in which it reached one more.</summary>
+    public bool NewMark { get; private set; }
     /// <summary>Neither a quest run nor a daily one.</summary>
     public bool IsEndless => Challenge == null && Daily == null;
     /// <summary>What this run allows and when it ends.</summary>
@@ -246,6 +250,8 @@ public sealed class GameRunner : MonoBehaviour
     {
         Challenge = setup.Mode == RunSetup.Quest ? Quests.Find(setup.ChallengeId) : null;
         Daily = null;
+        MarksReached = 0;
+        NewMark = false;
         Prompt = null;
         promptsShown = 0;
         jumpTricks = runTricks = 0;
@@ -294,6 +300,9 @@ public sealed class GameRunner : MonoBehaviour
             }
             accumulator = Prompt != null ? 0 : accumulator - steps * Simulation.FixedStepSeconds; // a prompt drops the rest of the frame
         }
+        int marks = Daily?.Reached(Sim.GoalCounts[0]) ?? 0;
+        NewMark = marks > MarksReached;
+        MarksReached = marks;
         Record.Add(Sim.Events); // all from this frame: the list was cleared above
         if (Sim.State == RiderState.Over && !saved)
         {
@@ -302,7 +311,7 @@ public sealed class GameRunner : MonoBehaviour
             Record.Date = DateTime.UtcNow.ToString("s") + "Z";
             if (Counts) RunLog.Add(Record, replayable ? recorder.Replay : null);
             if (Counts && replayable) Leaderboard.Current.Add(recorder.Replay, Practice);
-            if (Daily != null) Leaderboard.Current.AddDaily(recorder.Replay, Daily.day, Sim.Completed ? Sim.GoalCounts[0] : 0);
+            if (Daily != null) Leaderboard.Current.AddDaily(recorder.Replay, Daily, Sim.Completed ? Sim.GoalCounts[0] : 0);
             if (Challenge != null && Sim.Completed) FinishedQuest = QuestSave.Complete(Challenge.Id);
         }
         if (Time.unscaledTime >= lastSync + SyncSeconds)

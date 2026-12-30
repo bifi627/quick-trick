@@ -163,6 +163,8 @@ MonoBehaviour:
   - rid: 8028862194527502352
   - rid: 8028862194527502353
   - rid: 8028862194527502363
+  - rid: 8028862194900271108
+  - rid: 8028862194900271109
   references:
     version: 2
     RefIds:
@@ -1194,3 +1196,17 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: "T\xE4glich neu, drei Medaillen"
+    - rid: 8028862194900271108
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1802964115910656
+        m_Metadata:
+          m_Items: []
+        m_Value: "Medaillen z\xE4hlen erst im Ziel"
+    - rid: 8028862194900271109
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1802964120104960
+        m_Metadata:
+          m_Items: []
+        m_Value: "Z\xE4hlt nicht: Der Server hat die Fahrt abgelehnt"
