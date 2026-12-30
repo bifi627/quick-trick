@@ -25,8 +25,7 @@ namespace Game.Core
         public GameConfig CreateConfig()
         {
             if (Mode == Quest) return Quests.Find(ChallengeId).CreateConfig();
-            var config = new GameConfig();
-            if (Mode == Daily && ChallengeId == DailyChallenge.OneHeart) config.Hearts = 1;
+            var config = Mode == Daily ? DailyChallenge.ConfigOf(ChallengeId) : new GameConfig();
             if (StartMetres > 0)
             {
                 double start = config.CruiseAt(StartMetres), wider = Math.Sqrt(start / config.BaseSpeed);
@@ -37,8 +36,12 @@ namespace Game.Core
             return config;
         }
 
-        public ITrackSource CreateTrack(GameConfig config) =>
-            Mode == Quest ? Quests.Find(ChallengeId).CreateTrack() : new RowTrack(new SeededRandom(Seed), config);
+        public ITrackSource CreateTrack(GameConfig config) => Mode switch
+        {
+            Quest => Quests.Find(ChallengeId).CreateTrack(),
+            Daily => DailyChallenge.TrackOf(ChallengeId, Seed, config),
+            _ => new RowTrack(new SeededRandom(Seed), config),
+        };
 
         /// <summary>What the run allows and when it ends.</summary>
         public RunRules CreateRules() => Mode switch

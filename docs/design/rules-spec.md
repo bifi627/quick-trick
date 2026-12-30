@@ -182,13 +182,17 @@ In code: `Game.Core/QuestProgress.cs`.
 
 Decided by Dennis on 28 and 29 December 2026 (#114); the prototype has nothing like it. The words (daily challenge, mark, medal) are in `docs/glossary.md`. In code: `Game.Core/Daily.cs`; a daily run is a `RunSetup` with mode `daily`, the kind of challenge as challenge id and the seed of the day's track.
 
-- **Everything before "Quest runs" holds**, as in an endless run: the same generated track for the same seed, the same numbers, three hearts, all tricks.
+- **Everything before "Quest runs" holds**, as in an endless run: the same generated track for the same seed, the same numbers, three hearts, all tricks. A One Heart has its own track and numbers.
 - **Coin Hunt** (`coin-hunt`): collect coins on the first 1,500 m, about a minute. Coins picked up in the air or on a rail count like any other.
 - **Trick Jam** (`trick-jam`, decided on 30 December 2026): points from combos in 60 seconds, about as far as a Coin Hunt. What a landing banks counts, rails and multiplier included; coins, lines of coins and metres do not.
+- **One Heart** (`one-heart`, decided on 30 December 2026): metres with a single heart, so the first bail or crash ends the run. The numbers are in `DailyChallenge.ConfigOf` and `TrackOf`:
+  - **No ramps and no rails.** Nothing can hit a rider in the air, so with them the best way to get far was to jump without a trick. Their share of the rows goes to coins and obstacles: 64 % of the rows are obstacles instead of 36 %.
+  - **It gets harder until 750 m and then stays the same.** The speed rises from 28 to 34 m/s, and the rows get closer: about 4 obstacles per second from there on. From then on it is about not making a mistake for long enough.
 - **The end of a Trick Jam.** The run ends after 60 seconds, but a combo that is open then may still land and counts; a rail still belongs to it. It also ends at once with the landing that reaches the third mark, and at game over.
 - **The end of a Coin Hunt.** The run ends at the finish line or at game over. Reaching the third mark does not end it: the player still has to bring it home. As in a quest run, a combo still open at the finish line is not banked.
-- **Medals.** Each of the three marks reached is one medal, judged at the end of the run. A game over gives none, however many coins or points there were, also in the last landing after the 60 seconds.
-- **The marks** belong to the day's challenge. They change nothing in the run, except that the third one ends a Trick Jam. So they are not in the replay: whoever plays it again takes them from the day. And a day's marks can differ from another's without a new `RulesVersion`. The rules of a kind (length, what counts) are fixed for a `RulesVersion`.
+- **The end of a One Heart.** The game over, or the third mark, which is its finish line.
+- **Medals.** Each of the three marks reached is one medal, judged at the end of the run. A game over gives none, however many coins or points there were, also in the last landing after the 60 seconds. Only in a One Heart it counts, because the run is meant to end like that.
+- **The marks** belong to the day's challenge. They change nothing in the run, except that the third one ends a Trick Jam and a One Heart. So they are not in the replay: whoever plays it again takes them from the day. And a day's marks can differ from another's without a new `RulesVersion`. The rules of a kind (length, what counts) are fixed for a `RulesVersion`.
 
 ## Rush (later)
 

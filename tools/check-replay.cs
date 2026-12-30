@@ -1,6 +1,6 @@
 #:project ../Game.Core/Game.Core.csproj
 // Plays replays again and compares each end state with the hash its device stored in the file (docs/architecture.md, "Replays").
-// dotnet run tools/check-replay.cs -- [--third <third mark of the day, for a Trick Jam: reaching it ends the run>] <file or folder>...
+// dotnet run tools/check-replay.cs -- [--third <third mark of the day, for a Trick Jam or a One Heart: reaching it ends the run>] <file or folder>...
 using System.Runtime.InteropServices;
 using Game.Core;
 
@@ -14,7 +14,7 @@ foreach (string file in files)
     try
     {
         Replay replay = Replay.Decode(File.ReadAllBytes(file));
-        var (end, record) = replay.Play(third is int enough && replay.Setup.ChallengeId == DailyChallenge.TrickJam ? DailyChallenge.RulesOf(replay.Setup.ChallengeId, enough) : null);
+        var (end, record) = replay.Play(third is int enough && replay.Setup.Mode == RunSetup.Daily ? DailyChallenge.RulesOf(replay.Setup.ChallengeId, enough) : null);
         bool finished = replay.EndHash != 0, ok = finished && end.StateHash() == replay.EndHash;
         if (ok) same++;
         result = $"{(ok ? "SAME" : finished ? "DIFFERENT" : "UNFINISHED")} device {replay.EndHash:x16} here {end.StateHash():x16}, "

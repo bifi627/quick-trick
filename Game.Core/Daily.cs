@@ -50,6 +50,25 @@ namespace Game.Core
             _ => throw new NotSupportedException($"Unknown daily challenge '{id}'."),
         };
 
+        /// <summary>The numbers of a kind: those of an endless run, but a One Heart has its own.</summary>
+        public static GameConfig ConfigOf(string id)
+        {
+            var config = new GameConfig();
+            if (id != OneHeart) return config;
+            config.Hearts = 1;
+            config.BaseSpeed = 28;
+            config.MaxSpeed = 34; // at 750 m, and no faster after that
+            config.LateGain = 0;
+            config.RowGapMin = 13;
+            config.RowGapMax = 20;
+            config.RampRows = config.RailRows = 0; // nothing to get away from the obstacles with
+            return config;
+        }
+
+        /// <summary>The track of a kind: that of an endless run, but the one of a One Heart gets more crowded up to where its speed stops rising.</summary>
+        public static ITrackSource TrackOf(string id, uint seed, GameConfig config) =>
+            id == OneHeart ? new RowTrack(new SeededRandom(seed), config, crowding: 0.0007, crowdedAt: 750) : new RowTrack(new SeededRandom(seed), config);
+
         /// <summary>The medals this run has won, 0 to 3. None before its end, and after a game over only in a <see cref="OneHeart"/>.</summary>
         public int Medals(Simulation run)
         {

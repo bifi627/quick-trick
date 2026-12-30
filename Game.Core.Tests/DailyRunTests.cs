@@ -245,8 +245,29 @@ public class DailyRunTests
 
         sim.Distance.Should().BeInRange(900, 901);
         sim.Hearts.Should().Be(1);
+        sim.Speed.Should().BeApproximately(34, 0.1, "changing the numbers of a kind needs a higher RulesVersion");
+        sim.Time.Should().BeApproximately(28.8, 0.1);
         sim.Events[^1].Type.Should().Be(EventType.Finish);
         challenge.Medals(sim).Should().Be(3);
+    }
+
+    [Test]
+    public void The_track_of_a_one_heart_has_no_ramps_or_rails_and_gets_more_crowded_until_750_metres()
+    {
+        double early = 0, level = 0, late = 0;
+        for (uint seed = 1; seed <= 100; seed++)
+        {
+            var setup = new DailyChallenge(DailyChallenge.OneHeart, seed, 1, 2, 3).CreateSetup();
+            var track = new List<TrackObject>();
+            setup.CreateTrack(setup.CreateConfig()).Extend(3000, track);
+            track.Should().NotContain(o => o.Type == ObjectType.Ramp || o.Type == ObjectType.Rail);
+            double Obstacles(double from) => track.Count(o => o.Type != ObjectType.Coin && o.Z >= from && o.Z < from + 500);
+            early += Obstacles(100);
+            level += Obstacles(1000);
+            late += Obstacles(2400);
+        }
+        level.Should().BeGreaterThan(early * 1.15);
+        late.Should().BeApproximately(level, level * 0.05);
     }
 
     [Test]

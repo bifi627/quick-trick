@@ -38,8 +38,8 @@ If the end hash in the file differs from the server's, the run counts all the sa
 
 **Daily challenge** (#114, `Daily.cs`). One challenge a day, the same for every player, from 00:00 to 24:00 UTC. The rules of such a run are in `docs/design/rules-spec.md`, "Daily runs".
 
-- **The table `Days`** has one row per date: kind of challenge, seed, marks. The first request of a day writes it, from a random seed that `CoinHunt.cs` or `TrickJam.cs` accepts, and also the earlier days of the week that nobody asked for. The kinds take turns by date (`Kinds` in `Daily.cs`), so none comes two days in a row, unless Dennis writes such a day. For now only Coin Hunt is in that list: Trick Jam joins once the published app can play it, because older ones could only tell the player to update. Nothing changes a row afterwards, and Dennis can write one in advance ("Replacing a daily challenge" below).
-- **Runs** go through the same upload as others, with the day whose challenge they played. There is no ticket: everybody knows the track. Such a run is refused (422) if its seed or kind is not that day's, if it was not played in the same week (Monday to Sunday) on that day or later, or if it arrives before its challenge's day begins or more than 24 hours after the end of the day it was played on. It is stored like any other, never ranked, with its day, its result (`Goal`, null after a game over), its medals, and `Late` if it was played on a later day. `Board` says only which kind of build sent it.
+- **The table `Days`** has one row per date: kind of challenge, seed, marks. The first request of a day writes it, from a random seed that `CoinHunt.cs`, `TrickJam.cs` or `OneHeart.cs` accepts, and also the earlier days of the week that nobody asked for. The kinds take turns by date (`Kinds` in `Daily.cs`), so none comes two days in a row, unless Dennis writes such a day. For now only Coin Hunt is in that list: Trick Jam and One Heart join once the published app can play them, because older ones could only tell the player to update. Nothing changes a row afterwards, and Dennis can write one in advance ("Replacing a daily challenge" below).
+- **Runs** go through the same upload as others, with the day whose challenge they played. There is no ticket: everybody knows the track. Such a run is refused (422) if its seed or kind is not that day's, if it was not played in the same week (Monday to Sunday) on that day or later, or if it arrives before its challenge's day begins or more than 24 hours after the end of the day it was played on. It is stored like any other, never ranked, with its day, its result (`Goal`, null after a game over, except in a One Heart), its medals, and `Late` if it was played on a later day. `Board` says only which kind of build sent it.
 - **Both days are what the app says**, the challenge's and the one the run was played on. A wrong claim can only help the streak, which is only shown, and win medals on last week's challenges until Monday 24:00 UTC. A `playedOn` in the future counts as today, because a phone's clock can be ahead. An app that sends no `playedOn` offers only today's challenge, so there it is the same day.
 - **The streak** is the number of days in a row with a medal won on the day itself, up to today, or up to yesterday while today has none. Late medals count only for the total. An offline run that arrives after midnight can close a gap afterwards.
 - **Medals** are counted when asked for: the best run of each day, added up. So only runs the server has checked count, and they belong to the player who sent them.
@@ -63,6 +63,18 @@ How a Trick Jam is made (`TrickJam.cs`, decided on 30 December 2026):
   - *What a share takes*, from the same bot riding less well: one trick in every jump but none in every fourth gives 30 %, one trick in every jump 41 %, at most two tricks in every jump 60 %.
 - **Measured** on seeds 1 to 200: 13 refused, because the bot lost a heart. It got 88,000 to 170,000 points (median 130,000), so usual marks are 13,000 / 33,000 / 65,000. The test `On_many_tracks_the_bot_passes_the_third_mark_with_all_hearts_left` prints these numbers for the current rules.
 - **The third mark ends the run.** It is not in the replay, so the server plays the run again with the rules of its day (`DailyChallenge.CreateRules`), and `tools/check-replay.cs` needs it as `--third`.
+
+How a One Heart is made (`OneHeart.cs`, decided on 30 December 2026):
+
+- **The marks are always 500, 1,500 and 3,000 m** (chosen by Dennis). How far somebody comes hardly depends on the track, and the bot reaches 3,000 m on most, so shares of its distance would say nothing.
+- **The bot has reached the third mark on every track.** A crowded track can have a place with no way through. There it only has to come through, so coins do not count. Otherwise `Make` returns null and the next seed is tried.
+- **Measured** on seeds 1 to 200: 11 refused. 3,000 m take 91 seconds. The test `On_most_tracks_the_bot_reaches_the_third_mark_and_the_others_are_refused` prints these numbers for half as many tracks.
+- **How the difficulty was found**, on five test builds with Dennis, the most experienced player:
+  - *Speed alone* is not hard: from 28 and 36 m/s on he reached 3,000 m on the first try, at up to 83 m/s, because the rows get further apart with the speed.
+  - *A start at 60 m/s* was frustrating: half of 13 tries were over within 13 seconds.
+  - *Rows that keep getting closer* made the step from the second to the third mark too big: seven tries ended between 400 and 1,775 m.
+  - *Levelling off at 750 m* felt best: 2,219 and 2,785 m on his first two tries. Levelling off later, at 1,000 or 1,250 m, was harder than he liked.
+- **For other players** the first two marks may be high: of 148 endless runs, 32 % kept their first heart for 500 m and 10 % for 1,500 m, at a slower start, but on tracks they did not know and with tricks that can fail.
 
 **Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for each of tickets, uploads, boards and the daily challenge. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
 
@@ -97,7 +109,7 @@ Only a day that has not begun: players may have won medals on today's. Pick a ki
 dotnet run tools/daily.cs -- 2027-01-06 coin-hunt 7
 ```
 
-It prints an `INSERT` statement. Run it in the database (how to connect: "Removing a name, a score or a player"). `INSERT 0 1` means that it is done, `INSERT 0 0` that the day has begun and nothing was changed. Other marks can be typed into the statement, but then no bot has reached them; the database accepts only three, each higher than the one before. Leave the rest as it is: a wrong `ChallengeId` is not noticed until every run of that day fails. A `trick-jam` can only be played with an app that knows it. A challenge written long in advance has to be made again when `RulesVersion` rises.
+It prints an `INSERT` statement. Run it in the database (how to connect: "Removing a name, a score or a player"). `INSERT 0 1` means that it is done, `INSERT 0 0` that the day has begun and nothing was changed. Other marks can be typed into the statement, but then no bot has reached them; the database accepts only three, each higher than the one before. Leave the rest as it is: a wrong `ChallengeId` is not noticed until every run of that day fails. A `trick-jam` or `one-heart` can only be played with an app that knows it. A challenge written long in advance has to be made again when `RulesVersion` rises.
 
 ## How a deploy works
 
