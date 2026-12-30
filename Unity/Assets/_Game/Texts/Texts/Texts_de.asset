@@ -173,6 +173,7 @@ MonoBehaviour:
   - rid: 8028862196771717142
   - rid: 8028862196771717143
   - rid: 8028862196771717144
+  - rid: 8028862197467709513
   references:
     version: 2
     RefIds:
@@ -1210,7 +1211,7 @@ MonoBehaviour:
         m_KeyId: 1802964115910656
         m_Metadata:
           m_Items: []
-        m_Value: "Medaillen z\xE4hlen erst im Ziel"
+        m_Value: "Medaillen z\xE4hlen nur, wenn du es bis zum Ende schaffst"
     - rid: 8028862194900271109
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -1274,3 +1275,10 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: So
+    - rid: 8028862197467709513
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1845821363187712
+        m_Metadata:
+          m_Items: []
+        m_Value: Trick-Jam

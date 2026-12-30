@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>The screen after a run: score, gap to the personal best, place on the leaderboard, what ended the run, the run's numbers, and the buttons.
-/// After a challenge: whether it is done, what was missing, and the way on or back into it. After a daily run: its coins, the medals, and what the next
+/// After a challenge: whether it is done, what was missing, and the way on or back into it. After a daily run: its coins or points, the medals, and what the next
 /// one still takes.</summary>
 [RequireComponent(typeof(UIDocument))]
 public sealed class EndScreen : MonoBehaviour
@@ -69,7 +69,7 @@ public sealed class EndScreen : MonoBehaviour
 
     private void Retry()
     {
-        if (runner.Daily != null && Leaderboard.Current.Daily?.Challenge == null) GetComponent<MenuPages>().Home(); // a new day that is not loaded yet: the page says so
+        if (runner.Daily != null && Leaderboard.Current.Daily?.FindOrToday(runner.DailyIsLate ? runner.Daily.day : null).Challenge == null) GetComponent<MenuPages>().Home(); // a new day that is not loaded yet: the page says so
         else if (runner.Challenge == null || !runner.Sim.Completed) runner.Restart();
         else if (Quests.After(runner.Challenge.Id) is Challenge following) runner.StartChallenge(following.Id);
         else if (runner.FinishedQuest?.Gates == Feature.Endless) GetComponent<MenuPages>().ToEndless();
@@ -85,9 +85,9 @@ public sealed class EndScreen : MonoBehaviour
         Daily daily = runner.Daily;
         Daily known = Leaderboard.Current.Daily?.Find(daily.day); // the server's latest answer. In the next week there is none about this day any more
         daily = known ?? daily;
-        int coins = runner.Sim.GoalCounts[0], reached = daily.Reached(coins);
+        int result = runner.Sim.GoalCounts[0], reached = daily.Reached(result);
         bool finished = runner.Sim.Hearts > 0;
-        Hud.ShowMarks(marks, daily, finished ? coins : null);
+        Hud.ShowMarks(marks, daily, finished ? result : null);
         rank.Say(!finished ? "daily-not-finished"
             : reached == 0 || daily.Has(reached - 1) ? null
             : !daily.Waits(reached - 1) ? "daily-refused"
@@ -119,7 +119,8 @@ public sealed class EndScreen : MonoBehaviour
         bool best = challenge == null && runner.Counts && run.Score > runner.BestBefore, done = challenge != null && runner.Sim.Completed;
         screen.EnableInClassList("challenge", challenge != null);
         outcome.EnableInClassList("i-trophy", best);
-        outcome.EnableInClassList("i-coins", runner.Daily != null);
+        outcome.EnableInClassList("i-coins", runner.Daily?.ForPoints == false);
+        outcome.EnableInClassList("i-points", runner.Daily?.ForPoints == true);
         outcome.EnableInClassList("i-check", done);
         outcome.EnableInClassList("hide", !best && !done);
         rank.RemoveFromClassList("hide");

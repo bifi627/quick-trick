@@ -13,6 +13,11 @@ Label, Button, TextField { color: white; -unity-font-definition: url("Wood/Rubik
 .heart-break { position: absolute; left: -20px; top: -18px; width: 104px; height: 90px; background-image: url("Wood/HeartBreak.png"); transition: translate 0.4s ease-in 0.4s, rotate 0.4s ease-in 0.4s, opacity 0.4s ease-in 0.4s; }
 .heart-break.fall { translate: 0 120px; rotate: 25deg; opacity: 0; }
 
+/* Seconds left in a run on time, in the gap between the pause button and the score. */
+#clock { position: absolute; top: 84px; left: 296px; width: 200px; height: 126px; padding: 22px 0 0 0; font-size: 80px; -unity-text-align: middle-center; text-shadow: 0 4px 0 rgb(43, 20, 8); transition: scale 0.09s; }
+#clock.last { color: rgb(255, 150, 130); }
+#clock.bump { scale: 1.2 1.2; }
+
 #numbers { position: absolute; top: 84px; right: 30px; width: 400px; }
 #numbers .line { margin-top: -6px; justify-content: flex-end; }
 #numbers .line > * { flex-shrink: 0; }
@@ -267,6 +272,8 @@ Button .medal.won { -unity-background-image-tint-color: rgb(230, 130, 20); }
 .daily-mark > .medal { width: 130px; height: 130px; margin: 0 0 12px 0; transition: scale 0.3s ease-out-back; }
 .daily-mark > .medal.small { scale: 0 0; }
 .marks .line Label { font-size: 60px; }
+.marks.points .line Label { font-size: 46px; } /* five digits */
+.marks.points .line .pic { width: 46px; height: 46px; }
 #over .marks .behind, .behind { height: 56px; font-size: 46px; color: rgb(255, 170, 158); }
 #daily-marks .behind { display: none; }
 #over-marks { display: none; }

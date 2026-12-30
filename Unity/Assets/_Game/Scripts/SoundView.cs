@@ -29,10 +29,11 @@ public sealed class SoundView : MonoBehaviour
     private AudioSource effects, coins, wind, hiss, cue, scrape;
     private AudioLowPassFilter windFilter;
     private float windVolume, windCutoff = 600f;
-    private AudioClip launch, perfect, grab, spin, flip, sloppy, hit, coin, line, faster, clank;
+    private AudioClip launch, perfect, grab, spin, flip, sloppy, hit, coin, line, faster, clank, tick;
     private readonly AudioClip[] land = new AudioClip[6]; // by number of tricks
     private readonly AudioClip[] medals = new AudioClip[3]; // a fanfare, longer with each mark
     private int coinStep;
+    private int? secondsLeft;
     private float lastCoin = -1f;
 
     /// <summary>Loudness of the landing tone right now, 0 when silent.</summary>
@@ -67,6 +68,7 @@ public sealed class SoundView : MonoBehaviour
         line = Clip("line", 0.29f, s => { Tone(s, 0f, 0.1f, 1319, 1319, 0.2f); Tone(s, 0.09f, 0.2f, 1760, 1760, 0.2f); });
         faster = Clip("faster", 0.25f, s => Tone(s, 0f, 0.25f, 330, 660, 0.15f));
 
+        tick = Clip("tick", 0.06f, s => Tone(s, 0f, 0.06f, 1568, 1568, 0.2f));
         clank = Clip("clank", 0.16f, s => { Noise(s, 0.12f, 3000, 2200, 0.3f, true); Tone(s, 0f, 0.16f, 1240, 1180, 0.12f); });
 
         effects = gameObject.AddComponent<AudioSource>();
@@ -98,6 +100,8 @@ public sealed class SoundView : MonoBehaviour
         }
         Simulation sim = runner.Sim;
         foreach (GameEvent e in sim.Events) React(e);
+        if (runner.SecondsLeft < secondsLeft && runner.SecondsLeft <= Hud.LastSeconds) effects.PlayOneShot(tick);
+        secondsLeft = runner.SecondsLeft;
         if (runner.NewMark) effects.PlayOneShot(medals[runner.MarksReached - 1]);
 
         bool air = sim.State == RiderState.Air;
@@ -136,7 +140,7 @@ public sealed class SoundView : MonoBehaviour
             case EventType.Sloppy: effects.PlayOneShot(sloppy); break;
             case EventType.Bail:
             case EventType.Crash: effects.PlayOneShot(hit); break;
-            case EventType.Finish when runner.Daily != null && runner.Sim.Completed && runner.MarksReached > 0: effects.PlayOneShot(medals[runner.MarksReached - 1]); break;
+            case EventType.Finish when runner.Daily != null && runner.Sim.Completed && runner.MarksReached > 0 && !runner.NewMark: effects.PlayOneShot(medals[runner.MarksReached - 1]); break;
             case EventType.Line: effects.PlayOneShot(line); break;
             case EventType.Faster: effects.PlayOneShot(faster); break;
             case EventType.Coin: // each coin in quick succession sounds a little higher

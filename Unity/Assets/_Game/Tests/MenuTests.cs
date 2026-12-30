@@ -22,6 +22,7 @@ public sealed class MenuTests
     private string serversDay, week; // week: the earlier days as the server answers them, and the streak
     private int tickets, wonToday; // wonToday: medals, once a daily run was uploaded
     private int thirdMark;
+    private string kind, firstMarks;
     private bool refuseRuns;
     private string uploaded; // the body of the last upload
     private int soundBefore, vibrationBefore;
@@ -41,6 +42,7 @@ public sealed class MenuTests
         online = true;
         tickets = wonToday = 0;
         thirdMark = 100;
+        (kind, firstMarks) = (DailyChallenge.CoinHunt, "40,70");
         serversDay = week = null;
         refuseRuns = false;
         uploaded = null;
@@ -96,7 +98,7 @@ public sealed class MenuTests
             if (body.Contains("\"day\"")) wonToday = 2;
         }
         else if (url.EndsWith("/v1/daily")) // seed 54: Ride gets to the finish with 93 coins
-            answer = $"{{\"day\":\"{serversDay ?? System.DateTime.UtcNow.ToString("yyyy-MM-dd")}\",{week}\"challengeId\":\"coin-hunt\",\"seed\":54,\"marks\":[40,70,{thirdMark}],\"rulesVersion\":{GameConfig.RulesVersion},"
+            answer = $"{{\"day\":\"{serversDay ?? System.DateTime.UtcNow.ToString("yyyy-MM-dd")}\",{week}\"challengeId\":\"{kind}\",\"seed\":54,\"marks\":[{firstMarks},{thirdMark}],\"rulesVersion\":{GameConfig.RulesVersion},"
                 + $"\"best\":{(wonToday == 0 ? "null" : "93")},\"medals\":{wonToday},\"total\":{37 + wonToday}}}";
         else if (url.Contains("/v1/boards/"))
             answer = "{\"me\":{\"place\":2,\"run\":\"x\"},\"rows\":[{\"place\":1,\"name\":\"A\",\"tag\":1001,\"score\":900},{\"place\":2,\"name\":\"B\",\"tag\":1002,\"score\":800}]}";
@@ -696,6 +698,77 @@ public sealed class MenuTests
         Assert.That((runner.Daily.day, runner.DailyIsLate), Is.EqualTo(("2026-12-30", false)));
     }
 
+    [UnityTest]
+    public IEnumerator A_trick_jam_has_a_clock_counts_points_and_ends_at_the_third_mark()
+    {
+        (kind, firstMarks, thirdMark) = (DailyChallenge.TrickJam, "500,2000", 5000);
+        yield return Load();
+        yield return Press("daily");
+        Assert.That(Look("daily-marks"), Is.EqualTo("[Medal] [Snowboarder] 500 [Medal] [Snowboarder] 2000 [Medal] [Snowboarder] 5000"));
+        online = false;
+        yield return Press("daily-play");
+        Assert.That((ui.Q<Label>("clock").text, Look("goals")), Is.EqualTo(("60", "[Medal] [Medal] [Medal] [Snowboarder] 0 / 500")));
+        Ride(until: () => runner.Sim.GoalCounts[0] >= 2000);
+        yield return null;
+        yield return null; // this goes on before the frame has drawn the HUD
+        Assert.That((Medals("goal-rows"), Shown("medal-pop"), ui.Q<Label>("clock").text), Is.EqualTo(("won, won, ", true, runner.SecondsLeft.ToString())));
+        yield return Quickly(() => ui.Q<Label>("score").text == runner.Sim.GoalCounts[0].ToString()); // no coins and metres, once the landing's points have arrived
+        Ride(until: () => runner.Sim.GoalCounts[0] >= 5000);
+        yield return Quickly(() => runner.CanRestart);
+        yield return null;
+        Assert.That((runner.Sim.Time < 60, runner.Sim.Completed), Is.EqualTo((true, true)));
+        Assert.That((Look("over-title"), Look("outcome"), Look("final-score")), Is.EqualTo(("Trick Jam", "[Snowboarder]", runner.Sim.GoalCounts[0].ToString())));
+        Assert.That((Medals("over-marks"), Look("rank")), Is.EqualTo(("waits, waits, waits", "Your new medals come with the connection")));
+        yield return Press("home");
+        Assert.That((Shown("daily-page"), Look("daily-best")), Is.EqualTo((true, $"Your best: {Leaderboard.Current.Daily.Best}")));
+        yield return Press("daily-back");
+        yield return Press("endless");
+        yield return Press("play");
+        Assert.That((Displayed("clock"), Displayed("goals")), Is.EqualTo((false, false)), "nothing is left in an endless run");
+    }
+
+    [UnityTest]
+    public IEnumerator A_trick_jam_ends_when_the_time_is_over()
+    {
+        (kind, firstMarks, thirdMark) = (DailyChallenge.TrickJam, "500,2000", 900000);
+        yield return Load();
+        yield return Press("daily");
+        online = false;
+        yield return Press("daily-play");
+        Ride(until: () => runner.Sim.Time >= 57);
+        yield return null;
+        yield return null;
+        Assert.That((ui.Q<Label>("clock").text, ui.Q("clock").ClassListContains("last")), Is.EqualTo(("3", true)));
+        yield return Quickly(() => runner.CanRestart);
+        yield return null;
+        Assert.That(runner.Sim.Time, Is.InRange(59.9, 64));
+        Assert.That((runner.Sim.Hearts > 0, Medals("over-marks")), Is.EqualTo((true, "waits, waits, ")));
+        Assert.That(Look("over-marks"), Does.EndWith($"900000 -{900000 - runner.Sim.GoalCounts[0]}"));
+    }
+
+    [UnityTest]
+    public IEnumerator A_day_of_a_kind_that_this_version_does_not_know_asks_for_the_update_and_leaves_the_others()
+    {
+        serversDay = "2026-12-30"; // a Wednesday
+        kind = "tree-hug";
+        string Earlier(string day, string kind) => $"{{\"day\":\"{day}\",\"challengeId\":\"{kind}\",\"seed\":54,\"marks\":[50,90,130],\"best\":null,\"medals\":0}}";
+        week = $"\"streak\":0,\"earlier\":[{Earlier("2026-12-28", "coin-hunt")},{Earlier("2026-12-29", "tree-hug")}],";
+        yield return Load();
+        yield return Press("daily");
+        foreach (string day in new[] { "day-3", "day-2" })
+        {
+            yield return Press(day);
+            Assert.That((ChosenDay(), Look("daily-notice"), Displayed("daily-marks"), ui.Q("daily-play").enabledSelf), Is.EqualTo((day, "Update needed to play", false, false)));
+        }
+        yield return Press("day-1");
+        Assert.That((ChosenDay(), Look("daily-notice"), Displayed("daily-marks"), ui.Q("daily-play").enabledSelf), Is.EqualTo(("day-1", "Counts for medals, not for the streak", true, true)));
+        online = false;
+        yield return Press("daily-play");
+        yield return RideToTheEnd();
+        yield return Press("retry");
+        Assert.That((runner.Waiting, runner.Daily?.day), Is.EqualTo((false, "2026-12-28")), "the same day again");
+    }
+
     private string ChosenDay() => string.Join(" ", ui.Query(className: "day").Where(day => day.ClassListContains("chosen")).ToList().Select(day => day.name));
 
     [UnityTest]
@@ -737,7 +810,7 @@ public sealed class MenuTests
         yield return Quickly(() => runner.CanRestart);
         yield return null;
         Assert.That(runner.Sim.Hearts, Is.Zero);
-        Assert.That((Medals("over-marks"), Look("rank")), Is.EqualTo((", , ", "Medals only count at the finish")));
+        Assert.That((Medals("over-marks"), Look("rank")), Is.EqualTo((", , ", "Medals only count if you make it to the end")));
         Assert.That(Look("why"), Does.StartWith("[HeartBreak]"));
         Assert.That(Look("over-marks"), Does.Not.Contain("-"), "the finish was missing, not coins");
     }

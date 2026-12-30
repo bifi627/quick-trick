@@ -173,6 +173,7 @@ MonoBehaviour:
   - rid: 8028862196771717126
   - rid: 8028862196771717127
   - rid: 8028862196771717128
+  - rid: 8028862197467709511
   references:
     version: 2
     RefIds:
@@ -1214,7 +1215,7 @@ MonoBehaviour:
         m_KeyId: 1802964115910656
         m_Metadata:
           m_Items: []
-        m_Value: Medals only count at the finish
+        m_Value: Medals only count if you make it to the end
     - rid: 8028862194900271105
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -1278,3 +1279,10 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Su
+    - rid: 8028862197467709511
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1845821363187712
+        m_Metadata:
+          m_Items: []
+        m_Value: Trick Jam
