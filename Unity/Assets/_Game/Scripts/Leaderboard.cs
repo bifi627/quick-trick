@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Game.Core;
 using UnityEngine;
@@ -32,7 +33,7 @@ public sealed class Leaderboard
     private readonly string board, ticketFile, dailyFile, uploads;
     private readonly Func<DateTime> now;
     private Ticket ticket; // for the next run, null while there is none
-    private Daily daily; // as last fetched, also of a day that is over
+    private DailyWeek daily; // as last fetched, also of a day that is over
     private DateTime told; // when the server last answered with it, on this phone's clock
     private bool dailyOld = true; // the server may know more: in each session once, and after each daily run it got
     private Task fetching, uploading;
@@ -58,21 +59,21 @@ public sealed class Leaderboard
         dailyFile = Path.Combine(folder, "daily.json");
         uploads = Path.Combine(folder, "uploads");
         Try(() => { if (File.Exists(ticketFile)) ticket = Account.Parse<Ticket>(File.ReadAllText(ticketFile)); });
-        Try(() => { if (File.Exists(dailyFile)) daily = Daily.Parse(File.ReadAllText(dailyFile)); });
+        Try(() => { if (File.Exists(dailyFile)) daily = DailyWeek.Parse(File.ReadAllText(dailyFile)); });
         if (daily?.rulesVersion < GameConfig.RulesVersion) daily = null; // loaded before the app was updated
     }
 
     /// <summary>
-    /// Today's challenge, also without a connection once it was loaded. Null while it is not known.
+    /// Today's challenge and this week's, also without a connection once it was loaded. Null while it is not known.
     /// A phone with a wrong clock has another day than the server, whose word counts: <see cref="Sync"/> then asks each time.
     /// </summary>
-    public Daily Daily => daily != null && (daily.day == Today || (now() - told).Duration() < TimeSpan.FromMinutes(1)) ? daily : null;
+    public DailyWeek Daily => daily != null && (daily.day == Today || (now() - told).Duration() < TimeSpan.FromMinutes(1)) ? daily : null;
 
-    /// <summary>What to tell the player about today's challenge, as the key of a text. Null if there is nothing to explain.</summary>
+    /// <summary>What to tell the player about the daily challenge, as the key of a text. Null if there is nothing to explain.</summary>
     public string DailyNotice =>
         Daily is not { } today ? (uploading is { IsCompleted: false } ? "next-connecting" : "daily-offline")
         : today.Challenge == null ? "daily-outdated"
-        : today.Waits(0) || today.Waits(1) || today.Waits(2) ? (uploading is { IsCompleted: false } ? "last-sending" : "daily-waiting")
+        : today.Days.Any(day => day.Waits(0) || day.Waits(1) || day.Waits(2)) ? (uploading is { IsCompleted: false } ? "last-sending" : "daily-waiting")
         : null;
 
     private string Today => now().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -159,15 +160,16 @@ public sealed class Leaderboard
     /// <summary>The same for a daily run. Its medals wait until the server has checked it.</summary>
     /// <param name="run">The challenge it played, whose day can be over by now.</param>
     /// <param name="reached">Its result, such as coins. 0 if it did not get to the finish line.</param>
-    public void AddDaily(Replay replay, Daily run, int reached)
+    /// <param name="playedOn">The day it was started on, if that is a later one.</param>
+    public void AddDaily(Replay replay, Daily run, int reached, string playedOn = null)
     {
         run.ridden = Math.Max(run.ridden, reached);
-        if (daily?.day == run.day)
+        if (daily?.Find(run.day) is { } known)
         {
-            daily.ridden = Math.Max(daily.ridden, reached); // another object if it was fetched again during the run
+            known.ridden = Math.Max(known.ridden, reached); // another object if it was fetched again during the run
             SaveDaily();
         }
-        Keep(Guid.NewGuid().ToString(), new DailyUpload { day = run.day }, replay);
+        Keep(Guid.NewGuid().ToString(), new DailyUpload { day = run.day, playedOn = playedOn ?? run.day }, replay);
     }
 
     private void Keep(string id, Upload upload, Replay replay)
@@ -249,12 +251,13 @@ public sealed class Leaderboard
     private async Task FetchDaily()
     {
         var (status, body) = await Account.Current.Send("GET", "/v1/daily");
-        if (status != 200 || Daily.Parse(body) is not { } fresh) return;
+        if (status != 200 || DailyWeek.Parse(body) is not { } fresh) return;
         // With no run left to send, the server has decided on all of them. Else what was reached here still waits.
-        fresh.ridden = Unsent && fresh.day == daily?.day ? daily.ridden : 0;
+        bool unsent = Unsent;
+        foreach (Daily day in fresh.Days) day.ridden = unsent ? daily?.Find(day.day)?.ridden ?? 0 : 0;
         daily = fresh;
         told = now();
-        dailyOld = fresh.ridden > 0; // then the server has more to say
+        dailyOld = fresh.Days.Any(day => day.ridden > 0); // then the server has more to say
         SaveDaily();
     }
 
@@ -313,7 +316,7 @@ public sealed class Leaderboard
     // The field names are those of the JSON: JsonUtility cannot map them.
     [Serializable] private sealed class TicketRequest { public string board; }
     [Serializable] private class Upload { public string board, version, platform, replay; }
-    [Serializable] private sealed class DailyUpload : Upload { public string day; } // the server refuses an empty day, so the others have none
+    [Serializable] private sealed class DailyUpload : Upload { public string day, playedOn; } // the server refuses an empty day, so the others have none
     [Serializable] private sealed class Ticket
     {
         public string ticketId, board, mode, challengeId;

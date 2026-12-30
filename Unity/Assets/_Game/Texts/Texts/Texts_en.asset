@@ -165,6 +165,14 @@ MonoBehaviour:
   - rid: 8028862194527502361
   - rid: 8028862194900271104
   - rid: 8028862194900271105
+  - rid: 8028862196771717121
+  - rid: 8028862196771717122
+  - rid: 8028862196771717123
+  - rid: 8028862196771717124
+  - rid: 8028862196771717125
+  - rid: 8028862196771717126
+  - rid: 8028862196771717127
+  - rid: 8028862196771717128
   references:
     version: 2
     RefIds:
@@ -1214,3 +1222,59 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: 'Not counted: the server refused the run'
+    - rid: 8028862196771717121
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1833665531998208
+        m_Metadata:
+          m_Items: []
+        m_Value: Counts for medals, not for the streak
+    - rid: 8028862196771717122
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1833665540386816
+        m_Metadata:
+          m_Items: []
+        m_Value: Mo
+    - rid: 8028862196771717123
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1833665540386817
+        m_Metadata:
+          m_Items: []
+        m_Value: Tu
+    - rid: 8028862196771717124
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1833665540386818
+        m_Metadata:
+          m_Items: []
+        m_Value: We
+    - rid: 8028862196771717125
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1833665540386819
+        m_Metadata:
+          m_Items: []
+        m_Value: Th
+    - rid: 8028862196771717126
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1833665540386820
+        m_Metadata:
+          m_Items: []
+        m_Value: Fr
+    - rid: 8028862196771717127
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1833665540386821
+        m_Metadata:
+          m_Items: []
+        m_Value: Sa
+    - rid: 8028862196771717128
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1833665540386822
+        m_Metadata:
+          m_Items: []
+        m_Value: Su

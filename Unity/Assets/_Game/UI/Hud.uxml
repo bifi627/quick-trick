@@ -196,9 +196,16 @@
         </ui:Button>
         <ui:VisualElement class="wall" picking-mode="Ignore">
             <ui:VisualElement class="line" picking-mode="Ignore">
-                <ui:VisualElement class="pic i-medal medal won" picking-mode="Ignore" />
-                <ui:Label name="daily-total" picking-mode="Ignore" />
+                <ui:VisualElement class="line" picking-mode="Ignore">
+                    <ui:VisualElement class="pic i-medal medal won" picking-mode="Ignore" />
+                    <ui:Label name="daily-total" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="line" picking-mode="Ignore">
+                    <ui:VisualElement class="pic i-flame" picking-mode="Ignore" />
+                    <ui:Label name="daily-streak" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
+            <ui:VisualElement name="daily-week" class="line" picking-mode="Ignore" />
             <ui:Label name="daily-name" picking-mode="Ignore" />
             <ui:VisualElement name="daily-marks" class="marks" picking-mode="Ignore" />
             <ui:Label name="daily-best" picking-mode="Ignore" />

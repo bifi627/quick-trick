@@ -71,6 +71,7 @@ public sealed class TextTests
             .Concat(Quests.All.Where(quest => quest.Gates != null).Select(quest => "skip-" + quest.Id))
             .Concat(challenges.Select(challenge => "challenge-" + challenge.Id))
             .Append("daily-" + DailyChallenge.CoinHunt)
+            .Concat(Enumerable.Range(1, 7).Select(day => "weekday-" + day))
             .Concat(challenges.SelectMany(challenge => challenge.Prompts).Select(prompt => prompt.Text))
             .Concat(challenges.SelectMany(challenge => challenge.Rules.Goals).Select(goal => goal.Sentence(1)?.Key))
             .Concat(Enum.GetNames(typeof(ObjectType)).Where(type => type != "Coin").Append("Bail").Select(end => "ended-" + end.ToLowerInvariant()))
@@ -238,12 +239,14 @@ public sealed class TextTests
         QuestSave.Skip(Quests.Tutorial);
         yield return Press("daily");
         Object.FindAnyObjectByType<MenuPages>().enabled = false;
-        foreach (string name in new[] { "daily-name", "daily-best", "daily-notice", "daily-marks" }) ui.Q(name).RemoveFromClassList("hide");
-        Daily day = Daily.Parse($"{{\"day\":\"2026-01-01\",\"challengeId\":\"{DailyChallenge.CoinHunt}\",\"marks\":[1000,2000,3000]}}");
+        foreach (string name in new[] { "daily-name", "daily-best", "daily-notice", "daily-marks", "daily-week" }) ui.Q(name).RemoveFromClassList("hide");
+        Daily day = DailyWeek.Parse($"{{\"day\":\"2026-01-01\",\"challengeId\":\"{DailyChallenge.CoinHunt}\",\"marks\":[1000,2000,3000]}}");
         ui.Q("landing").AddToClassList("show"); // the card too: it lies behind the page
         Hud.ShowMarks(ui.Q("daily-marks"), day);
         Assert.That(ui.Q("daily-marks").Query<Label>().Where(label => label.text.EndsWith("000")).ToList().Count, Is.EqualTo(3));
         ui.Q<Label>("daily-total").text = "1000";
+        ui.Q<Label>("daily-streak").text = "365";
+        foreach (string name in new[] { "daily-total", "daily-streak" }) ui.Q(name).parent.RemoveFromClassList("hide");
         ui.Q<Label>("daily-best").Say("daily-best", 1000);
         foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("daily-") && key != "daily-best"))
         {
