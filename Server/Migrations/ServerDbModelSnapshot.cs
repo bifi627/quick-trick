@@ -23,6 +23,30 @@ namespace Server.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Server.Day", b =>
+                {
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ChallengeId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<int[]>("Marks")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.Property<long>("Seed")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Date");
+
+                    b.ToTable("Days", t =>
+                        {
+                            t.HasCheckConstraint("CK_Days_Marks", "cardinality(\"Marks\") = 3 AND \"Marks\"[1] > 0 AND \"Marks\"[2] > \"Marks\"[1] AND \"Marks\"[3] > \"Marks\"[2]");
+                        });
+                });
+
             modelBuilder.Entity("Server.Player", b =>
                 {
                     b.Property<int>("Id")
@@ -74,6 +98,15 @@ namespace Server.Migrations
                     b.Property<string>("Board")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<DateOnly?>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("Goal")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Medals")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Platform")
                         .IsRequired()
@@ -202,6 +235,8 @@ namespace Server.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Day");
+
                     b.HasIndex("PlayerId");
 
                     b.HasIndex("TicketId")
@@ -260,6 +295,10 @@ namespace Server.Migrations
 
             modelBuilder.Entity("Server.Run", b =>
                 {
+                    b.HasOne("Server.Day", null)
+                        .WithMany()
+                        .HasForeignKey("Day");
+
                     b.HasOne("Server.Player", null)
                         .WithMany()
                         .HasForeignKey("PlayerId")

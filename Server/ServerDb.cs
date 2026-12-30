@@ -7,6 +7,7 @@ public sealed class ServerDb(DbContextOptions<ServerDb> options) : DbContext(opt
     public DbSet<Player> Players => Set<Player>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<Run> Runs => Set<Run>();
+    public DbSet<Day> Days => Set<Day>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -26,8 +27,19 @@ public sealed class ServerDb(DbContextOptions<ServerDb> options) : DbContext(opt
             ticket.Property(t => t.Seed).HasConversion<long>(); // Postgres has no unsigned numbers
         });
 
+        model.Entity<Day>(day =>
+        {
+            day.HasKey(d => d.Date);
+            day.Property(d => d.Seed).HasConversion<long>();
+            day.Ignore(d => d.Challenge);
+            // Dennis writes days by hand, and marks that make no sense would fail every run of the day. The kind of challenge is not checked.
+            day.ToTable(table => table.HasCheckConstraint("CK_Days_Marks",
+                """cardinality("Marks") = 3 AND "Marks"[1] > 0 AND "Marks"[2] > "Marks"[1] AND "Marks"[3] > "Marks"[2]"""));
+        });
+
         model.Entity<Run>(run =>
         {
+            run.HasOne<Day>().WithMany().HasForeignKey(r => r.Day);
             run.HasOne<Player>().WithMany().HasForeignKey(r => r.PlayerId);
             run.HasOne<Ticket>().WithOne().HasForeignKey<Run>(r => r.TicketId); // unique: a ticket is good for one run
             run.Property(r => r.Platform).HasMaxLength(RunEndpoints.LabelLength);

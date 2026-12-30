@@ -65,5 +65,6 @@ v1.MapPlayer();
 v1.MapTickets();
 v1.MapRuns();
 v1.MapBoards();
+v1.MapDaily();
 
 app.Run();
