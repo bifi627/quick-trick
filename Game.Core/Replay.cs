@@ -10,6 +10,7 @@ namespace Game.Core
     {
         public const string Endless = "endless";
         public const string Quest = "quest"; // a run of the challenge in ChallengeId, which decides track, numbers and rules
+        public const string Daily = "daily"; // a run of a DailyChallenge: ChallengeId decides the rules, Seed the track
 
         public string Mode = Endless;
         public uint Seed; // of the track; not used in a quest run, whose challenge brings its own track
@@ -18,7 +19,7 @@ namespace Game.Core
         public double StartMetres;
         public string Tricks = "grab,spin,flip"; // unlocked, written as in RunRecord
         public string TicketId = "";    // empty until the server hands them out
-        public string ChallengeId = ""; // the challenge a quest run plays, see Quests
+        public string ChallengeId = ""; // the challenge a quest run plays, see Quests, or the kind of a daily one
 
         /// <summary>The numbers this run is played with.</summary>
         public GameConfig CreateConfig()
@@ -39,7 +40,12 @@ namespace Game.Core
             Mode == Quest ? Quests.Find(ChallengeId).CreateTrack() : new RowTrack(new SeededRandom(Seed), config);
 
         /// <summary>What the run allows and when it ends.</summary>
-        public RunRules CreateRules() => Mode == Quest ? Quests.Find(ChallengeId).Rules : new RunRules();
+        public RunRules CreateRules() => Mode switch
+        {
+            Quest => Quests.Find(ChallengeId).Rules,
+            Daily => DailyChallenge.RulesOf(ChallengeId),
+            _ => new RunRules(),
+        };
     }
 
     /// <summary>
@@ -98,15 +104,15 @@ namespace Game.Core
         }
 
         /// <summary>Plays the run again and returns its end state and record (without date and app version, which a replay does not know).</summary>
-        /// <exception cref="NotSupportedException">The run was made with other rules or a mode this version does not have.</exception>
+        /// <exception cref="NotSupportedException">The run was made with other rules or a mode or daily challenge this version does not have.</exception>
         public (Simulation End, RunRecord Record) Play()
         {
             if (Setup.RulesVersion != GameConfig.RulesVersion)
                 throw new NotSupportedException($"The replay has rules version {Setup.RulesVersion}, this is {GameConfig.RulesVersion}.");
-            if (Setup.Mode != RunSetup.Endless) throw new NotSupportedException($"Unknown mode '{Setup.Mode}'.");
+            if (Setup.Mode != RunSetup.Endless && Setup.Mode != RunSetup.Daily) throw new NotSupportedException($"Unknown mode '{Setup.Mode}'.");
 
             GameConfig config = Setup.CreateConfig();
-            var sim = new Simulation(config, Setup.CreateTrack(config));
+            var sim = new Simulation(config, Setup.CreateTrack(config), Setup.CreateRules());
             var record = new RunRecord { Seed = Setup.Seed, Tricks = Setup.Tricks };
             int next = 0;
             for (int step = 0; step <= Steering.Count; step++)

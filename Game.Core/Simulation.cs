@@ -62,7 +62,7 @@ namespace Game.Core
         public double AirElapsed { get; private set; }
         public double AirTotal { get; private set; }
 
-        /// <summary>A quest run ended with all of its goals met. Never true after a game over.</summary>
+        /// <summary>A quest or daily run ended with all of its goals met. Never true after a game over.</summary>
         public bool Completed { get; private set; }
 
         /// <summary>How far each of the rules' goals is: how often it has happened, or the points banked, in the same order.</summary>
