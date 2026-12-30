@@ -246,7 +246,7 @@ public sealed class LeaderboardTests
     }
 
     [Test]
-    public async Task A_challenge_that_this_version_cannot_play_shows_the_medals_and_asks_for_the_update([Values("newer rules", "tree-hug", DailyChallenge.TrickJam)] string what)
+    public async Task A_challenge_that_this_version_cannot_play_shows_the_medals_and_asks_for_the_update([Values("newer rules", "tree-hug")] string what)
     {
         daily = () => what == "newer rules" ? Day("2026-01-01", total: 37, version: GameConfig.RulesVersion + 1) : Day("2026-01-01", total: 37, kind: what);
         await board.Sync();

@@ -240,18 +240,19 @@ public sealed class TextTests
         yield return Press("daily");
         Object.FindAnyObjectByType<MenuPages>().enabled = false;
         foreach (string name in new[] { "daily-name", "daily-best", "daily-notice", "daily-marks", "daily-week" }) ui.Q(name).RemoveFromClassList("hide");
-        Daily day = DailyWeek.Parse($"{{\"day\":\"2026-01-01\",\"challengeId\":\"{DailyChallenge.CoinHunt}\",\"marks\":[1000,2000,3000]}}");
+        Daily day = DailyWeek.Parse($"{{\"day\":\"2026-01-01\",\"challengeId\":\"{DailyChallenge.TrickJam}\",\"marks\":[10000,30000,60000]}}");
         ui.Q("landing").AddToClassList("show"); // the card too: it lies behind the page
         Hud.ShowMarks(ui.Q("daily-marks"), day);
         Assert.That(ui.Q("daily-marks").Query<Label>().Where(label => label.text.EndsWith("000")).ToList().Count, Is.EqualTo(3));
         ui.Q<Label>("daily-total").text = "1000";
         ui.Q<Label>("daily-streak").text = "365";
         foreach (string name in new[] { "daily-total", "daily-streak" }) ui.Q(name).parent.RemoveFromClassList("hide");
-        ui.Q<Label>("daily-best").Say("daily-best", 1000);
+        ui.Q<Label>("daily-best").Say("daily-best", 100000);
+        string[] kinds = { "daily-" + DailyChallenge.CoinHunt, "daily-" + DailyChallenge.TrickJam };
         foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("daily-") && key != "daily-best"))
         {
-            foreach (string name in new[] { "daily-name", "daily-notice", "daily-note" }) ui.Q<Label>(name).Say(key.StartsWith("daily-coin") || name == "daily-notice" || (name == "daily-note" && key is "daily-note" or "daily-outdated") ? key : null); // the card has no other
-            foreach (VisualElement medal in ui.Q("daily").Query(className: "medal").ToList()) medal.EnableInClassList("hide", !key.StartsWith("daily-coin"));
+            foreach (string name in new[] { "daily-name", "daily-notice", "daily-note" }) ui.Q<Label>(name).Say(kinds.Contains(key) || name == "daily-notice" || (name == "daily-note" && key is "daily-note" or "daily-outdated") ? key : null); // the card has no other
+            foreach (VisualElement medal in ui.Q("daily").Query(className: "medal").ToList()) medal.EnableInClassList("hide", !kinds.Contains(key));
             yield return Fits(key);
         }
         Object.FindAnyObjectByType<MenuPages>().enabled = true;
@@ -318,9 +319,9 @@ public sealed class TextTests
         // After a daily run.
         ui.Q("over").AddToClassList("daily");
         Hud.ShowMarks(ui.Q("over-marks"), day, 1);
-        ui.Q<Label>("over-title").Say("daily-" + DailyChallenge.CoinHunt);
-        ui.Q<Label>("final-score").text = "1000";
-        Assert.That(ui.Q("over-marks").Query<Label>().Where(label => label.text == "-999").ToList().Count, Is.EqualTo(1));
+        ui.Q<Label>("over-title").Say("daily-" + DailyChallenge.TrickJam);
+        ui.Q<Label>("final-score").text = "100000";
+        Assert.That(ui.Q("over-marks").Query<Label>().Where(label => label.text == "-9999").ToList().Count, Is.EqualTo(1));
         foreach (string key in new[] { "daily-not-finished", "daily-refused", "daily-waiting", "last-sending", "last-stored" })
         {
             ui.Q<Label>("rank").Say(key);

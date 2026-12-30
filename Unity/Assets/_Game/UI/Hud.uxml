@@ -11,6 +11,7 @@
             </ui:Label>
         </ui:VisualElement>
         <ui:Button name="pause" class="icon" />
+        <ui:Label name="clock" class="plate" picking-mode="Ignore" />
         <ui:VisualElement name="numbers" picking-mode="Ignore">
             <ui:Label name="score" class="plate" text="0" picking-mode="Ignore" />
             <ui:VisualElement class="line" picking-mode="Ignore">

@@ -89,6 +89,8 @@ public sealed class GameRunner : MonoBehaviour
     public bool DailyIsLate => Daily != null && Daily.day != dailyStart;
     /// <summary>How many marks of the daily challenge this run has reached so far. They only count at the finish line.</summary>
     public int MarksReached { get; private set; }
+    /// <summary>What the clock of a run on time shows, or null. It stays at 0 while the last combo is open.</summary>
+    public int? SecondsLeft => double.IsInfinity(Rules.Seconds) ? null : Math.Max(0, (int)Math.Ceiling(Rules.Seconds - Sim.Time));
     /// <summary>True in the frame in which it reached one more.</summary>
     public bool NewMark { get; private set; }
     /// <summary>Neither a quest run nor a daily one.</summary>
@@ -211,10 +213,10 @@ public sealed class GameRunner : MonoBehaviour
     /// <param name="day">The date of an earlier one of this week. Null, or a day that is not of this week (any more), is today.</param>
     public void StartDaily(string day = null)
     {
-        if (Leaderboard.Current.Daily is not { } week || (week.Find(day) ?? week) is not { Challenge: { } challenge } daily) return;
+        if (Leaderboard.Current.Daily is not { } week || week.FindOrToday(day) is not { Challenge: { } challenge } daily) return;
         Counts = false;
         Waiting = false;
-        Begin(challenge.CreateSetup(), null);
+        Begin(challenge.CreateSetup(), null, rules: challenge.CreateRules());
         Daily = daily;
         dailyStart = week.day; // the server's day: this phone's clock can be wrong
     }

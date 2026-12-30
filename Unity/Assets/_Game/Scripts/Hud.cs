@@ -21,13 +21,16 @@ public sealed class Hud : MonoBehaviour
     /// <summary>The points of a landing leave their place beside the rider. Whoever carries them calls <see cref="Arrive"/> with them at the score.</summary>
     public event Action<GameEvent> Paid;
 
-    private Label score, multiplier, promptLine, lineBonus;
+    /// <summary>From here on each second of the clock shows and sounds.</summary>
+    public const int LastSeconds = 10;
+
+    private Label score, multiplier, promptLine, lineBonus, clock;
     private VisualElement hearts, goals, goalRows, prompt, finger, combo, coin, boost, steerLine, medalPop, bigMedals;
     private Sign sign;
     private Simulation shownRun;
     private float bonusLeft;
     private bool perfect; // the take-off of this jump
-    private IVisualElementScheduledItem unbumpScore, unbumpMultiplier, unbumpCombo, unbumpCoin, hideMedals;
+    private IVisualElementScheduledItem unbumpScore, unbumpMultiplier, unbumpCombo, unbumpCoin, unbumpClock, hideMedals;
     private string comboWord;
     private int shownMultiplier;
     private float comboLeft; // seconds the result of the last landing stays
@@ -40,6 +43,7 @@ public sealed class Hud : MonoBehaviour
         VisualElement root = GetComponent<UIDocument>().rootVisualElement;
         score = root.Q<Label>("score");
         multiplier = root.Q<Label>("multiplier");
+        clock = root.Q<Label>("clock");
         coin = root.Q("coin");
         combo = root.Q("combo");
         combo.Clear(); // enabled once more
@@ -73,6 +77,14 @@ public sealed class Hud : MonoBehaviour
         shownMultiplier = sim.Multiplier;
         for (int i = 0; i < hearts.childCount; i++) hearts[i].EnableInClassList("lost", i >= sim.Hearts);
 
+        clock.EnableInClassList("hide", runner.SecondsLeft == null);
+        if (runner.SecondsLeft is int left && clock.text != left.ToString())
+        {
+            clock.text = left.ToString();
+            clock.EnableInClassList("last", left < LastSeconds);
+            if (left < LastSeconds) Bump(clock, ref unbumpClock);
+        }
+
         bool allMet = true;
         for (int i = 0; i < goalRows.childCount && runner.Challenge != null; i++)
         {
@@ -90,7 +102,8 @@ public sealed class Hud : MonoBehaviour
         foreach (GameEvent e in sim.Events) Show(e);
         ShowCombo(sim);
         counting = Math.Max(0, counting - countSpeed * Time.deltaTime);
-        score.text = ((long)(sim.Score - waiting - counting)).ToString();
+        double points = runner.Daily?.ForPoints == true ? sim.GoalCounts[0] : sim.Score; // where only combos count, the score is them
+        score.text = ((long)(points - waiting - counting)).ToString();
         lineBonus.EnableInClassList("show", (bonusLeft -= Time.deltaTime) > 0);
     }
 
@@ -130,7 +143,7 @@ public sealed class Hud : MonoBehaviour
             mark.Add(Medal());
             var line = new VisualElement { pickingMode = PickingMode.Ignore };
             line.AddToClassList("line");
-            line.Add(Icon("coins"));
+            line.Add(new VisualElement { pickingMode = PickingMode.Ignore });
             line.Add(new Label { pickingMode = PickingMode.Ignore });
             mark.Add(line);
             var behind = new Label { pickingMode = PickingMode.Ignore };
@@ -138,11 +151,15 @@ public sealed class Hud : MonoBehaviour
             mark.Add(behind);
             into.Add(mark);
         }
+        into.EnableInClassList("points", daily.ForPoints);
         bool next = result != null; // the first medal that is still missing
         for (int i = 0; i < 3; i++)
         {
             bool missing = !daily.Has(i) && !daily.Waits(i);
             ShowMedal(into[i][0], daily.Has(i), daily.Waits(i));
+            into[i][1][0].ClearClassList(); // it may show another day now
+            into[i][1][0].AddToClassList("pic");
+            into[i][1][0].AddToClassList("i-" + daily.Icon);
             into[i].Q<Label>().text = daily.marks[i].ToString();
             into[i].Q<Label>(className: "behind").text = next && missing && result < daily.marks[i] ? "-" + (daily.marks[i] - result) : "";
             next &= !missing;
@@ -293,7 +310,7 @@ public sealed class Hud : MonoBehaviour
             var row = new VisualElement { pickingMode = PickingMode.Ignore };
             row.AddToClassList("line");
             for (int i = 0; i < 3; i++) row.Add(Medal());
-            row.Add(Icon("coins"));
+            row.Add(Icon(runner.Daily.Icon));
             row.Add(new Label { pickingMode = PickingMode.Ignore });
             goalRows.Add(row);
         }
@@ -318,7 +335,7 @@ public sealed class Hud : MonoBehaviour
                 waiting += e.Score;
                 Land("pop-clean", "+" + e.Score, "good");
                 break;
-            case EventType.Line:
+            case EventType.Line when runner.Daily?.ForPoints != true:
                 lineBonus.text = "+" + e.Score;
                 bonusLeft = bonusSeconds;
                 BumpCoin();

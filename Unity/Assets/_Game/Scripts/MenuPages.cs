@@ -157,9 +157,9 @@ public sealed class MenuPages : MonoBehaviour
             if (kind != null) Hud.ShowMedal(cardMedals[i], today.Has(i), today.Waits(i));
         }
 
-        Daily shown = today?.Find(chosenDay) ?? today;
+        Daily shown = today?.FindOrToday(chosenDay);
         kind = KindOf(shown);
-        if (kind != null && shown != today) notice ??= "daily-late";
+        if (shown != today) notice = kind == null ? "daily-outdated" : today.Challenge == null ? "daily-late" : notice ?? "daily-late";
         ShowWeek(today, shown);
         dailyName.Say(kind);
         dailyName.EnableInClassList("hide", kind == null);
@@ -201,12 +201,13 @@ public sealed class MenuPages : MonoBehaviour
 
     private void ShowWeek(DailyWeek today, Daily shown)
     {
-        dailyWeek.EnableInClassList("hide", KindOf(today) == null);
-        if (KindOf(today) == null) return;
+        bool any = today?.Days.Any(day => day.Challenge != null) == true;
+        dailyWeek.EnableInClassList("hide", !any);
+        if (!any) return;
         for (int i = 0; i < days.Length; i++)
         {
             Daily day = today.Days.FirstOrDefault(d => d.Weekday == i);
-            days[i].SetEnabled(day?.Challenge != null);
+            days[i].SetEnabled(day != null);
             days[i].EnableInClassList("chosen", day != null && day == shown);
             if (day == null) continue; // not begun: disabled, which hides the medals
             var medals = days[i][1];
