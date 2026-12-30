@@ -24,7 +24,7 @@ public sealed record DailyView(DateOnly Day, string ChallengeId, uint Seed, int[
 
 public static class DailyEndpoints
 {
-    private const int MostTries = 50; // about one seed in ten makes no good challenge
+    private const int MostTries = 50; // about one seed in a hundred makes no good challenge
 
     public static void MapDaily(this IEndpointRouteBuilder v1) =>
         v1.MapGet("/daily", async (ClaimsPrincipal user, ServerDb db) =>
