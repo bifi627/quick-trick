@@ -40,7 +40,7 @@ If the end hash in the file differs from the server's, the run counts all the sa
 - **A bot has reached every mark.** It plans the line with the most coins over the whole track, rides it in the real rules, and its replay is checked like a player's. The marks are 40, 65 and 90 % of what it collected, to the nearest ten and never more than it had.
 - **The bot is no superhuman and no expert.** It steers at most 1.5 slope half-widths a second, which is a guess until #116 measures people. It stays on the snow: coins on rails and above ramps are left out, so a good player can beat it.
 - **`Make` returns null for a bad track**: fewer than 80 coins for the bot, or a heart lost. Then the next seed is tried.
-- **Measured** on 30 December 2026 on seeds 1 to 300: 36 refused, one of them for a lost heart. The bot collected 48 to 158 coins, half of the time 103 or more, which is 66 % of those on the track. The most common marks are 40 / 70 / 90 and 50 / 80 / 110. The test `On_many_tracks_the_bot_reaches_the_third_mark_with_all_hearts_left` prints these numbers for the current rules.
+- **Measured** on 30 December 2026 on seeds 1 to 300: 27 refused, three of the 300 with a lost heart. The bot collected 49 to 164 coins (median 108) and 44 to 84 % of those on the track (median 70 %). The most common marks are 40 / 70 / 100 and 50 / 80 / 110. The test `On_many_tracks_the_bot_reaches_the_third_mark_with_all_hearts_left` prints these numbers for the current rules.
 - The shares and the 80 are placeholders until the challenge has been played on the phone.
 
 **Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for each of tickets, uploads and boards. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
@@ -51,7 +51,7 @@ If the end hash in the file differs from the server's, the run counts all the sa
 
 ## On your machine
 
-- Tests: `dotnet test Server.Tests`. They start the real server against an empty Postgres in a container, so Docker Desktop has to run. Without Docker they are skipped, so that `dotnet test` still works for the rules; in CI they fail instead.
+- Tests: `dotnet test Server.Tests`. Most of them start the real server against an empty Postgres in a container, so Docker Desktop has to run. Without Docker those are skipped, so that `dotnet test` still works for the rules; in CI they fail instead.
 - Run it: start a Postgres, then the server, from the repository root in Git Bash:
 
   ```

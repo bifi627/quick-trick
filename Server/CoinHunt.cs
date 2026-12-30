@@ -19,7 +19,7 @@ public static class CoinHunt
     private const int Columns = 201;
     private const double Margin = 0.03;    // half-widths the bot keeps to spare, at coins and at obstacles
     private const double Avoid = 30;       // what touching an obstacle costs in the plan, in coins
-    private const double SteeringCost = 1e-4; // of a coin per column, so that the bot goes straight where it makes no difference
+    private const double SteeringCost = 0.01; // coins per half-width, so that the bot goes straight where it makes no difference
     private const double Reaction = 0.035; // seconds the board follows behind the finger, so the bot steers that much ahead
 
     /// <summary>The challenge on this track, or null if it does not make a good one: then take another seed.</summary>
@@ -89,15 +89,18 @@ public static class CoinHunt
         }
 
         var next = new int[rows, Columns];
+        double reachable = 0; // columns the steering allows from one row to the next; what is cut off counts for the next row
         for (int row = rows - 2; row >= 0; row--)
         {
-            int reach = Math.Max(1, (int)(Steering * Dz / config.CruiseAt(row * Dz) / Dx));
+            reachable += Steering * Dz / config.CruiseAt(row * Dz) / Dx;
+            int reach = (int)reachable;
+            reachable -= reach;
             for (int from = 0; from < Columns; from++)
             {
                 double most = double.MinValue;
                 for (int to = Math.Max(0, from - reach); to <= Math.Min(Columns - 1, from + reach); to++)
                 {
-                    double value = worth[row + 1, to] - Math.Abs(to - from) * SteeringCost;
+                    double value = worth[row + 1, to] - Math.Abs(to - from) * Dx * SteeringCost;
                     if (value <= most) continue;
                     most = value;
                     next[row, from] = to;
