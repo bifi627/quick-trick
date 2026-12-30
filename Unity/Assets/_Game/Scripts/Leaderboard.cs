@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
 using Game.Core;
 using UnityEngine;
 
 /// <summary>
-/// Gets tickets for ranked runs, uploads finished runs and fetches the board. A run never waits for it: it takes the ticket that is at hand, or none and is
-/// unranked, and finished runs wait as files until the server has them. Call it from the main thread. docs/server.md has the server's side.
+/// Gets tickets for ranked runs, uploads finished runs and fetches the board and the daily challenge. A run never waits for it: it takes the ticket that is
+/// at hand, or none and is unranked, and finished runs wait as files until the server has them. Call it from the main thread. docs/server.md has the server's side.
 /// </summary>
 public sealed class Leaderboard
 {
@@ -28,9 +29,12 @@ public sealed class Leaderboard
         set => current = value;
     }
 
-    private readonly string board, ticketFile, uploads;
+    private readonly string board, ticketFile, dailyFile, uploads;
     private readonly Func<DateTime> now;
     private Ticket ticket; // for the next run, null while there is none
+    private Daily daily; // as last fetched, also of a day that is over
+    private DateTime told; // when the server last answered with it, on this phone's clock
+    private bool dailyOld = true; // the server may know more: in each session once, and after each daily run it got
     private Task fetching, uploading;
     private string lastRun;            // the id of the run that ended last in this session
     private bool lastRanked, lastPractice, added; // added: a run came in while the others were being uploaded
@@ -51,9 +55,27 @@ public sealed class Leaderboard
         this.board = board;
         this.now = now ?? (() => DateTime.UtcNow);
         ticketFile = Path.Combine(folder, "ticket.json");
+        dailyFile = Path.Combine(folder, "daily.json");
         uploads = Path.Combine(folder, "uploads");
         Try(() => { if (File.Exists(ticketFile)) ticket = Account.Parse<Ticket>(File.ReadAllText(ticketFile)); });
+        Try(() => { if (File.Exists(dailyFile)) daily = Daily.Parse(File.ReadAllText(dailyFile)); });
+        if (daily?.rulesVersion < GameConfig.RulesVersion) daily = null; // loaded before the app was updated
     }
+
+    /// <summary>
+    /// Today's challenge, also without a connection once it was loaded. Null while it is not known.
+    /// A phone with a wrong clock has another day than the server, whose word counts: <see cref="Sync"/> then asks each time.
+    /// </summary>
+    public Daily Daily => daily != null && (daily.day == Today || (now() - told).Duration() < TimeSpan.FromMinutes(1)) ? daily : null;
+
+    /// <summary>What to tell the player about today's challenge, as the key of a text. Null if there is nothing to explain.</summary>
+    public string DailyNotice =>
+        Daily is not { } today ? (uploading is { IsCompleted: false } ? "next-connecting" : "daily-offline")
+        : today.Challenge == null ? "daily-outdated"
+        : today.Waits(0) || today.Waits(1) || today.Waits(2) ? "daily-waiting"
+        : null;
+
+    private string Today => now().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>True if <see cref="NextRun"/> would be a ranked one.</summary>
     public bool HasTicket => Usable(ticket);
@@ -126,28 +148,46 @@ public sealed class Leaderboard
     /// <param name="practice">The player chose not to be ranked. Only for the words on the end screen: the run is unranked because it has no ticket.</param>
     public void Add(Replay replay, bool practice = false)
     {
-        var upload = new Upload
-        {
-            board = board, version = Application.version, platform = Application.platform.ToString(), replay = Convert.ToBase64String(replay.Encode()),
-        };
         lastRun = Guid.NewGuid().ToString();
         lastRanked = replay.Setup.TicketId != "";
         lastPractice = practice;
         lastState = RunState.Waiting;
-        added = true;
         boardWanted++;
+        Keep(lastRun, new Upload(), replay);
+    }
+
+    /// <summary>The same for a daily run. Its medals wait until the server has checked it.</summary>
+    /// <param name="day">The day whose challenge it was, which can be over by now.</param>
+    /// <param name="reached">Its result, such as coins. 0 if it did not get to the finish line.</param>
+    public void AddDaily(Replay replay, string day, int reached)
+    {
+        if (daily?.day == day && reached > daily.ridden)
+        {
+            daily.ridden = reached;
+            SaveDaily();
+        }
+        Keep(Guid.NewGuid().ToString(), new DailyUpload { day = day }, replay);
+    }
+
+    private void Keep(string id, Upload upload, Replay replay)
+    {
+        upload.board = board;
+        upload.version = Application.version;
+        upload.platform = Application.platform.ToString();
+        upload.replay = Convert.ToBase64String(replay.Encode());
+        added = true;
         Try(() =>
         {
             Directory.CreateDirectory(uploads);
             // The file name is the run's id: sent twice, it is still one run. Moved into place, so that a file cut off halfway is never sent.
-            string file = Path.Combine(uploads, lastRun + ".json");
+            string file = Path.Combine(uploads, id + ".json");
             File.WriteAllText(file + ".new", JsonUtility.ToJson(upload));
             File.Move(file + ".new", file);
         });
         Sync();
     }
 
-    /// <summary>Fetches a ticket if there is none, sends the waiting runs and then fetches the board if it may have changed. Cheap when there is nothing to do; what fails is left for the next call.</summary>
+    /// <summary>Fetches a ticket if there is none, sends the waiting runs and then fetches the board and the daily challenge if they may have changed. Cheap when there is nothing to do; what fails is left for the next call.</summary>
     public Task Sync()
     {
         // Side by side: a quick retry must not wait for its ticket behind slow uploads.
@@ -167,15 +207,17 @@ public sealed class Leaderboard
         }
     }
 
-    /// <summary>Another player takes over this device: the ticket and the runs that still wait belong to the one before, and the server would refuse them.</summary>
+    /// <summary>Another player takes over this device: the ticket, the medals and the runs that still wait belong to the one before, and the server would refuse the runs.</summary>
     public void Forget()
     {
         ticket = null;
+        daily = null;
         Board = null;
         lastRanked = lastPractice = false;
         boardWanted++;
         fetching = uploading = null; // Account does not let the answers to an earlier player through
         Try(() => File.Delete(ticketFile));
+        Try(() => File.Delete(dailyFile));
         Try(() => { if (Directory.Exists(uploads)) Directory.Delete(uploads, true); });
     }
 
@@ -198,8 +240,24 @@ public sealed class Leaderboard
             added = false;
             await UploadRuns();
             if (!added && boardHad != boardWanted) await FetchBoard();
+            // After the uploads, or the answer would not know the runs that have just been sent.
+            if (!added && (dailyOld || daily?.day != Today)) await FetchDaily();
         } while (added);
     }
+
+    private async Task FetchDaily()
+    {
+        var (status, body) = await Account.Current.Send("GET", "/v1/daily");
+        if (status != 200 || Daily.Parse(body) is not { } fresh) return;
+        // With no run left to send, the server has decided on all of them. Else what was reached here still waits.
+        fresh.ridden = Unsent && fresh.day == daily?.day ? daily.ridden : 0;
+        daily = fresh;
+        told = now();
+        dailyOld = fresh.ridden > 0; // then the server has more to say
+        SaveDaily();
+    }
+
+    private void SaveDaily() => Try(() => File.WriteAllText(dailyFile, JsonUtility.ToJson(daily)));
 
     private async Task UploadRuns()
     {
@@ -219,7 +277,8 @@ public sealed class Leaderboard
             else Debug.LogWarning($"Run {id} {(refused ? "refused" : "not uploaded yet")}: {status} {body}");
             if (!stored && !refused) continue;
             Try(() => File.Delete(file));
-            boardWanted++;
+            if (json.Contains("\"day\":")) dailyOld = true;
+            else boardWanted++;
             if (id == lastRun) lastState = stored ? RunState.Stored : RunState.Refused;
         }
     }
@@ -252,7 +311,8 @@ public sealed class Leaderboard
 
     // The field names are those of the JSON: JsonUtility cannot map them.
     [Serializable] private sealed class TicketRequest { public string board; }
-    [Serializable] private sealed class Upload { public string board, version, platform, replay; }
+    [Serializable] private class Upload { public string board, version, platform, replay; }
+    [Serializable] private sealed class DailyUpload : Upload { public string day; } // the server refuses an empty day, so the others have none
     [Serializable] private sealed class Ticket
     {
         public string ticketId, board, mode, challengeId;

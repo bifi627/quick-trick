@@ -110,6 +110,19 @@
                 </Bindings>
             </ui:Label>
         </ui:Button>
+        <ui:Button name="daily" class="card">
+            <ui:Label class="card-title" picking-mode="Ignore">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="daily" />
+                </Bindings>
+            </ui:Label>
+            <ui:VisualElement class="line" picking-mode="Ignore">
+                <ui:Label name="daily-note" class="next-run" picking-mode="Ignore" />
+                <ui:VisualElement class="pic i-medal medal" picking-mode="Ignore" />
+                <ui:VisualElement class="pic i-medal medal" picking-mode="Ignore" />
+                <ui:VisualElement class="pic i-medal medal" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:Button>
         <ui:Button name="quests" class="card">
             <ui:Label class="card-title" picking-mode="Ignore">
                 <Bindings>
@@ -163,6 +176,51 @@
             </ui:Button>
         </ui:VisualElement>
         <ui:Label name="kind-note" class="note" picking-mode="Ignore" />
+    </ui:VisualElement>
+    <ui:VisualElement name="daily-page" class="page">
+        <ui:Label class="page-title" picking-mode="Ignore">
+            <Bindings>
+                <loc:LocalizedString property="text" table="Texts" entry="daily" />
+            </Bindings>
+        </ui:Label>
+        <ui:Button name="daily-back" class="icon back i-back">
+            <ui:VisualElement class="pic" picking-mode="Ignore" />
+        </ui:Button>
+        <ui:VisualElement class="wall" picking-mode="Ignore">
+            <ui:VisualElement class="line" picking-mode="Ignore">
+                <ui:VisualElement class="pic i-medal medal won" picking-mode="Ignore" />
+                <ui:Label name="daily-total" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="daily-name" picking-mode="Ignore" />
+            <ui:VisualElement name="daily-marks" picking-mode="Ignore">
+                <ui:VisualElement class="daily-mark" picking-mode="Ignore">
+                    <ui:VisualElement class="pic i-medal medal" picking-mode="Ignore" />
+                    <ui:VisualElement class="line" picking-mode="Ignore">
+                        <ui:VisualElement class="pic i-coins" picking-mode="Ignore" />
+                        <ui:Label picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="daily-mark" picking-mode="Ignore">
+                    <ui:VisualElement class="pic i-medal medal" picking-mode="Ignore" />
+                    <ui:VisualElement class="line" picking-mode="Ignore">
+                        <ui:VisualElement class="pic i-coins" picking-mode="Ignore" />
+                        <ui:Label picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="daily-mark" picking-mode="Ignore">
+                    <ui:VisualElement class="pic i-medal medal" picking-mode="Ignore" />
+                    <ui:VisualElement class="line" picking-mode="Ignore">
+                        <ui:VisualElement class="pic i-coins" picking-mode="Ignore" />
+                        <ui:Label picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Label name="daily-best" picking-mode="Ignore" />
+            <ui:Label name="daily-notice" class="rank" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:Button name="daily-play" class="wide i-play go">
+            <ui:VisualElement class="pic" picking-mode="Ignore" />
+        </ui:Button>
     </ui:VisualElement>
     <ui:VisualElement name="quests-page" class="page">
         <ui:Label class="page-title" picking-mode="Ignore">

@@ -32,6 +32,41 @@ MonoBehaviour:
     m_Flags: 0
     m_Metadata:
       m_Items: []
+  - m_Id: 1797001518510080
+    m_Key: daily
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1797465890877440
+    m_Key: daily-note
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1797001522704384
+    m_Key: daily-coin-hunt
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1797001522704385
+    m_Key: daily-best
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1797001522704386
+    m_Key: daily-offline
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1797001522704387
+    m_Key: daily-outdated
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1797001522704388
+    m_Key: daily-waiting
+    m_Flags: 0
+    m_Metadata:
+      m_Items: []
   - m_Id: 1928065026
     m_Key: new-here
     m_Flags: 0

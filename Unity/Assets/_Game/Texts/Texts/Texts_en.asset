@@ -156,6 +156,13 @@ MonoBehaviour:
   - rid: 8028862180566499331
   - rid: 8028862180566499332
   - rid: 8028862180566499333
+  - rid: 8028862194527502336
+  - rid: 8028862194527502337
+  - rid: 8028862194527502338
+  - rid: 8028862194527502339
+  - rid: 8028862194527502340
+  - rid: 8028862194527502341
+  - rid: 8028862194527502361
   references:
     version: 2
     RefIds:
@@ -193,7 +200,7 @@ MonoBehaviour:
         m_KeyId: 1928065027
         m_Metadata:
           m_Items: []
-        m_Value: The tutorial shows you how to ride. It takes about three minutes. Endless opens when you finish or skip it.
+        m_Value: The tutorial shows you how to ride. It takes about three minutes. Endless and the daily challenge open when you finish or skip it.
     - rid: 8028862082195914838
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -1142,3 +1149,52 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: Everything is deleted. This device starts anew.
+    - rid: 8028862194527502336
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797001518510080
+        m_Metadata:
+          m_Items: []
+        m_Value: DAILY CHALLENGE
+    - rid: 8028862194527502337
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797001522704384
+        m_Metadata:
+          m_Items: []
+        m_Value: Coin Hunt
+    - rid: 8028862194527502338
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797001522704385
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Your best: {0}'
+    - rid: 8028862194527502339
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797001522704386
+        m_Metadata:
+          m_Items: []
+        m_Value: Loads with a connection
+    - rid: 8028862194527502340
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797001522704387
+        m_Metadata:
+          m_Items: []
+        m_Value: Update needed to play
+    - rid: 8028862194527502341
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797001522704388
+        m_Metadata:
+          m_Items: []
+        m_Value: Your new medals come with the connection
+    - rid: 8028862194527502361
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797465890877440
+        m_Metadata:
+          m_Items: []
+        m_Value: One track a day, three medals

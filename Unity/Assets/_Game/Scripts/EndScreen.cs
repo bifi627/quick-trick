@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>The screen after a run: score, gap to the personal best, place on the leaderboard, what ended the run, the run's numbers, and the buttons.
-/// After a challenge: whether it is done, what was missing, and the way on or back into it.</summary>
+/// After a challenge: whether it is done, what was missing, and the way on or back into it. After a daily run: its coins.</summary>
 [RequireComponent(typeof(UIDocument))]
 public sealed class EndScreen : MonoBehaviour
 {
@@ -58,7 +58,7 @@ public sealed class EndScreen : MonoBehaviour
         share.SetEnabled(runner.CanRestart);
         if (!over) return;
         if (shown != runner.Record) Fill(shown = runner.Record);
-        if (runner.Challenge != null) return;
+        if (!runner.IsEndless) return;
         next.Say(runner.NextRunNotice);
         next.parent.EnableInClassList("hide", next.text == "");
         ShowPlace();
@@ -66,7 +66,8 @@ public sealed class EndScreen : MonoBehaviour
 
     private void Retry()
     {
-        if (runner.Challenge == null || !runner.Sim.Completed) runner.Restart();
+        if (runner.Daily != null && Leaderboard.Current.Daily?.Challenge == null) GetComponent<MenuPages>().Home(); // a new day that is not loaded yet: the page says so
+        else if (runner.Challenge == null || !runner.Sim.Completed) runner.Restart();
         else if (Quests.After(runner.Challenge.Id) is Challenge following) runner.StartChallenge(following.Id);
         else if (runner.FinishedQuest?.Gates == Feature.Endless) GetComponent<MenuPages>().ToEndless();
         else GetComponent<MenuPages>().Home();
@@ -97,7 +98,10 @@ public sealed class EndScreen : MonoBehaviour
         outcome.EnableInClassList("i-trophy", best);
         outcome.EnableInClassList("i-check", done);
         outcome.EnableInClassList("hide", !best && !done);
-        title.Say(challenge != null || runner.Counts ? null : "test-run");
+        // ponytail: marks and medals are the next step of #114
+        Daily daily = runner.Daily;
+        screen.EnableInClassList("daily", daily != null);
+        title.Say(daily != null ? "daily-" + daily.challengeId : challenge != null || runner.Counts ? null : "test-run");
         title.EnableInClassList("hide", title.text == "");
         questDone.EnableInClassList("hide", runner.FinishedQuest == null);
         questDone.EnableInClassList("opens-endless", runner.FinishedQuest?.Gates == Feature.Endless);
@@ -110,11 +114,11 @@ public sealed class EndScreen : MonoBehaviour
             FillChallenge(runner.Sim);
             return;
         }
-        score.text = run.Score.ToString();
+        score.text = (daily != null ? runner.Sim.GoalCounts[0] : run.Score).ToString();
         gap.EnableInClassList("hide", best || !runner.Counts);
         gapText.text = best ? "" : Behind(runner.BestBefore - run.Score);
         if (run.EndedBy == "Bail") why.Add(Say("bailed", run.ShortBy));
-        else
+        else if (run.EndedBy != "")
         {
             why.Add(Hud.Icon("heart-break"));
             why.Add(Hud.Icon(run.EndedBy)); // the name of an ObjectType, as the run log and the server store it

@@ -54,7 +54,7 @@ public sealed class TrackView : MonoBehaviour
     // LateUpdate: after GameRunner.Update has stepped the rules this frame.
     private void LateUpdate()
     {
-        double finishAt = runner.Challenge?.Rules.FinishAt ?? double.PositiveInfinity; // infinite on a generated track too
+        double finishAt = runner.Rules.FinishAt; // infinite without a finish line
         finish.enabled = !double.IsInfinity(finishAt); // not SetActive, as below
         if (finish.enabled) finish.transform.position = new Vector3(0f, 0f, (float)finishAt);
 
