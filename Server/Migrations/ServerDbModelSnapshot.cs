@@ -105,6 +105,9 @@ namespace Server.Migrations
                     b.Property<int?>("Goal")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("Late")
+                        .HasColumnType("boolean");
+
                     b.Property<int?>("Medals")
                         .HasColumnType("integer");
 
