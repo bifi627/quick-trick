@@ -173,6 +173,7 @@ public sealed class MenuPages : MonoBehaviour
     public void Home()
     {
         if (runner.IsEndless) OpenEndless();
+        else if (runner.Daily != null) OpenDaily();
         else Open(page);
         runner.ShowWaiting();
     }
