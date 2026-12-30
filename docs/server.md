@@ -35,6 +35,14 @@ If the end hash in the file differs from the server's, the run counts all the sa
 
 **Boards.** A board is not a table: it is the best ranked run of each player among the `Runs` with its `board` key, computed for each request (`Board.cs`). Of equal scores the one the server received first is ahead, so every player has their own place. `rows` holds the first 50 places and five players on each side of the asking one; with a gap between them, `place` jumps. The player ahead of me is the row with `me.place` - 1. `me.run` is the run that counts for me: the app compares it with the run it just sent to know whether that one was a new best. The index `IX_Runs_Board` holds all the query reads, so the replays stay untouched; measured on 24 December 2026 with 50,000 runs of 4,500 players: 15 ms.
 
+**Daily challenge** (#114). No endpoint serves it yet; what exists is the part that makes a challenge from a seed (`CoinHunt.cs`). The rules of such a run are in `docs/design/rules-spec.md`, "Daily runs".
+
+- **A bot has reached every mark.** It plans the line with the most coins over the whole track, rides it in the real rules, and its replay is checked like a player's. The marks are 40, 65 and 90 % of what it collected, to the nearest ten and never more than it had.
+- **The bot is no superhuman and no expert.** It steers at most 1.5 slope half-widths a second, which is a guess until #116 measures people. It stays on the snow: coins on rails and above ramps are left out, so a good player can beat it.
+- **`Make` returns null for a bad track**: fewer than 80 coins for the bot, or a heart lost. Then the next seed is tried.
+- **Measured** on 30 December 2026 on seeds 1 to 300: 27 refused, three of the 300 with a lost heart. The bot collected 49 to 164 coins (median 108) and 44 to 84 % of those on the track (median 70 %). The most common marks are 40 / 70 / 100 and 50 / 80 / 110. The test `On_many_tracks_the_bot_reaches_the_third_mark_with_all_hearts_left` prints these numbers for the current rules.
+- The shares and the 80 are placeholders until the challenge has been played on the phone.
+
 **Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for each of tickets, uploads and boards. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
 
 **Browsers.** The web version runs on another address than the API, so the server allows that address and the one of the page to delete an account (CORS): `https://play.quicktrick.bifigames.dev` and `https://account.quicktrick.bifigames.dev`. The variable `WebOrigin` replaces both, for example with `http://localhost:8123` for a build on your machine that talks to a server on your machine. CORS comes before the sign-in check in `Program.cs`; otherwise the browser hides a 401 and the game would not fetch a new token.
@@ -43,7 +51,7 @@ If the end hash in the file differs from the server's, the run counts all the sa
 
 ## On your machine
 
-- Tests: `dotnet test Server.Tests`. They start the real server against an empty Postgres in a container, so Docker Desktop has to run. Without Docker they are skipped, so that `dotnet test` still works for the rules; in CI they fail instead.
+- Tests: `dotnet test Server.Tests`. Most of them start the real server against an empty Postgres in a container, so Docker Desktop has to run. Without Docker those are skipped, so that `dotnet test` still works for the rules; in CI they fail instead.
 - Run it: start a Postgres, then the server, from the repository root in Git Bash:
 
   ```

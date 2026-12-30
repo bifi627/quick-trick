@@ -33,7 +33,7 @@ For Dennis to make, with advice, when they come up:
 /Game.Core/              plain C# library: the rules. No Unity references.
 /Game.Core.Tests/        unit tests, golden-case tests, simulated player groups
 /Server/                 the leaderboard server: ASP.NET, Postgres, Dockerfile
-/Server.Tests/           the server against a real Postgres in a container
+/Server.Tests/           the server against a real Postgres in a container, and the planner of the daily challenge, which needs none
 /Web/                    the container that serves the web version and the page to delete an account: nginx
 /Unity/                  the Unity project (open this folder in Unity Hub)
    Assets/_Game/         everything we author: Scripts, Scenes, Prefabs, Art, Audio, Data
@@ -212,7 +212,7 @@ The same scene and scripts as a page (#83), for a computer or a phone. Checked o
 
 **On the developer machine**
 
-- Rules and server: `dotnet test`. Seconds, no Unity. The server tests need Docker and are skipped without it (`docs/server.md`); only the rules: `dotnet test Game.Core.Tests`.
+- Rules and server: `dotnet test`. Seconds, no Unity. Most server tests need Docker and are skipped without it (`docs/server.md`); only the rules: `dotnet test Game.Core.Tests`.
 - Scene: Play Mode tests in `Unity/Assets/_Game/Tests` load the real scene and check it frame by frame. They run as fast as the computer can, not at the display's refresh rate (`FullSpeed`), so a test that measures time counts seconds, not frames. In Git Bash: `tools/unity.sh test` runs all of them and `tools/unity.sh test MenuTests TextTests` those with one of these words in their name; it opens the editor if needed and imports changes first. Or in the editor: Window, General, Test Runner, tab PlayMode, Run All. `CLAUDE.md` says when to run which. The tests of the art test scene (`PlaygroundTests`) are marked `[Explicit]`: they run only when they are named. Only one editor at a time can run Play Mode tests, because the editors of all checkouts share PlayerPrefs and the temporary folder: a lock file in the system's temporary folder makes a second run fail at once. They do not run in CI yet. `SmoothnessTests` checks that the picture moves evenly (drawn speed equals the rules' speed, the camera keeps its distance, no pooled object is switched off); it sets a fixed frame time, so the result does not depend on the machine. It does not measure frame time: that needs the phone. No test reaches the network: `NoNetwork` in `AccountTests` gives the whole assembly an account that is offline and an upload queue in a temporary folder. Play mode by hand and the test build do sign in, on the live server: one player per machine or install (decided on 23 December 2026); their runs go to the board `test`.
 - The game scripts are their own assembly, `QuickTrick.Game` (`Assets/_Game/Scripts/QuickTrick.Game.asmdef`), because a test assembly can only reference code that has an assembly definition. A script that uses another package needs that package's assembly added to `references` there.
 - Game: Unity play mode for most work. For the phone: enable developer mode and USB debugging on the device, connect by USB, then build the profile below and install it. No store involved.
