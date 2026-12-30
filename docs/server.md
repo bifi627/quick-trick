@@ -169,7 +169,7 @@ Only for sign-in; the free Spark plan is enough. Checked against Firebase's docu
 
    | Package name | SHA-1 fingerprint |
    | --- | --- |
-   | `dev.bifigames.quicktrick` | from Play Console: "Protected with Play", "Play Store protection", "Manage Play app signing". Not the upload key's. If the page lists several app signing keys, add each. |
+   | `dev.bifigames.quicktrick` | from Play Console: "Protected with Play", "Play Store protection", "Manage Play app signing". Not the upload key's. Add all three SHA-1 fingerprints (German button: "Alle Zertifikat-Fingerabdrücke kopieren"). With quantum-ready signing Google uses three keys: a classic and a post-quantum one for Android 17 and higher, and another classic one, listed under the previous keys, for older versions. If one is missing, the login fails on the phones that use it. After a key change, add the new ones and keep the old. |
    | `dev.bifigames.quicktrick.test` | of the debug key on the PC that makes the test build: `keytool -list -v -keystore ~/.android/debug.keystore -storepass android` (`keytool` is in Unity's `AndroidPlayer/OpenJDK/bin`) |
 
    The client id in `GoogleLogin.cs` is not one of these: it is the web client Firebase created with the Google login (Sign-in method, Google, "Web SDK configuration"). If a fingerprint is missing, the dialog fails or closes by itself, and Google may report that as closed by the player. The phone's log has the reason: `adb logcat -s GoogleLogin`.
