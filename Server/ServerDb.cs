@@ -32,7 +32,7 @@ public sealed class ServerDb(DbContextOptions<ServerDb> options) : DbContext(opt
             day.HasKey(d => d.Date);
             day.Property(d => d.Seed).HasConversion<long>();
             day.Ignore(d => d.Challenge);
-            // Dennis writes days by hand, and a day that makes no sense would fail for everybody until it is over.
+            // Dennis writes days by hand, and marks that make no sense would fail every run of the day. The kind of challenge is not checked.
             day.ToTable(table => table.HasCheckConstraint("CK_Days_Marks",
                 """cardinality("Marks") = 3 AND "Marks"[1] > 0 AND "Marks"[2] > "Marks"[1] AND "Marks"[3] > "Marks"[2]"""));
         });

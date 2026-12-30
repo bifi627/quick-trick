@@ -85,7 +85,7 @@ Only a day that has not begun: players may have won medals on today's. Pick a se
 dotnet run tools/coin-hunt.cs -- 2027-01-06 7
 ```
 
-It prints an `INSERT` statement. Run it in the database (how to connect: "Removing a name, a score or a player"). `INSERT 0 1` means that it is done, `INSERT 0 0` that the day has begun and nothing was changed. Other marks can be typed into the statement, but then no bot has reached them; the database accepts only three, each higher than the one before. A challenge written long in advance has to be made again when `RulesVersion` rises.
+It prints an `INSERT` statement. Run it in the database (how to connect: "Removing a name, a score or a player"). `INSERT 0 1` means that it is done, `INSERT 0 0` that the day has begun and nothing was changed. Other marks can be typed into the statement, but then no bot has reached them; the database accepts only three, each higher than the one before. Leave the rest as it is: a wrong `ChallengeId` is not noticed until every run of that day fails. A challenge written long in advance has to be made again when `RulesVersion` rises.
 
 ## How a deploy works
 

@@ -8,6 +8,11 @@ if (args.Length != 2 || !DateOnly.TryParseExact(args[0], "yyyy-MM-dd", out var d
     Console.Error.WriteLine("Usage: dotnet run tools/coin-hunt.cs -- <yyyy-MM-dd> <seed>");
     return 1;
 }
+if (date <= DateOnly.FromDateTime(DateTime.UtcNow))
+{
+    Console.Error.WriteLine($"{args[0]} has begun or is over. Only a later day can be replaced.");
+    return 1;
+}
 if (CoinHunt.Make(seed) is not { } hunt)
 {
     Console.Error.WriteLine($"Seed {seed} makes no good Coin Hunt. Try another one.");
