@@ -184,7 +184,7 @@ Decided by Dennis on 28 and 29 December 2026 (#114); the prototype has nothing l
 
 - **Everything before "Quest runs" holds**, as in an endless run: the same generated track for the same seed, the same numbers, three hearts, all tricks.
 - **Coin Hunt** (`coin-hunt`), the only kind so far: collect coins on the first 1,500 m, about a minute. Coins picked up in the air or on a rail count like any other.
-- **The end.** The run ends at the finish line or at game over. Reaching the third mark does not end it: the player still has to bring it home.
+- **The end.** The run ends at the finish line or at game over. Reaching the third mark does not end it: the player still has to bring it home. As in a quest run, a combo still open at the finish line is not banked.
 - **Medals.** Each of the three marks reached is one medal, judged at the finish line. A game over gives none, however many coins were collected.
 - **The marks** belong to the day's challenge and change nothing in the run. So they are not in the replay, and a day's marks can differ from another's without a new `RulesVersion`. The rules of a kind (length, what counts) are fixed for a `RulesVersion`.
 
