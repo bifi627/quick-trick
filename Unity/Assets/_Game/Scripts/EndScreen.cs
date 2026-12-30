@@ -3,13 +3,14 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>The screen after a run: score, gap to the personal best, place on the leaderboard, what ended the run, the run's numbers, and the buttons.
-/// After a challenge: whether it is done, what was missing, and the way on or back into it. After a daily run: its coins.</summary>
+/// After a challenge: whether it is done, what was missing, and the way on or back into it. After a daily run: its coins, the medals, and what the next
+/// one still takes.</summary>
 [RequireComponent(typeof(UIDocument))]
 public sealed class EndScreen : MonoBehaviour
 {
     [SerializeField] private GameRunner runner;
 
-    private VisualElement screen, stats, outcome, gap, place, placeUp, why, missing, questDone;
+    private VisualElement screen, stats, outcome, gap, place, placeUp, why, missing, questDone, marks;
     private Label title, score, gapText, placeMine, placeNext, rank, noRank, next;
     private Button retry, home, share;
     private RunRecord shown;
@@ -32,6 +33,7 @@ public sealed class EndScreen : MonoBehaviour
         noRank = root.Q<Label>("no-rank");
         why = root.Q("why");
         missing = root.Q("missing");
+        marks = root.Q("over-marks");
         next = root.Q<Label>("next-run");
         questDone = root.Q("quest-done");
         retry = root.Q<Button>("retry");
@@ -58,6 +60,7 @@ public sealed class EndScreen : MonoBehaviour
         share.SetEnabled(runner.CanRestart);
         if (!over) return;
         if (shown != runner.Record) Fill(shown = runner.Record);
+        if (runner.Daily != null) ShowMedals();
         if (!runner.IsEndless) return;
         next.Say(runner.NextRunNotice);
         next.parent.EnableInClassList("hide", next.text == "");
@@ -71,6 +74,24 @@ public sealed class EndScreen : MonoBehaviour
         else if (Quests.After(runner.Challenge.Id) is Challenge following) runner.StartChallenge(following.Id);
         else if (runner.FinishedQuest?.Gates == Feature.Endless) GetComponent<MenuPages>().ToEndless();
         else GetComponent<MenuPages>().Home();
+    }
+
+    /// <summary>
+    /// The day's medals, with this run's among them: they wait until the server has checked it, or are gone if it refused the run.
+    /// Asked every frame, as the place on the leaderboard.
+    /// </summary>
+    private void ShowMedals()
+    {
+        Daily daily = runner.Daily;
+        if (Leaderboard.Current.Daily is { } now && now.day == daily.day) daily = now; // the server's latest answer
+        int coins = runner.Sim.GoalCounts[0], reached = daily.Reached(coins);
+        bool finished = runner.Sim.Hearts > 0;
+        Hud.ShowMarks(marks, daily, finished ? coins : null);
+        rank.Say(!finished ? "daily-not-finished"
+            : reached == 0 || daily.Has(reached - 1) ? null
+            : daily.Waits(reached - 1) ? Leaderboard.Current.DailyNotice ?? "daily-waiting"
+            : "daily-refused");
+        rank.EnableInClassList("hide", rank.text == "");
     }
 
     /// <summary>The place on the leaderboard and what is missing to the next one. Asked every frame: the server's answer can come at any time.</summary>
@@ -96,9 +117,10 @@ public sealed class EndScreen : MonoBehaviour
         bool best = challenge == null && runner.Counts && run.Score > runner.BestBefore, done = challenge != null && runner.Sim.Completed;
         screen.EnableInClassList("challenge", challenge != null);
         outcome.EnableInClassList("i-trophy", best);
+        outcome.EnableInClassList("i-coins", runner.Daily != null);
         outcome.EnableInClassList("i-check", done);
         outcome.EnableInClassList("hide", !best && !done);
-        // ponytail: marks and medals are the next step of #114
+        rank.RemoveFromClassList("hide");
         Daily daily = runner.Daily;
         screen.EnableInClassList("daily", daily != null);
         title.Say(daily != null ? "daily-" + daily.challengeId : challenge != null || runner.Counts ? null : "test-run");
@@ -115,6 +137,7 @@ public sealed class EndScreen : MonoBehaviour
             return;
         }
         score.text = (daily != null ? runner.Sim.GoalCounts[0] : run.Score).ToString();
+        if (daily != null) FillDaily();
         gap.EnableInClassList("hide", best || !runner.Counts);
         gapText.text = best ? "" : Behind(runner.BestBefore - run.Score);
         if (run.EndedBy == "Bail") why.Add(Say("bailed", run.ShortBy));
@@ -138,6 +161,19 @@ public sealed class EndScreen : MonoBehaviour
         Row("stat-perfect", $"{run.PerfectHits} / {run.Jumps}");
         Row("stat-landings", $"{run.Clean} / {run.Sloppy} / {run.Bails}");
         Row("stat-crashes", run.Crashes);
+    }
+
+    /// <summary>Each medal that this run has reached pops in, one after the other.</summary>
+    private void FillDaily()
+    {
+        outcome.RemoveFromClassList("hide");
+        ShowMedals();
+        for (int i = 0; i < runner.MarksReached && runner.Sim.Completed; i++)
+        {
+            VisualElement medal = marks[i][0];
+            medal.AddToClassList("small");
+            medal.schedule.Execute(() => medal.RemoveFromClassList("small")).ExecuteLater(300 + 250 * i);
+        }
     }
 
     private void FillChallenge(Simulation run)

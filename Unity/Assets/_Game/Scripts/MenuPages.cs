@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Game.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -21,10 +20,10 @@ public sealed class MenuPages : MonoBehaviour
 
     private enum Page { Landing, Warning, Endless, Daily, Quests }
 
-    private VisualElement root, hud, landing, warning, mode, dailyPage, questPage, questList, corner, board;
+    private VisualElement root, hud, landing, warning, mode, dailyPage, marks, questPage, questList, corner, board;
     private Button endless, daily, quests, modeBack, dailyBack, dailyPlay, questsBack, warningBack, warningPlay, warningSkip, play, ranked, practice, home;
     private Label note, questsNote, dailyNote, dailyName, dailyBest, dailyTotal, dailyNotice;
-    private List<VisualElement> cardMedals, marks; // three each, lowest first
+    private List<VisualElement> cardMedals; // three, lowest first
     private Button sure; // the skip button that was tapped once
     private Page page, warned = Page.Endless; // warned: the one that the warning stands before
     private int received; // QuestSave.Received, as the page shows it
@@ -52,7 +51,7 @@ public sealed class MenuPages : MonoBehaviour
         dailyTotal = root.Q<Label>("daily-total");
         dailyNotice = root.Q<Label>("daily-notice");
         cardMedals = daily.Query(className: "medal").ToList();
-        marks = root.Q("daily-marks").Children().ToList();
+        marks = root.Q("daily-marks");
         modeBack = root.Q<Button>("mode-back");
         questsBack = root.Q<Button>("quests-back");
         questsNote = root.Q<Label>("quests-note");
@@ -148,17 +147,12 @@ public sealed class MenuPages : MonoBehaviour
         dailyNote.Say(kind ?? (today == null ? "daily-note" : notice));
         dailyName.Say(kind);
         dailyName.EnableInClassList("hide", kind == null);
-        for (int i = 0; i < marks.Count; i++)
+        marks.EnableInClassList("hide", kind == null);
+        if (kind != null) Hud.ShowMarks(marks, today);
+        for (int i = 0; i < cardMedals.Count; i++)
         {
             cardMedals[i].EnableInClassList("hide", kind == null);
-            marks[i].EnableInClassList("hide", kind == null);
-            if (kind == null) continue;
-            foreach (VisualElement medal in new[] { cardMedals[i], marks[i].Q(className: "medal") })
-            {
-                medal.EnableInClassList("won", today.Has(i));
-                medal.EnableInClassList("waits", today.Waits(i));
-            }
-            marks[i].Q<Label>().text = today.marks[i].ToString();
+            if (kind != null) Hud.ShowMedal(cardMedals[i], today.Has(i), today.Waits(i));
         }
         dailyBest.Say(kind == null || today.Best == 0 ? null : "daily-best", today?.Best ?? 0);
         dailyBest.EnableInClassList("hide", dailyBest.text == "");

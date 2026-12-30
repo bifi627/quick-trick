@@ -246,7 +246,7 @@ public sealed class TextTests
         ui.Q<Label>("daily-best").Say("daily-best", 1000);
         foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("daily-") && key != "daily-best"))
         {
-            foreach (string name in new[] { "daily-name", "daily-notice", "daily-note" }) ui.Q<Label>(name).Say(key.StartsWith("daily-coin") || name == "daily-notice" || (name == "daily-note" && key != "daily-waiting") ? key : null); // the card shows medals instead
+            foreach (string name in new[] { "daily-name", "daily-notice", "daily-note" }) ui.Q<Label>(name).Say(key.StartsWith("daily-coin") || name == "daily-notice" || (name == "daily-note" && key is "daily-note" or "daily-outdated") ? key : null); // the card has no other
             foreach (VisualElement medal in ui.Q("daily").Query(className: "medal").ToList()) medal.EnableInClassList("hide", !key.StartsWith("daily-coin"));
             yield return Fits(key);
         }
@@ -300,7 +300,7 @@ public sealed class TextTests
         // The end screen's own test has its rows. Here all that can stand under them, and a goal that was missed.
         ui.Q("over").AddToClassList("show");
         ui.Q("quest-done").AddToClassList("opens-endless");
-        foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("last-") || key.StartsWith("next-") || key is "bailed" or "not-saved" or "practice-unranked"))
+        foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("last-") || key.StartsWith("daily-not-") || key == "daily-refused" || key.StartsWith("next-") || key is "bailed" or "not-saved" or "practice-unranked"))
         {
             ui.Q<Label>("rank").Say(key, 0.25);
             ui.Q<Label>("next-run").Say(key, 0.25);

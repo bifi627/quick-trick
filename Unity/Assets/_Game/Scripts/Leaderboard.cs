@@ -72,7 +72,7 @@ public sealed class Leaderboard
     public string DailyNotice =>
         Daily is not { } today ? (uploading is { IsCompleted: false } ? "next-connecting" : "daily-offline")
         : today.Challenge == null ? "daily-outdated"
-        : today.Waits(0) || today.Waits(1) || today.Waits(2) ? "daily-waiting"
+        : today.Waits(0) || today.Waits(1) || today.Waits(2) ? (uploading is { IsCompleted: false } ? "last-sending" : "daily-waiting")
         : null;
 
     private string Today => now().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -157,16 +157,17 @@ public sealed class Leaderboard
     }
 
     /// <summary>The same for a daily run. Its medals wait until the server has checked it.</summary>
-    /// <param name="day">The day whose challenge it was, which can be over by now.</param>
+    /// <param name="run">The challenge it played, whose day can be over by now.</param>
     /// <param name="reached">Its result, such as coins. 0 if it did not get to the finish line.</param>
-    public void AddDaily(Replay replay, string day, int reached)
+    public void AddDaily(Replay replay, Daily run, int reached)
     {
-        if (daily?.day == day && reached > daily.ridden)
+        run.ridden = Math.Max(run.ridden, reached);
+        if (daily?.day == run.day)
         {
-            daily.ridden = reached;
+            daily.ridden = Math.Max(daily.ridden, reached); // another object if it was fetched again during the run
             SaveDaily();
         }
-        Keep(Guid.NewGuid().ToString(), new DailyUpload { day = day }, replay);
+        Keep(Guid.NewGuid().ToString(), new DailyUpload { day = run.day }, replay);
     }
 
     private void Keep(string id, Upload upload, Replay replay)

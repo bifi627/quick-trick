@@ -6,7 +6,7 @@ using EventType = Game.Core.EventType;
 
 /// <summary>
 /// Shows score, multiplier and hearts of the run, beside the rider what the open combo is worth and what its landing pays, the goals of a
-/// challenge, small signs for a perfect take-off, a finished line of coins and a lost heart, where the steering zone ends, and a challenge's prompt.
+/// challenge or the marks of a daily one, small signs for a perfect take-off, a finished line of coins and a lost heart, where the steering zone ends, and a challenge's prompt.
 /// Reads the run after <see cref="GameRunner"/> has stepped it; never changes it.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
@@ -22,12 +22,12 @@ public sealed class Hud : MonoBehaviour
     public event Action<GameEvent> Paid;
 
     private Label score, multiplier, promptLine, lineBonus;
-    private VisualElement hearts, goals, goalRows, prompt, finger, combo, coin, boost, steerLine;
+    private VisualElement hearts, goals, goalRows, prompt, finger, combo, coin, boost, steerLine, medalPop, bigMedals;
     private Sign sign;
     private Simulation shownRun;
     private float bonusLeft;
     private bool perfect; // the take-off of this jump
-    private IVisualElementScheduledItem unbumpScore, unbumpMultiplier, unbumpCombo, unbumpCoin;
+    private IVisualElementScheduledItem unbumpScore, unbumpMultiplier, unbumpCombo, unbumpCoin, hideMedals;
     private string comboWord;
     private int shownMultiplier;
     private float comboLeft; // seconds the result of the last landing stays
@@ -52,6 +52,8 @@ public sealed class Hud : MonoBehaviour
         prompt = root.Q("prompt");
         promptLine = root.Q<Label>("prompt-line");
         finger = root.Q("finger");
+        medalPop = root.Q("medal-pop");
+        bigMedals = medalPop[0];
         steerLine = root.Q("steer-line");
         steerLine.style.bottom = Length.Percent(runner.SteerZone * 100f);
         shownRun = null;
@@ -72,14 +74,16 @@ public sealed class Hud : MonoBehaviour
         for (int i = 0; i < hearts.childCount; i++) hearts[i].EnableInClassList("lost", i >= sim.Hearts);
 
         bool allMet = true;
-        for (int i = 0; i < goalRows.childCount; i++)
+        for (int i = 0; i < goalRows.childCount && runner.Challenge != null; i++)
         {
             Goal goal = runner.Challenge.Rules.Goals[i];
             ShowCount(goalRows[i].Q<Label>(), goal, sim.GoalCounts[i]);
             allMet &= sim.GoalCounts[i] >= goal.Count;
         }
         goals.EnableInClassList("met", allMet && runner.Challenge != null && !double.IsInfinity(runner.Challenge.Rules.FinishAt));
-        goals.EnableInClassList("hide", runner.Challenge == null);
+        if (runner.Daily != null) ShowMarks(sim.GoalCounts[0]);
+        goals.EnableInClassList("all-marks", runner.MarksReached == 3);
+        goals.EnableInClassList("hide", runner.IsEndless);
         ShowPrompt();
         steerLine.EnableInClassList("steering", runner.Steering);
 
@@ -88,6 +92,68 @@ public sealed class Hud : MonoBehaviour
         counting = Math.Max(0, counting - countSpeed * Time.deltaTime);
         score.text = ((long)(sim.Score - waiting - counting)).ToString();
         lineBonus.EnableInClassList("show", (bonusLeft -= Time.deltaTime) > 0);
+    }
+
+    /// <summary>The result against the next mark, or alone after the last one, and a medal for each mark reached. A new one is shown large for a moment.</summary>
+    private void ShowMarks(int result)
+    {
+        int reached = runner.MarksReached;
+        for (int i = 0; i < 3; i++)
+        {
+            ShowMedal(goalRows[0][i], i < reached, false);
+            ShowMedal(bigMedals[i], i < reached, false);
+        }
+        goalRows.Q<Label>().text = reached < 3 ? $"{result} / {runner.Daily.marks[reached]}" : result.ToString();
+        if (!runner.NewMark) return;
+        for (int i = 0; i < 3; i++) bigMedals[i].EnableInClassList("new", i == reached - 1);
+        medalPop.AddToClassList("show");
+        hideMedals ??= medalPop.schedule.Execute(() => medalPop.RemoveFromClassList("show"));
+        hideMedals.ExecuteLater(1200);
+    }
+
+    /// <summary>A medal is dark until it is won, and pale while the server has not confirmed it.</summary>
+    public static void ShowMedal(VisualElement medal, bool won, bool waits)
+    {
+        medal.EnableInClassList("won", won);
+        medal.EnableInClassList("waits", waits);
+    }
+
+    /// <summary>The three marks of a daily challenge with their medals. After a finished run also what it was short of the next medal.</summary>
+    /// <param name="into">An empty element, or one that this has filled before.</param>
+    /// <param name="result">Of the run, or null.</param>
+    public static void ShowMarks(VisualElement into, Daily daily, int? result = null)
+    {
+        for (int i = into.childCount; i < 3; i++)
+        {
+            var mark = new VisualElement { pickingMode = PickingMode.Ignore };
+            mark.AddToClassList("daily-mark");
+            mark.Add(Medal());
+            var line = new VisualElement { pickingMode = PickingMode.Ignore };
+            line.AddToClassList("line");
+            line.Add(Icon("coins"));
+            line.Add(new Label { pickingMode = PickingMode.Ignore });
+            mark.Add(line);
+            var behind = new Label { pickingMode = PickingMode.Ignore };
+            behind.AddToClassList("behind");
+            mark.Add(behind);
+            into.Add(mark);
+        }
+        bool next = result != null; // the first medal that is still missing
+        for (int i = 0; i < 3; i++)
+        {
+            bool missing = !daily.Has(i) && !daily.Waits(i);
+            ShowMedal(into[i][0], daily.Has(i), daily.Waits(i));
+            into[i].Q<Label>().text = daily.marks[i].ToString();
+            into[i].Q<Label>(className: "behind").text = next && missing && result < daily.marks[i] ? "-" + (daily.marks[i] - result) : "";
+            next &= !missing;
+        }
+    }
+
+    private static VisualElement Medal()
+    {
+        VisualElement medal = Icon("medal");
+        medal.AddToClassList("medal");
+        return medal;
     }
 
     /// <summary>Counts up while tricks and rails run. The result of a landing stays for a moment, or until the next combo has something to show.</summary>
@@ -222,6 +288,16 @@ public sealed class Hud : MonoBehaviour
         goalRows.Clear();
         if (runner.Challenge != null)
             foreach (Goal goal in runner.Challenge.Rules.Goals) goalRows.Add(GoalRow(goal, 0));
+        if (runner.Daily != null)
+        {
+            var row = new VisualElement { pickingMode = PickingMode.Ignore };
+            row.AddToClassList("line");
+            for (int i = 0; i < 3; i++) row.Add(Medal());
+            row.Add(Icon("coins"));
+            row.Add(new Label { pickingMode = PickingMode.Ignore });
+            goalRows.Add(row);
+        }
+        medalPop.RemoveFromClassList("show");
         bonusLeft = comboLeft = 0;
         perfect = false;
         sign.Hide();

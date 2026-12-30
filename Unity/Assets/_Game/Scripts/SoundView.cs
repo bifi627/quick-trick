@@ -31,6 +31,7 @@ public sealed class SoundView : MonoBehaviour
     private float windVolume, windCutoff = 600f;
     private AudioClip launch, perfect, grab, spin, flip, sloppy, hit, coin, line, faster, clank;
     private readonly AudioClip[] land = new AudioClip[6]; // by number of tricks
+    private readonly AudioClip[] medals = new AudioClip[3]; // a fanfare, longer with each mark
     private int coinStep;
     private float lastCoin = -1f;
 
@@ -53,6 +54,12 @@ public sealed class SoundView : MonoBehaviour
                 Thud(s);
                 for (int i = 0; i < count; i++) Tone(s, 0.06f + i * 0.06f, 0.14f, steps[i], steps[i], 0.2f);
             });
+        }
+        float[] fanfare = { 784, 1047, 1319, 1568, 2093 };
+        for (int n = 0; n < medals.Length; n++)
+        {
+            int count = n + 3;
+            medals[n] = Clip("medal" + n, 0.9f, s => { for (int i = 0; i < count; i++) Tone(s, i * 0.1f, i == count - 1 ? 0.45f : 0.16f, fanfare[i], fanfare[i], 0.25f); });
         }
         sloppy = Clip("sloppy", 0.3f, s => { Thud(s); Tone(s, 0f, 0.3f, 660, 330, 0.15f); });
         hit = Clip("hit", 0.45f, s => { Noise(s, 0.45f, 1400, 120, 0.6f, false); Tone(s, 0f, 0.35f, 220, 55, 0.25f); });
@@ -91,6 +98,7 @@ public sealed class SoundView : MonoBehaviour
         }
         Simulation sim = runner.Sim;
         foreach (GameEvent e in sim.Events) React(e);
+        if (runner.NewMark) effects.PlayOneShot(medals[runner.MarksReached - 1]);
 
         bool air = sim.State == RiderState.Air;
         float left = (float)(sim.AirTotal - sim.AirElapsed);
@@ -128,6 +136,7 @@ public sealed class SoundView : MonoBehaviour
             case EventType.Sloppy: effects.PlayOneShot(sloppy); break;
             case EventType.Bail:
             case EventType.Crash: effects.PlayOneShot(hit); break;
+            case EventType.Finish when runner.Daily != null && runner.Sim.Completed && runner.MarksReached > 0: effects.PlayOneShot(medals[runner.MarksReached - 1]); break;
             case EventType.Line: effects.PlayOneShot(line); break;
             case EventType.Faster: effects.PlayOneShot(faster); break;
             case EventType.Coin: // each coin in quick succession sounds a little higher
