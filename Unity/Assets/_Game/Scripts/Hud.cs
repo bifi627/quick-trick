@@ -81,8 +81,8 @@ public sealed class Hud : MonoBehaviour
         if (runner.SecondsLeft is int left && clock.text != left.ToString())
         {
             clock.text = left.ToString();
-            clock.EnableInClassList("last", left < LastSeconds);
-            if (left < LastSeconds) Bump(clock, ref unbumpClock);
+            clock.EnableInClassList("last", left <= LastSeconds);
+            if (left <= LastSeconds) Bump(clock, ref unbumpClock);
         }
 
         bool allMet = true;

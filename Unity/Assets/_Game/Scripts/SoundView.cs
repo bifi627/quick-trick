@@ -100,7 +100,7 @@ public sealed class SoundView : MonoBehaviour
         }
         Simulation sim = runner.Sim;
         foreach (GameEvent e in sim.Events) React(e);
-        if (runner.SecondsLeft < secondsLeft && runner.SecondsLeft < Hud.LastSeconds) effects.PlayOneShot(tick);
+        if (runner.SecondsLeft < secondsLeft && runner.SecondsLeft <= Hud.LastSeconds) effects.PlayOneShot(tick);
         secondsLeft = runner.SecondsLeft;
         if (runner.NewMark) effects.PlayOneShot(medals[runner.MarksReached - 1]);
 

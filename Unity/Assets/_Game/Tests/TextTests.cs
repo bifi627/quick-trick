@@ -240,8 +240,11 @@ public sealed class TextTests
         yield return Press("daily");
         Object.FindAnyObjectByType<MenuPages>().enabled = false;
         foreach (string name in new[] { "daily-name", "daily-best", "daily-notice", "daily-marks", "daily-week" }) ui.Q(name).RemoveFromClassList("hide");
-        Daily day = DailyWeek.Parse($"{{\"day\":\"2026-01-01\",\"challengeId\":\"{DailyChallenge.TrickJam}\",\"marks\":[10000,30000,60000]}}");
+        Daily Day(string kind, string marks) => DailyWeek.Parse($"{{\"day\":\"2026-01-01\",\"challengeId\":\"{kind}\",\"marks\":[{marks}]}}");
+        Daily hunt = Day(DailyChallenge.CoinHunt, "1000,2000,3000"), day = Day(DailyChallenge.TrickJam, "10000,30000,60000");
         ui.Q("landing").AddToClassList("show"); // the card too: it lies behind the page
+        Hud.ShowMarks(ui.Q("daily-marks"), hunt);
+        yield return Fits("marks of a Coin Hunt");
         Hud.ShowMarks(ui.Q("daily-marks"), day);
         Assert.That(ui.Q("daily-marks").Query<Label>().Where(label => label.text.EndsWith("000")).ToList().Count, Is.EqualTo(3));
         ui.Q<Label>("daily-total").text = "1000";
@@ -318,6 +321,9 @@ public sealed class TextTests
         }
         // After a daily run.
         ui.Q("over").AddToClassList("daily");
+        Hud.ShowMarks(ui.Q("over-marks"), hunt, 1);
+        ui.Q<Label>("over-title").Say("daily-" + DailyChallenge.CoinHunt);
+        yield return Fits("end of a Coin Hunt");
         Hud.ShowMarks(ui.Q("over-marks"), day, 1);
         ui.Q<Label>("over-title").Say("daily-" + DailyChallenge.TrickJam);
         ui.Q<Label>("final-score").text = "100000";
