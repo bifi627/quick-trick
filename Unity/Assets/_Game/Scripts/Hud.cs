@@ -102,7 +102,7 @@ public sealed class Hud : MonoBehaviour
         foreach (GameEvent e in sim.Events) Show(e);
         ShowCombo(sim);
         counting = Math.Max(0, counting - countSpeed * Time.deltaTime);
-        double points = runner.Daily?.ForPoints == true ? sim.GoalCounts[0] : sim.Score; // where only combos count, the score is them
+        double points = runner.Daily?.IsTheScore == true ? sim.GoalCounts[0] : sim.Score;
         score.text = ((long)(points - waiting - counting)).ToString();
         lineBonus.EnableInClassList("show", (bonusLeft -= Time.deltaTime) > 0);
     }
@@ -335,7 +335,7 @@ public sealed class Hud : MonoBehaviour
                 waiting += e.Score;
                 Land("pop-clean", "+" + e.Score, "good");
                 break;
-            case EventType.Line when runner.Daily?.ForPoints != true:
+            case EventType.Line when runner.Daily?.IsTheScore != true:
                 lineBonus.text = "+" + e.Score;
                 bonusLeft = bonusSeconds;
                 BumpCoin();

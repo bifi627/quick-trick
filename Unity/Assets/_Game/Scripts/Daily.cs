@@ -24,6 +24,9 @@ public class Daily
     /// <summary>The goal is points from combos.</summary>
     public bool ForPoints => challengeId == DailyChallenge.TrickJam;
 
+    /// <summary>In the run the goal's count is the score: nothing else counts, so another number would only confuse. A Coin Hunt keeps the usual one.</summary>
+    public bool IsTheScore => challengeId != DailyChallenge.CoinHunt;
+
     /// <summary>The icon of what the goal counts, for <see cref="Hud.Icon"/>.</summary>
     public string Icon => challengeId switch { DailyChallenge.TrickJam => "points", DailyChallenge.OneHeart => "flag", _ => "coins" };
 

@@ -756,7 +756,7 @@ public sealed class MenuTests
         online = false;
         yield return Press("daily-play");
         Assert.That((ui.Q("hearts").childCount, Displayed("clock"), Medals("goal-rows")), Is.EqualTo((1, false, ", , ")));
-        while (runner.Sim.Distance < 45) runner.Sim.Step(0);
+        for (int i = 0; i < 1000 && runner.Sim.Distance < 45; i++) runner.Sim.Step(0);
         yield return null;
         yield return null; // this goes on before the frame has drawn the HUD
         Assert.That((Medals("goal-rows"), Shown("medal-pop")), Is.EqualTo(("won, won, ", true)));
@@ -764,6 +764,7 @@ public sealed class MenuTests
         yield return null;
         int metres = runner.Sim.GoalCounts[0];
         Assert.That((runner.Sim.Hearts, metres), Is.EqualTo((0, (int)runner.Sim.Distance)));
+        Assert.That((ui.Q<Label>("score").text, runner.Sim.Score > metres + 1), Is.EqualTo((metres.ToString(), true)), "metres alone, although a coin was picked up");
         Assert.That((Look("over-title"), Look("outcome"), Look("final-score"), Look("why")), Is.EqualTo(("One Heart", "[Flag]", metres.ToString(), "[HeartBreak] [Rock]")));
         Assert.That((Medals("over-marks"), Look("rank")), Is.EqualTo(("waits, waits, ", "Your new medals come with the connection")));
         Assert.That(Look("over-marks"), Does.EndWith($"3000 -{3000 - metres}"));
