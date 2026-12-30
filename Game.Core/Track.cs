@@ -55,7 +55,7 @@ namespace Game.Core
 
         private readonly IRandom random;
         private readonly GameConfig cfg;
-        private readonly double crowding;
+        private readonly double crowding, crowdedAt;
         private double nextRow = 30;
         private readonly Queue<(double Z, List<TrackObject> Objects)> peeked = new Queue<(double, List<TrackObject>)>(); // rows laid out but not handed out yet
         private int rows;
@@ -64,9 +64,11 @@ namespace Game.Core
         private readonly List<TrackObject> rails = new List<TrackObject>(); // that later rows may still overlap
 
         /// <param name="crowding">How much closer the rows get, per metre: 0.001 puts twice as many on the track at 1,000 m, three times at 2,000 m.</param>
-        public RowTrack(IRandom random, GameConfig config, double crowding = 0)
+        /// <param name="crowdedAt">The metres from which on they stay as close as they are.</param>
+        public RowTrack(IRandom random, GameConfig config, double crowding = 0, double crowdedAt = double.PositiveInfinity)
         {
             this.crowding = crowding;
+            this.crowdedAt = crowdedAt;
             this.random = random;
             cfg = config.Clone();
         }
@@ -94,7 +96,7 @@ namespace Game.Core
                 var row = new List<TrackObject>();
                 peeked.Enqueue((nextRow, row));
                 double length = Row(nextRow, row);
-                double gap = Between(cfg.RowGapMin, cfg.RowGapMax) * Math.Sqrt(cfg.CruiseAt(nextRow) / cfg.BaseSpeed) / (1 + crowding * nextRow);
+                double gap = Between(cfg.RowGapMin, cfg.RowGapMax) * Math.Sqrt(cfg.CruiseAt(nextRow) / cfg.BaseSpeed) / (1 + crowding * Math.Min(nextRow, crowdedAt));
                 nextRow += Math.Max(gap, length);
             }
         }
