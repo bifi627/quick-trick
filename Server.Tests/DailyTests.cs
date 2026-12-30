@@ -181,6 +181,29 @@ public partial class ServerTests
         (await Daily(client)).Total.Should().Be(3);
     }
 
+    [Test]
+    public async Task A_trick_jam_that_ended_at_the_third_mark_gets_all_three_medals()
+    {
+        var jam = TrickJam.Make(7)!;
+        var setup = jam.CreateSetup();
+        var config = setup.CreateConfig();
+        var bot = TrickJam.Ride(7);
+        var recorder = new RunRecorder(new Simulation(config, setup.CreateTrack(config), jam.CreateRules()), setup);
+        for (int i = 0, next = 0; recorder.Replay.EndHash == 0; i++)
+        {
+            for (; next < bot.Inputs.Count && bot.Inputs[next].Step == i; next++) recorder.QueueTrick((Trick)bot.Inputs[next].Kind);
+            recorder.Step(bot.Steering[i] * Replay.SteerUnit);
+        }
+        recorder.Replay.Steering.Count.Should().BeLessThan(bot.Steering.Count, "the bot goes on after the third mark");
+        await RemoveDays();
+        await SetDay(Today, jam.Id, jam.Seed, [.. jam.Marks]);
+        var client = Client(Token("jammer"));
+
+        (await Hunted(client, recorder.Replay, Today)).Should().Be(3);
+
+        (await Daily(client)).Should().BeEquivalentTo(new { ChallengeId = "trick-jam", Medals = 3, Total = 3 });
+    }
+
     [TestCase("other seed", "The run is not of that day's challenge.")]
     [TestCase("other challenge", "The run is not of that day's challenge.")]
     [TestCase("day nobody was given", "The run is not of that day's challenge.")]
@@ -264,8 +287,10 @@ public partial class ServerTests
     });
 
     /// <summary>As Dennis would, by hand.</summary>
-    private Task<int> SetDay(DateOnly day, uint seed, params int[] marks) => WithDb(db => db.Database.ExecuteSqlAsync(
-        $"""INSERT INTO "Days" ("Date", "ChallengeId", "Seed", "Marks") VALUES ({day}, 'coin-hunt', {(long)seed}, {marks})"""));
+    private Task<int> SetDay(DateOnly day, uint seed, params int[] marks) => SetDay(day, DailyChallenge.CoinHunt, seed, marks);
+
+    private Task<int> SetDay(DateOnly day, string kind, uint seed, params int[] marks) => WithDb(db => db.Database.ExecuteSqlAsync(
+        $"""INSERT INTO "Days" ("Date", "ChallengeId", "Seed", "Marks") VALUES ({day}, {kind}, {(long)seed}, {marks})"""));
 
     /// <summary>The bot's ride, one that lets go of the board near the end and gets two medals, and one that lets go earlier and dies with coins enough for one.</summary>
     private static (Replay, Replay, Replay) FindHunts()

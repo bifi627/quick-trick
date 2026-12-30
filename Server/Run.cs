@@ -98,7 +98,7 @@ public static class RunEndpoints
                 }
                 else if (setup.Mode != (ticket?.Mode ?? RunSetup.Endless) || setup.ChallengeId != (ticket?.ChallengeId ?? "")) return Refuse("The run is of another mode.");
 
-                (end, record) = replay.Play();
+                (end, record) = replay.Play(day?.Challenge.CreateRules());
             }
             finally { slots.Release(); }
 

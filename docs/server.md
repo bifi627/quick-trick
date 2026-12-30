@@ -13,7 +13,7 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 | `POST /v1/tickets` with `{"board":"endless"}` or `"test"` | yes | `{"ticketId":"...","board":"endless","mode":"endless","challengeId":"","seed":123,"rulesVersion":2}` |
 | `PUT /v1/runs/<run id>` with `{"board":"...","version":"...","platform":"...","replay":"<base64>"}` | yes | `{"score":4711,"ranked":true}`: the server's score. A daily run also sends `"day":"2026-12-30"`, and `"playedOn":"2026-12-31"` (a UTC date too) if that is not the same day, and gets `"medals":2`, what this run has won |
 | `GET /v1/boards/endless` or `/test` | yes | `{"me":{"place":62,"run":"<run id>"},"rows":[{"place":1,"name":"Dennis","tag":1000,"score":4711}, ...]}`; `me` is null without a ranked run |
-| `GET /v1/daily` | yes | `{"day":"2026-12-30","challengeId":"coin-hunt","seed":123,"marks":[50,80,100],"rulesVersion":2,"best":57,"medals":1,"total":37,"streak":4,"earlier":[{"day":"2026-12-28","challengeId":"coin-hunt","seed":456,"marks":[60,100,130],"best":null,"medals":0}, ...]}`: today's challenge, the player's best result and medals of today, their medals of all days, the streak, and the days of this week before today. `best` is null until a run has reached the finish line |
+| `GET /v1/daily` | yes | `{"day":"2026-12-30","challengeId":"coin-hunt","seed":123,"marks":[50,80,100],"rulesVersion":2,"best":57,"medals":1,"total":37,"streak":4,"earlier":[{"day":"2026-12-28","challengeId":"coin-hunt","seed":456,"marks":[60,100,130],"best":null,"medals":0}, ...]}`: today's challenge, the player's best result and medals of today, their medals of all days, the streak, and the days of this week before today. `best` is null until a run has ended without a game over |
 
 **Players.** The app signs in with Firebase Authentication, anonymously and only once there is progress to keep, and sends the ID token as `Authorization: Bearer`. The server checks signature, issuer, audience and expiry with ASP.NET's JWT bearer handling, which fetches Google's keys itself, and answers 401 otherwise. It keeps one row per Firebase uid. A new player has a generated name, so declining the name prompt needs no request. The tag shown after a name ("Dennis #1000") is the row's id: unique, never changes, starts at 1000. Names are not unique; their rules (2 to 16 letters, digits, spaces and `- _ .`) are in `PlayerName`. There is no word filter for now (decided on 23 December 2026: a simple word list refuses harmless names and is easy to get around). Endpoints for the app go into the `/v1` group in `Program.cs`, which demands a token, and get the player with `db.PlayerFor(user)`.
 
@@ -38,21 +38,31 @@ If the end hash in the file differs from the server's, the run counts all the sa
 
 **Daily challenge** (#114, `Daily.cs`). One challenge a day, the same for every player, from 00:00 to 24:00 UTC. The rules of such a run are in `docs/design/rules-spec.md`, "Daily runs".
 
-- **The table `Days`** has one row per date: kind of challenge, seed, marks. The first request of a day writes it, from a random seed that `CoinHunt.cs` accepts, and also the earlier days of the week that nobody asked for. Nothing changes a row afterwards, and Dennis can write one in advance ("Replacing a daily challenge" below).
+- **The table `Days`** has one row per date: kind of challenge, seed, marks. The first request of a day writes it, from a random seed that `CoinHunt.cs` or `TrickJam.cs` accepts, and also the earlier days of the week that nobody asked for. The kinds take turns by date (`Kinds` in `Daily.cs`), so none comes two days in a row, unless Dennis writes such a day. For now only Coin Hunt is in that list: Trick Jam joins once the published app can play it, because older ones could only tell the player to update. Nothing changes a row afterwards, and Dennis can write one in advance ("Replacing a daily challenge" below).
 - **Runs** go through the same upload as others, with the day whose challenge they played. There is no ticket: everybody knows the track. Such a run is refused (422) if its seed or kind is not that day's, if it was not played in the same week (Monday to Sunday) on that day or later, or if it arrives before its challenge's day begins or more than 24 hours after the end of the day it was played on. It is stored like any other, never ranked, with its day, its result (`Goal`, null after a game over), its medals, and `Late` if it was played on a later day. `Board` says only which kind of build sent it.
 - **Both days are what the app says**, the challenge's and the one the run was played on. A wrong claim can only help the streak, which is only shown, and win medals on last week's challenges until Monday 24:00 UTC. A `playedOn` in the future counts as today, because a phone's clock can be ahead. An app that sends no `playedOn` offers only today's challenge, so there it is the same day.
 - **The streak** is the number of days in a row with a medal won on the day itself, up to today, or up to yesterday while today has none. Late medals count only for the total. An offline run that arrives after midnight can close a gap afterwards.
 - **Medals** are counted when asked for: the best run of each day, added up. So only runs the server has checked count, and they belong to the player who sent them.
 - **New rules in the middle of a day** leave the row as it is, but the same seed can then make another track, for which the marks were not tested. That lasts until the end of the week, because the earlier days can still be played.
 
-How a Coin Hunt is made from a seed (`CoinHunt.cs`):
+How a Coin Hunt is made from a seed (`CoinHunt.cs`; the bot is in `DailyBot.cs`):
 
 - **A bot has reached every mark.** It plans the way with the most coins over the whole track, ramps and rails included, rides it in the real rules, and its replay is checked like a player's. The marks are 45, 75 and 100 % of what it collected, to the nearest ten and never more than it had.
 - **The bot is no superhuman and no expert.** It steers at most 1.5 slope half-widths a second (2.5 to get back to its plan), which is a guess until #116 measures people; in the first replay of a daily run the player was below that 95 % of the time on the snow. It does no tricks and plans ramps only in the middle, for full air. On the first day's track it gets 111 coins (81 before it learned ramps and rails). Dennis got 93, 101 and 112 there in his first four tries, one of them without reaching the finish.
 - **`Make` returns null for a bad track**: fewer than 80 coins for the bot, or a heart lost. Then the next seed is tried.
 - **Measured** on 30 December 2026 on seeds 1 to 300: 4 refused, two of the 300 with a lost heart. The bot collected 75 to 176 coins (median 126) and 69 to 95 % of those on the track (median 81 %). The most common marks are 60 / 100 / 130 and 50 / 80 / 100. The test `On_many_tracks_the_bot_reaches_the_third_mark_with_all_hearts_left` prints these numbers for the current rules.
 - **The third mark is all the bot got** with its three hearts left. A player may spend hearts, on mistakes or on a coin that costs one: that made the 112 fun (30 December 2026). "All coins on the track" is no mark, because on almost no track can they all be collected.
-- The shares and the 80 are placeholders until the challenge has been played on the phone.
+- **Played on the phone** (30 December 2026): two medals after a few tries each day, the third would take a few more. So the shares stay.
+
+How a Trick Jam is made (`TrickJam.cs`, decided on 30 December 2026):
+
+- **The same bot, but it plans for points**: ramps and rails count, coins do not. In every jump it does the tricks that pay most in that air, with 0.08 seconds to spare. It never bails, so nobody comes near it.
+- **The marks are 10, 25 and 50 %** of its points, to the nearest thousand (chosen by Dennis on 30 December 2026).
+  - *The first* comes from the players: of 148 endless runs of 26 players, 45 lasted 60 seconds. Cut off there, they had 13 % of what the bot gets on the same track in the middle, 21 % in the best quarter and 33 % at most.
+  - *The upper two* come from playing it: with 10, 20 and 35 % Dennis, the most experienced player, got 2, 2 and 3 medals on his first tries. With 10, 30 and 60 % he got 1, 2 and 2: 27 % of the bot with a bail and a crash, 50 and 47 % without. The same tricks in the best order would have been 58 and 53 %. His way: safe tricks to raise the multiplier quickly, then the valuable ones.
+  - *What a share takes*, from the same bot riding less well: one trick in every jump but none in every fourth gives 30 %, one trick in every jump 41 %, at most two tricks in every jump 60 %.
+- **Measured** on seeds 1 to 200: 13 refused, because the bot lost a heart. It got 88,000 to 170,000 points (median 130,000), so usual marks are 13,000 / 33,000 / 65,000. The test `On_many_tracks_the_bot_passes_the_third_mark_with_all_hearts_left` prints these numbers for the current rules.
+- **The third mark ends the run.** It is not in the replay, so the server plays the run again with the rules of its day (`DailyChallenge.CreateRules`), and `tools/check-replay.cs` needs it as `--third`.
 
 **Limits** (`RunLimits`): 256 KB per request, 30 minutes of run length, 2 replays at the same time, 24 hours per ticket, 300 requests per player and hour for each of tickets, uploads, boards and the daily challenge. A variable of the service overrides one, for example `Runs__ParallelReplays=4`.
 
@@ -81,13 +91,13 @@ How a Coin Hunt is made from a seed (`CoinHunt.cs`):
 
 ## Replacing a daily challenge
 
-Only a day that has not begun: players may have won medals on today's. Pick a seed and let the tool make the marks; it refuses a seed that makes no good Coin Hunt:
+Only a day that has not begun: players may have won medals on today's. Pick a kind and a seed and let the tool make the marks; it refuses a seed that makes no good challenge:
 
 ```
-dotnet run tools/coin-hunt.cs -- 2027-01-06 7
+dotnet run tools/daily.cs -- 2027-01-06 coin-hunt 7
 ```
 
-It prints an `INSERT` statement. Run it in the database (how to connect: "Removing a name, a score or a player"). `INSERT 0 1` means that it is done, `INSERT 0 0` that the day has begun and nothing was changed. Other marks can be typed into the statement, but then no bot has reached them; the database accepts only three, each higher than the one before. Leave the rest as it is: a wrong `ChallengeId` is not noticed until every run of that day fails. A challenge written long in advance has to be made again when `RulesVersion` rises.
+It prints an `INSERT` statement. Run it in the database (how to connect: "Removing a name, a score or a player"). `INSERT 0 1` means that it is done, `INSERT 0 0` that the day has begun and nothing was changed. Other marks can be typed into the statement, but then no bot has reached them; the database accepts only three, each higher than the one before. Leave the rest as it is: a wrong `ChallengeId` is not noticed until every run of that day fails. A `trick-jam` can only be played with an app that knows it. A challenge written long in advance has to be made again when `RulesVersion` rises.
 
 ## How a deploy works
 
