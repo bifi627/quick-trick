@@ -1,12 +1,14 @@
+using System.Collections.Generic;
+using System.Linq;
 using Game.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// The pages before a run: the landing page with the game modes, the page of endless with its play button and Ranked or Practice, and the Quests page
-/// with every quest and its challenges. The very first start of the app goes into the tutorial instead, and until that is finished, a
-/// warning stands before the page of endless.
+/// The pages before a run: the landing page with the game modes, the page of endless with its play button and Ranked or Practice, the one of the daily
+/// challenge with its marks and medals, and the Quests page with every quest and its challenges. The very first start of the app goes into the
+/// tutorial instead, and until that is finished, a warning stands before the pages of endless and of the daily challenge.
 /// Also shows the icons top right, which the end screen shares, and answers Android's back gesture.
 /// </summary>
 [RequireComponent(typeof(UIDocument), typeof(NamePrompt), typeof(SettingsPanel))]
@@ -17,13 +19,14 @@ public sealed class MenuPages : MonoBehaviour
     [SerializeField] private GameRunner runner;
     [SerializeField] private RiderView rider;
 
-    private enum Page { Landing, Warning, Endless, Quests }
+    private enum Page { Landing, Warning, Endless, Daily, Quests }
 
-    private VisualElement root, hud, landing, warning, mode, questPage, questList, corner, board;
-    private Button endless, quests, modeBack, questsBack, warningBack, warningPlay, warningSkip, play, ranked, practice, home;
-    private Label note, questsNote;
+    private VisualElement root, hud, landing, warning, mode, dailyPage, questPage, questList, corner, board;
+    private Button endless, daily, quests, modeBack, dailyBack, dailyPlay, questsBack, warningBack, warningPlay, warningSkip, play, ranked, practice, home;
+    private Label note, questsNote, dailyNote, dailyName, dailyBest, dailyTotal, dailyNotice;
+    private List<VisualElement> cardMedals, marks; // three each, lowest first
     private Button sure; // the skip button that was tapped once
-    private Page page;
+    private Page page, warned = Page.Endless; // warned: the one that the warning stands before
     private int received; // QuestSave.Received, as the page shows it
 
     private void OnEnable()
@@ -33,12 +36,23 @@ public sealed class MenuPages : MonoBehaviour
         landing = root.Q("landing");
         warning = root.Q("warning");
         mode = root.Q("mode");
+        dailyPage = root.Q("daily-page");
         questPage = root.Q("quests-page");
         corner = root.Q("corner");
         board = root.Q("board-open"); // BoardScreen opens the list
         note = root.Q<Label>("kind-note");
         endless = root.Q<Button>("endless");
         quests = root.Q<Button>("quests");
+        daily = root.Q<Button>("daily");
+        dailyBack = root.Q<Button>("daily-back");
+        dailyPlay = root.Q<Button>("daily-play");
+        dailyNote = root.Q<Label>("daily-note");
+        dailyName = root.Q<Label>("daily-name");
+        dailyBest = root.Q<Label>("daily-best");
+        dailyTotal = root.Q<Label>("daily-total");
+        dailyNotice = root.Q<Label>("daily-notice");
+        cardMedals = daily.Query(className: "medal").ToList();
+        marks = root.Q("daily-marks").Children().ToList();
         modeBack = root.Q<Button>("mode-back");
         questsBack = root.Q<Button>("quests-back");
         questsNote = root.Q<Label>("quests-note");
@@ -50,6 +64,9 @@ public sealed class MenuPages : MonoBehaviour
         practice = root.Q<Button>("practice");
         home = root.Q<Button>("home");
         endless.clicked += OpenEndless;
+        daily.clicked += OpenDaily;
+        dailyBack.clicked += OpenLanding;
+        dailyPlay.clicked += runner.StartDaily;
         quests.clicked += OpenQuests;
         modeBack.clicked += OpenLanding;
         questsBack.clicked += OpenLanding;
@@ -72,6 +89,9 @@ public sealed class MenuPages : MonoBehaviour
     private void OnDisable()
     {
         endless.clicked -= OpenEndless;
+        daily.clicked -= OpenDaily;
+        dailyBack.clicked -= OpenLanding;
+        dailyPlay.clicked -= runner.StartDaily;
         quests.clicked -= OpenQuests;
         modeBack.clicked -= OpenLanding;
         questsBack.clicked -= OpenLanding;
@@ -94,11 +114,12 @@ public sealed class MenuPages : MonoBehaviour
     {
         bool waiting = runner.Waiting;
         bool over = runner.Sim.State == RiderState.Over;
-        if (waiting && received != QuestSave.Received) Open(page == Page.Warning && EndlessOpen ? Page.Endless : page);
+        if (waiting && received != QuestSave.Received) Open(page == Page.Warning && EndlessOpen ? warned : page);
         hud.EnableInClassList("hide", waiting || over);
         landing.EnableInClassList("show", waiting && page == Page.Landing);
         warning.EnableInClassList("show", waiting && page == Page.Warning);
         mode.EnableInClassList("show", waiting && page == Page.Endless);
+        dailyPage.EnableInClassList("show", waiting && page == Page.Daily);
         questPage.EnableInClassList("show", waiting && page == Page.Quests);
         rider.FacesCamera = waiting && page == Page.Landing;
         var login = GetComponent<LoginScreen>();
@@ -107,7 +128,7 @@ public sealed class MenuPages : MonoBehaviour
         root.EnableInClassList("covered", asked || login.OfferShown || GetComponent<SettingsPanel>().Shown || GetComponent<BoardScreen>().Shown);
         corner.EnableInClassList("show", waiting || over);
         corner.SetEnabled(waiting || runner.CanRestart); // a late steering tap must not open anything
-        board.EnableInClassList("hide", waiting ? page != Page.Endless : runner.Challenge != null); // only endless has one
+        board.EnableInClassList("hide", waiting ? page != Page.Endless : !runner.IsEndless); // only endless has one
 
         // Locked on Practice while no ranked run is possible. The choice is kept, so it goes back to Ranked by itself.
         bool canRank = runner.CanRank;
@@ -116,12 +137,42 @@ public sealed class MenuPages : MonoBehaviour
         practice.EnableInClassList("chosen", !runner.NextIsRanked);
         note.Say(canRank ? null : runner.NextRunNotice);
         note.EnableInClassList("hide", note.text == "");
+        if (waiting) ShowDaily();
     }
 
-    /// <summary>Leaves the run: an endless one for its page, a challenge for the Quests page, or for the landing page if it was not started there.</summary>
+    /// <summary>Today's challenge on its card and its page. Asked every frame: the server's answer can come at any time, and so can the next day.</summary>
+    private void ShowDaily()
+    {
+        Daily today = Leaderboard.Current.Daily;
+        string kind = today?.Challenge == null ? null : "daily-" + today.challengeId, notice = Leaderboard.Current.DailyNotice;
+        dailyNote.Say(kind ?? (today == null ? "daily-note" : notice));
+        dailyName.Say(kind);
+        dailyName.EnableInClassList("hide", kind == null);
+        for (int i = 0; i < marks.Count; i++)
+        {
+            cardMedals[i].EnableInClassList("hide", kind == null);
+            marks[i].EnableInClassList("hide", kind == null);
+            if (kind == null) continue;
+            foreach (VisualElement medal in new[] { cardMedals[i], marks[i].Q(className: "medal") })
+            {
+                medal.EnableInClassList("won", today.Has(i));
+                medal.EnableInClassList("waits", today.Waits(i));
+            }
+            marks[i].Q<Label>().text = today.marks[i].ToString();
+        }
+        dailyBest.Say(kind == null || today.Best == 0 ? null : "daily-best", today?.Best ?? 0);
+        dailyBest.EnableInClassList("hide", dailyBest.text == "");
+        dailyTotal.text = today?.total.ToString();
+        dailyTotal.parent.EnableInClassList("hide", today == null);
+        dailyNotice.Say(notice);
+        dailyNotice.EnableInClassList("hide", notice == null);
+        dailyPlay.SetEnabled(kind != null);
+    }
+
+    /// <summary>Leaves the run for the page it was started on. A first start of the app began in the tutorial: that leads to the landing page.</summary>
     public void Home()
     {
-        if (runner.Challenge == null) OpenEndless();
+        if (runner.IsEndless) OpenEndless();
         else Open(page);
         runner.ShowWaiting();
     }
@@ -145,7 +196,20 @@ public sealed class MenuPages : MonoBehaviour
 
     private void OpenLanding() => Open(Page.Landing);
 
-    private void OpenEndless() => Open(EndlessOpen ? Page.Endless : Page.Warning);
+    private void OpenEndless() => OpenMode(Page.Endless);
+
+    private void OpenDaily()
+    {
+        _ = Leaderboard.Current.Sync(); // if today's is not loaded yet
+        OpenMode(Page.Daily);
+    }
+
+    /// <summary>Endless and the daily challenge open together, with the tutorial.</summary>
+    private void OpenMode(Page mode)
+    {
+        warned = mode;
+        Open(EndlessOpen ? mode : Page.Warning);
+    }
 
     private void OpenQuests() => Open(Page.Quests);
 
@@ -185,7 +249,7 @@ public sealed class MenuPages : MonoBehaviour
     {
         if (!Sure(warningSkip)) return;
         QuestSave.Skip(Quests.Tutorial);
-        OpenEndless();
+        OpenMode(warned);
     }
 
     /// <summary>False for the first tap, which only asks.</summary>

@@ -156,6 +156,13 @@ MonoBehaviour:
   - rid: 8028862180566499343
   - rid: 8028862180566499344
   - rid: 8028862180566499345
+  - rid: 8028862194527502348
+  - rid: 8028862194527502349
+  - rid: 8028862194527502350
+  - rid: 8028862194527502351
+  - rid: 8028862194527502352
+  - rid: 8028862194527502353
+  - rid: 8028862194527502363
   references:
     version: 2
     RefIds:
@@ -193,7 +200,7 @@ MonoBehaviour:
         m_KeyId: 1928065027
         m_Metadata:
           m_Items: []
-        m_Value: "Das Tutorial zeigt dir, wie du f\xE4hrst. Es dauert etwa drei Minuten. Endlos \xF6ffnet sich, sobald du es abschlie\xDFt oder \xFCberspringst."
+        m_Value: "Das Tutorial zeigt dir, wie du f\xE4hrst. Es dauert etwa drei Minuten. Endlos und die Tages-Challenge \xF6ffnen sich, sobald du es abschlie\xDFt oder \xFCberspringst."
     - rid: 8028862082195915056
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -1138,3 +1145,52 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: "Alles ist gel\xF6scht. Dieses Ger\xE4t f\xE4ngt neu an."
+    - rid: 8028862194527502348
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797001518510080
+        m_Metadata:
+          m_Items: []
+        m_Value: TAGES-CHALLENGE
+    - rid: 8028862194527502349
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797001522704384
+        m_Metadata:
+          m_Items: []
+        m_Value: "M\xFCnzjagd"
+    - rid: 8028862194527502350
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797001522704385
+        m_Metadata:
+          m_Items: []
+        m_Value: 'Dein Bestwert: {0}'
+    - rid: 8028862194527502351
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797001522704386
+        m_Metadata:
+          m_Items: []
+        m_Value: "L\xE4dt mit einer Verbindung"
+    - rid: 8028862194527502352
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797001522704387
+        m_Metadata:
+          m_Items: []
+        m_Value: "Update n\xF6tig zum Spielen"
+    - rid: 8028862194527502353
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797001522704388
+        m_Metadata:
+          m_Items: []
+        m_Value: Deine neuen Medaillen kommen mit der Verbindung
+    - rid: 8028862194527502363
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 1797465890877440
+        m_Metadata:
+          m_Items: []
+        m_Value: "T\xE4glich neu, drei Medaillen"

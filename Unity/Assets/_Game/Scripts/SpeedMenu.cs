@@ -84,7 +84,7 @@ public sealed class SpeedMenu : MonoBehaviour
 
     private void Show(bool shown)
     {
-        if (!shown && runner.StartMetres != startBefore && runner.Challenge == null) // a challenge has its own speed and goes on
+        if (!shown && runner.StartMetres != startBefore && runner.IsEndless) // a challenge has its own speed and goes on
         {
             StartRun(); // which closes the menu
             return;

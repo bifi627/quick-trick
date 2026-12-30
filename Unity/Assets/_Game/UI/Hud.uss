@@ -109,6 +109,8 @@ Button:disabled .pic { opacity: 0.5; }
 .card.go Label { color: white; text-shadow: 0 4px 0 rgba(90, 30, 0, 0.6); }
 .card .card-title { height: 118px; font-size: 92px; }
 .card .next-run { height: 60px; font-size: 40px; }
+#daily .card-title { font-size: 76px; }
+#daily .medal { margin: 0 0 0 8px; }
 .buttons { flex-direction: row; flex-shrink: 0; width: 858px; }
 .buttons Button { flex-grow: 1; flex-basis: 0; font-size: 38px; padding-left: 16px; padding-right: 16px; }
 
@@ -196,6 +198,7 @@ Button.i-check .pic, Button.i-done .pic { -unity-background-image-tint-color: rg
 #endless-open, #endless-name, #quest-done.opens-endless #quest-medal { display: none; }
 #quest-done.opens-endless #endless-open, #quest-done.opens-endless #endless-name { display: flex; }
 #over.challenge #final-score, #over.challenge #gap, #over.challenge #place, #over.challenge .rank, #over.challenge #stats, #over.challenge #next, #over.challenge #share { display: none; }
+#over.daily #gap, #over.daily #place, #over.daily .rank, #over.daily #next, #over.daily #share { display: none; }
 #over .wall #stats { flex-shrink: 1; overflow: hidden; } /* on a short screen the last rows are cut off */
 .row { flex-shrink: 0; flex-direction: row; justify-content: space-between; padding: 4px 8px; border-bottom-width: 3px; border-bottom-color: rgb(213, 223, 238); }
 .row Label { font-size: 34px; }
@@ -222,6 +225,25 @@ Button.i-check .pic, Button.i-done .pic { -unity-background-image-tint-color: rg
 #warning-text { width: 840px; margin-bottom: 32px; padding: 0; font-size: 46px; white-space: normal; }
 #warning .wall Button { width: 840px; }
 #warning-play { font-size: 56px; }
+
+/* A medal that is not won is dark, one that the server has not confirmed yet pale. */
+.medal { -unity-background-image-tint-color: rgb(70, 100, 140); }
+.medal.waits { -unity-background-image-tint-color: rgb(188, 217, 255); }
+.medal.won { -unity-background-image-tint-color: rgb(255, 210, 70); }
+Button .medal { -unity-background-image-tint-color: rgb(190, 202, 220); }
+Button .medal.waits { -unity-background-image-tint-color: rgb(90, 130, 185); }
+Button .medal.won { -unity-background-image-tint-color: rgb(230, 130, 20); }
+#daily-page .page-title { font-size: 92px; }
+#daily-page .wall { margin-bottom: 12px; }
+#daily-page .wall Label { margin: 0; padding: 0; }
+#daily-total { font-size: 56px; }
+#daily-name { font-size: 84px; }
+#daily-marks { flex-direction: row; margin: 24px 0; }
+.daily-mark { width: 270px; align-items: center; }
+.daily-mark > .medal { width: 130px; height: 130px; margin: 0 0 12px 0; }
+#daily-marks Label { font-size: 60px; }
+#daily-best { font-size: 46px; }
+#daily-play { width: 876px; }
 
 .back { position: absolute; top: 100px; left: 27px; }
 #corner { display: none; position: absolute; top: 100px; right: 27px; flex-direction: row; }

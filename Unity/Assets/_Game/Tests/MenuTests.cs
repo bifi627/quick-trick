@@ -19,7 +19,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 public sealed class MenuTests
 {
     private bool online;
-    private int tickets;
+    private int tickets, wonToday; // wonToday: medals, once a daily run was uploaded
     private string uploaded; // the body of the last upload
     private int soundBefore, vibrationBefore;
     private Keyboard keyboard;
@@ -36,7 +36,7 @@ public sealed class MenuTests
     public void SetUp()
     {
         online = true;
-        tickets = 0;
+        tickets = wonToday = 0;
         uploaded = null;
         soundBefore = PlayerPrefs.GetInt("sound", 1);
         vibrationBefore = PlayerPrefs.GetInt("vibration", 1);
@@ -86,7 +86,11 @@ public sealed class MenuTests
         {
             uploaded = body;
             answer = "{\"score\":1,\"ranked\":false}";
+            if (body.Contains("\"day\"")) wonToday = 2;
         }
+        else if (url.EndsWith("/v1/daily")) // seed 54: Ride gets to the finish with 93 coins
+            answer = $"{{\"day\":\"{System.DateTime.UtcNow:yyyy-MM-dd}\",\"challengeId\":\"coin-hunt\",\"seed\":54,\"marks\":[40,70,100],\"rulesVersion\":{GameConfig.RulesVersion},"
+                + $"\"best\":{(wonToday == 0 ? "null" : "93")},\"medals\":{wonToday},\"total\":{37 + wonToday}}}";
         else if (url.Contains("/v1/boards/"))
             answer = "{\"me\":{\"place\":2,\"run\":\"x\"},\"rows\":[{\"place\":1,\"name\":\"A\",\"tag\":1001,\"score\":900},{\"place\":2,\"name\":\"B\",\"tag\":1002,\"score\":800}]}";
         return Task.FromResult((200L, answer));
@@ -159,8 +163,8 @@ public sealed class MenuTests
         yield return Load();
         foreach (var (buttons, icon) in new[]
         {
-            ("play resume", "Play"), ("retry", "Retry"), ("home", "Home"), ("share", "Share"), ("pause", "Pause"), ("board-open", "Pedestal"),
-            ("settings-open pause-settings", "Cog"), ("settings-close board-close mode-back quests-back warning-back", "Back"),
+            ("play resume daily-play", "Play"), ("retry", "Retry"), ("home", "Home"), ("share", "Share"), ("pause", "Pause"), ("board-open", "Pedestal"),
+            ("settings-open pause-settings", "Cog"), ("settings-close board-close mode-back daily-back quests-back warning-back", "Back"),
         })
             foreach (string button in buttons.Split(' '))
             {
@@ -582,6 +586,77 @@ public sealed class MenuTests
         Assert.That(runner.Challenge?.Id, Is.EqualTo("grab"));
     }
 
+    [UnityTest]
+    public IEnumerator The_daily_challenge_is_loaded_ridden_offline_and_its_medals_come_with_the_connection()
+    {
+        yield return Load();
+        Assert.That(Look("daily"), Is.EqualTo("DAILY CHALLENGE Coin Hunt [Medal] [Medal] [Medal]"));
+        Assert.That(Medals("daily"), Is.EqualTo(", , "));
+        yield return Press("daily");
+        Assert.That((Shown("daily-page"), Shown("landing"), Displayed("board-open")), Is.EqualTo((true, false, false)));
+        Assert.That(Look("daily-page"), Is.EqualTo("DAILY CHALLENGE [Back] [Medal] 37 Coin Hunt [Medal] [Coin] 40 [Medal] [Coin] 70 [Medal] [Coin] 100 [Play]"));
+        yield return Press("daily-back");
+        Assert.That(Shown("landing"));
+        yield return Press("daily");
+        yield return Back();
+        Assert.That(Shown("landing"));
+
+        online = false;
+        yield return Press("daily");
+        yield return Press("daily-play");
+        Assert.That((runner.Daily?.challengeId, runner.Counts, runner.Record.Seed, Displayed("hud")), Is.EqualTo(("coin-hunt", false, 54u, true)));
+        yield return RideToTheEnd();
+        Assert.That(FinishShown());
+        Assert.That((ui.Q<Label>("over-title").text, ui.Q<Label>("final-score").text), Is.EqualTo(("Coin Hunt", "93")));
+        Assert.That(new[] { "gap", "place", "rank", "next", "share", "board-open", "why" }.Where(name => Look(name) != ""), Is.Empty);
+        Assert.That((RunLog.Runs.Count, uploaded), Is.EqualTo((0, (string)null)));
+        yield return Press("retry");
+        Assert.That((runner.Daily?.challengeId, runner.Record.Seed, runner.Sim.Distance < 5), Is.EqualTo(("coin-hunt", 54u, true)), "the same track again");
+        yield return Abort();
+        Assert.That(Shown("daily-page"), "where the run was started");
+        Assert.That(Medals("daily-marks"), Is.EqualTo("waits, waits, "));
+        Assert.That((ui.Q<Label>("daily-total").text, Look("daily-best"), Look("daily-notice")), Is.EqualTo(("37", "Your best: 93", "Your new medals come with the connection")));
+
+        online = true;
+        runner.SyncSeconds = 0f;
+        yield return null;
+        yield return null;
+        Assert.That((Medals("daily-marks"), ui.Q<Label>("daily-total").text, Look("daily-notice")), Is.EqualTo(("won, won, ", "39", "")));
+        Assert.That((Uploaded().Setup.Mode, Uploaded().Setup.Seed), Is.EqualTo((RunSetup.Daily, 54u)));
+        yield return Press("daily-back");
+        Assert.That(Medals("daily"), Is.EqualTo("won, won, "));
+    }
+
+    private string Medals(string name) => string.Join(", ", ui.Q(name).Query(className: "medal").ToList().Select(medal => string.Join(" ", medal.GetClasses().Intersect(new[] { "won", "waits" }))));
+
+    [UnityTest]
+    public IEnumerator Without_todays_challenge_the_page_says_why_and_starts_nothing()
+    {
+        online = false;
+        yield return Load();
+        Assert.That(Look("daily"), Is.EqualTo("DAILY CHALLENGE One track a day, three medals"));
+        yield return Press("daily");
+        Assert.That(Look("daily-page"), Is.EqualTo("DAILY CHALLENGE [Back] Loads with a connection [Play]"));
+        Assert.That(ui.Q("daily-play").enabledSelf, Is.False);
+        online = true;
+        yield return Press("daily-back");
+        yield return Press("daily");
+        Assert.That(ui.Q("daily-play").enabledSelf, "opening the page asks again");
+    }
+
+    [UnityTest]
+    public IEnumerator The_daily_challenge_opens_with_the_tutorial()
+    {
+        NoNetwork.NewPlayer();
+        QuestSave.FirstStart();
+        yield return Load();
+        yield return Press("daily");
+        Assert.That((Shown("warning"), Shown("daily-page")), Is.EqualTo((true, false)));
+        yield return Press("warning-skip");
+        yield return Press("warning-skip");
+        Assert.That((Shown("warning"), Shown("daily-page"), ui.Q("daily-play").enabledSelf), Is.EqualTo((false, true, true)), "not the page of endless");
+    }
+
     /// <summary>Plays the running challenge at once, instead of 20 seconds of virtual touches: to the next coin or ramp, with the tricks the goals ask for.</summary>
     private void Ride(System.Func<bool> until)
     {
@@ -593,7 +668,7 @@ public sealed class MenuTests
             run.Step(((next?.X ?? run.X) - run.X) * 0.06);
             if (run.State != RiderState.Air || run.AirElapsed > 0) continue;
             // The trick that the goals have the least of, if there is one and it fits.
-            var (goal, _) = runner.Challenge.Rules.Goals.Select((goal, i) => (goal, count: run.GoalCounts[i])).OrderBy(g => g.count).First();
+            var (goal, _) = runner.Rules.Goals.Select((goal, i) => (goal, count: run.GoalCounts[i])).OrderBy(g => g.count).First();
             if (goal.Kind == GoalKind.CleanLanding && runner.Config.Def(goal.Trick).Duration <= run.AirTotal) run.QueueTrick(goal.Trick);
             if (goal.Kind is GoalKind.Combo or GoalKind.Multiplier or GoalKind.Points)
             {
@@ -605,7 +680,7 @@ public sealed class MenuTests
 
     private IEnumerator RideToTheEnd()
     {
-        Ride(until: () => runner.Sim.Distance >= runner.Challenge.Rules.FinishAt - 1); // the game itself takes the last step, as it does for a player
+        Ride(until: () => runner.Sim.Distance >= runner.Rules.FinishAt - 1); // the game itself takes the last step, as it does for a player
         while (!runner.CanRestart)
         {
             if (runner.Prompt != null) yield return Steer(0.3f); // the ride went past its place

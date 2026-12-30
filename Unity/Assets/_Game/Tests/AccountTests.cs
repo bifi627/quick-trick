@@ -238,6 +238,8 @@ public sealed class AccountTests
             return (200, "{\"quests\":[" + string.Join(",", quests[account].Select(q => $"\"{q}\"")) + "]}");
         }
         if (url.Contains("/v1/runs/")) return (200, "{\"score\":1,\"ranked\":true}");
+        if (url.EndsWith("/v1/daily")) // the medals are the number of the player
+            return (200, $"{{\"day\":\"2026-01-01\",\"challengeId\":\"coin-hunt\",\"seed\":1,\"marks\":[40,70,100],\"rulesVersion\":{GameConfig.RulesVersion},\"best\":null,\"medals\":0,\"total\":{token.Split('-')[1]}}}");
         if (url.Contains("/v1/boards/")) return (200, "{\"me\":{\"place\":1,\"run\":\"x\"},\"rows\":[{\"place\":1,\"name\":\"A\",\"tag\":1001,\"score\":900}]}");
         if (body != null && body.Contains("\"x\"")) return (400, refusedName);
         string name = body == null ? "Rider-4821" : Regex.Match(body, "\"name\":\"(.*)\"").Groups[1].Value;
@@ -435,6 +437,29 @@ public sealed class AccountTests
         Assert.That(quests[1], Is.EqualTo(new[] { "steer", "-tutorial" }));
         Assert.That(RunLog.Runs.Count, Is.EqualTo(1), "the log stays with the device");
         Assert.That((await Reconnected()).Player.tag, Is.EqualTo(1001), "also after the next start");
+    }
+
+    [Test]
+    public async Task After_taking_a_save_the_daily_challenge_shows_its_medals_and_none_of_this_device()
+    {
+        LogAssert.ignoreFailingMessages = true; // warns about the run
+        await OtherDevice();
+        Account account = WithPlayer();
+        Leaderboard board = Leaderboard.Current = NoNetwork.Runs("test", () => now);
+        await account.Connect();
+        await board.Sync();
+        busy = "/v1/runs/";
+        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), board.Daily.day, 75);
+        await board.Sync();
+        Assert.That((board.Daily.total, board.Daily.Waits(1)), Is.EqualTo((2, true)));
+
+        await account.LogIn(Address, Password);
+        Assert.That(await account.TakeSave(), Is.Null);
+        await board.Sync();
+        Assert.That((board.Daily.total, board.Daily.Waits(0), board.Daily.Best, board.Unsent), Is.EqualTo((1, false, 0, false)));
+
+        Assert.That(await account.SignOut(), Is.Null);
+        Assert.That((board.Daily, new Leaderboard(NoNetwork.RunsFolder, "test", () => now).Daily), Is.EqualTo(((Daily)null, (Daily)null)), "a player who signed out leaves none either");
     }
 
     private async Task<Account> Reconnected()

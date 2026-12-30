@@ -70,6 +70,7 @@ public sealed class TextTests
         string[] keys = Quests.All.Select(quest => "quest-" + quest.Id)
             .Concat(Quests.All.Where(quest => quest.Gates != null).Select(quest => "skip-" + quest.Id))
             .Concat(challenges.Select(challenge => "challenge-" + challenge.Id))
+            .Append("daily-" + DailyChallenge.CoinHunt)
             .Concat(challenges.SelectMany(challenge => challenge.Prompts).Select(prompt => prompt.Text))
             .Concat(challenges.SelectMany(challenge => challenge.Rules.Goals).Select(goal => goal.Sentence(1)?.Key))
             .Concat(Enum.GetNames(typeof(ObjectType)).Where(type => type != "Coin").Append("Bail").Select(end => "ended-" + end.ToLowerInvariant()))
@@ -235,6 +236,22 @@ public sealed class TextTests
         yield return Fits("board");
         yield return Press("board-close");
         QuestSave.Skip(Quests.Tutorial);
+        yield return Press("daily");
+        Object.FindAnyObjectByType<MenuPages>().enabled = false;
+        foreach (string name in new[] { "daily-name", "daily-best", "daily-notice" }) ui.Q(name).RemoveFromClassList("hide");
+        foreach (string card in new[] { "daily", "daily-marks" }) ui.Q(card).Query(className: "hide").ForEach(part => part.RemoveFromClassList("hide"));
+        ui.Q("landing").AddToClassList("show"); // the card too: it lies behind the page
+        ui.Q("daily-marks").Query<Label>().ForEach(label => label.text = "1000");
+        ui.Q<Label>("daily-total").text = "1000";
+        ui.Q<Label>("daily-best").Say("daily-best", 1000);
+        foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("daily-") && key != "daily-best"))
+        {
+            foreach (string name in new[] { "daily-name", "daily-notice", "daily-note" }) ui.Q<Label>(name).Say(key.StartsWith("daily-coin") || name == "daily-notice" || (name == "daily-note" && key != "daily-waiting") ? key : null); // the card shows medals instead
+            foreach (VisualElement medal in ui.Q("daily").Query(className: "medal").ToList()) medal.EnableInClassList("hide", !key.StartsWith("daily-coin"));
+            yield return Fits(key);
+        }
+        Object.FindAnyObjectByType<MenuPages>().enabled = true;
+        yield return Press("daily-back");
         yield return Press("endless");
         yield return Fits("endless");
 

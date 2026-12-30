@@ -80,8 +80,14 @@ public sealed class GameRunner : MonoBehaviour
     public bool InMenu => paused || Waiting;
     /// <summary>The prompt that waits for its input, or null.</summary>
     public Prompt Prompt { get; private set; }
-    /// <summary>What this run plays, or null in an endless run.</summary>
+    /// <summary>The challenge of a quest that this run plays, or null.</summary>
     public Challenge Challenge { get; private set; }
+    /// <summary>The day's challenge that this run plays, or null.</summary>
+    public Daily Daily { get; private set; }
+    /// <summary>Neither a quest run nor a daily one.</summary>
+    public bool IsEndless => Challenge == null && Daily == null;
+    /// <summary>What this run allows and when it ends.</summary>
+    public RunRules Rules { get; private set; }
     /// <summary>The quest that this run finished, for the first time, or null.</summary>
     public Quest FinishedQuest { get; private set; }
     /// <summary>True while no run was started: on the menu pages. The scene shows a run that stands still and never counts.</summary>
@@ -96,7 +102,7 @@ public sealed class GameRunner : MonoBehaviour
     public string NextRunNotice => StartMetres > 0f ? "next-test" : NextIsRanked || !CanRank ? Leaderboard.Current.NextRunNotice : "practice-unranked";
     /// <summary>For trying things out: the next run starts at the speed a normal run has after this many metres. Such a run is not saved.</summary>
     public float StartMetres { get; set; }
-    /// <summary>False for a run that started faster than normal and for a quest run: it is not saved, not uploaded and never the best.</summary>
+    /// <summary>False for a run that started faster than normal, a quest run and a daily one: it is not saved, not on the leaderboard and never the best.</summary>
     public bool Counts { get; private set; }
     /// <summary>The running count of this run. Complete and saved once the run is over.</summary>
     public RunRecord Record { get; private set; }
@@ -176,11 +182,12 @@ public sealed class GameRunner : MonoBehaviour
         EnhancedTouchSupport.Disable();
     }
 
-    /// <summary>Plays again after the end: the same challenge, or an endless run on a new track.</summary>
+    /// <summary>Plays again after the end: the same challenge, today's daily one, or an endless run on a new track.</summary>
     public void Restart()
     {
         if (!CanRestart) return;
         if (Challenge != null) StartChallenge(Challenge.Id);
+        else if (Daily != null) StartDaily();
         else StartRun();
     }
 
@@ -191,6 +198,17 @@ public sealed class GameRunner : MonoBehaviour
         Counts = false;
         Waiting = false;
         Begin(new RunSetup { Mode = RunSetup.Quest, ChallengeId = id }, null);
+    }
+
+    /// <summary>Starts a run of today's challenge. Does nothing if there is none that this version can play.</summary>
+    public void StartDaily()
+    {
+        // The one of the last run if its day is over and the next is not loaded: the server still takes it for a day.
+        if ((Leaderboard.Current.Daily ?? Daily) is not { Challenge: { } challenge } today) return;
+        Counts = false;
+        Waiting = false;
+        Begin(challenge.CreateSetup(), null);
+        Daily = today;
     }
 
     /// <summary>Starts an endless run on a new random track, or on the given one, which is how a test gets a track it knows.</summary>
@@ -228,6 +246,7 @@ public sealed class GameRunner : MonoBehaviour
     private void Begin(RunSetup setup, ITrackSource track, GameConfig config = null, RunRules rules = null)
     {
         Challenge = setup.Mode == RunSetup.Quest ? Quests.Find(setup.ChallengeId) : null;
+        Daily = null;
         Prompt = null;
         promptsShown = 0;
         jumpTricks = runTricks = 0;
@@ -237,7 +256,8 @@ public sealed class GameRunner : MonoBehaviour
         Record = new RunRecord { Seed = setup.Seed, Tricks = setup.Tricks, Version = Application.version };
         BestBefore = RunLog.Best;
         saved = false;
-        Sim = new Simulation(Config, track ?? setup.CreateTrack(Config), rules ?? setup.CreateRules());
+        Rules = rules ?? setup.CreateRules();
+        Sim = new Simulation(Config, track ?? setup.CreateTrack(Config), Rules);
         recorder = new RunRecorder(Sim, setup);
         down.Clear();
         moved.Clear();
@@ -283,6 +303,7 @@ public sealed class GameRunner : MonoBehaviour
             Record.Date = DateTime.UtcNow.ToString("s") + "Z";
             if (Counts) RunLog.Add(Record, replayable ? recorder.Replay : null);
             if (Counts && replayable) Leaderboard.Current.Add(recorder.Replay, Practice);
+            if (Daily != null) Leaderboard.Current.AddDaily(recorder.Replay, Daily.day, Sim.Completed ? Sim.GoalCounts[0] : 0);
             if (Challenge != null && Sim.Completed) FinishedQuest = QuestSave.Complete(Challenge.Id);
         }
         if (Time.unscaledTime >= lastSync + SyncSeconds)

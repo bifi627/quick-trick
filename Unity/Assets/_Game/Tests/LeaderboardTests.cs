@@ -22,6 +22,7 @@ public sealed class LeaderboardTests
     private int tickets, rules;
     private (long, string) answer;   // to an upload
     private Func<string> standings;  // the board as the server has it, null for no answer
+    private Func<string> daily;      // the same for today's challenge
     private Task wait;               // holds the answers to uploads back
     private List<string> asked;      // the bodies of the ticket requests
     private List<(string Id, string Body)> uploads;
@@ -37,7 +38,7 @@ public sealed class LeaderboardTests
         online = true;
         tickets = 0;
         rules = GameConfig.RulesVersion;
-        standings = null;
+        standings = daily = null;
         answer = (200, "{\"score\":1,\"ranked\":true}");
         asked = new List<string>();
         uploads = new List<(string, string)>();
@@ -72,6 +73,7 @@ public sealed class LeaderboardTests
             return answer;
         }
         if (method == "GET" && url.EndsWith("/v1/boards/test")) return standings == null ? (503L, "") : (200L, standings());
+        if (method == "GET" && url.EndsWith("/v1/daily")) return daily == null ? (503L, "") : (200L, daily());
         string player = url.EndsWith("/v1/player/name") ? Regex.Match(body, "\"name\":\"(.*)\"").Groups[1].Value : "Rider-4821";
         return (200L, $"{{\"name\":\"{player}\",\"tag\":1000}}");
     }
@@ -194,6 +196,105 @@ public sealed class LeaderboardTests
         await board.Sync();
         await board.Sync();
         Assert.That((uploads.Count, Waiting), Is.EqualTo((2, 0)));
+    }
+
+    /// <summary>A day's challenge as the server answers it, with the marks 40, 70 and 100.</summary>
+    private static string Day(string day, string best = "null", int medals = 0, int total = 0, int? version = null, string kind = DailyChallenge.CoinHunt) =>
+        $"{{\"day\":\"{day}\",\"challengeId\":\"{kind}\",\"seed\":4000000000,\"marks\":[40,70,100],\"rulesVersion\":{version ?? GameConfig.RulesVersion},"
+        + $"\"best\":{best},\"medals\":{medals},\"total\":{total}}}";
+
+    private Leaderboard Reopened() => new(NoNetwork.RunsFolder, "test", () => now);
+
+    [Test]
+    public async Task Todays_challenge_is_loaded_once_and_played_without_a_connection_until_midnight()
+    {
+        LogAssert.ignoreFailingMessages = true;
+        Assert.That((board.Daily, board.DailyNotice), Is.EqualTo(((Daily)null, "daily-offline")));
+        int asked = 0;
+        daily = () => { asked++; return Day("2026-01-01", "57", 1, 37); };
+        await board.Sync();
+        await board.Sync();
+        Assert.That(asked, Is.EqualTo(1));
+
+        online = false;
+        board = Reopened();
+        Assert.That(board.Daily.Challenge.Marks, Is.EqualTo(new[] { 40, 70, 100 }));
+        Assert.That((board.Daily.Challenge.Seed, board.DailyNotice), Is.EqualTo((4000000000, (string)null)));
+        Assert.That((board.Daily.Best, board.Daily.total, board.Daily.Has(0), board.Daily.Has(1)), Is.EqualTo((57, 37, true, false)));
+
+        now = new DateTime(2026, 1, 1, 23, 59, 59, DateTimeKind.Utc);
+        Assert.That(board.Daily, Is.Not.Null);
+        now += TimeSpan.FromSeconds(1);
+        Assert.That(board.Daily, Is.Null);
+
+        online = true;
+        daily = () => Day("2026-01-02", total: 37);
+        await board.Sync();
+        Assert.That((board.Daily.day, board.Daily.Best, board.Daily.Has(0)), Is.EqualTo(("2026-01-02", 0, false)));
+    }
+
+    [Test]
+    public async Task On_a_phone_with_a_wrong_date_the_servers_day_counts_while_there_is_a_connection()
+    {
+        daily = () => Day("2026-01-02");
+        await board.Sync();
+        Assert.That(board.Daily?.day, Is.EqualTo("2026-01-02"));
+        now += TimeSpan.FromMinutes(2);
+        Assert.That(board.Daily, Is.Null);
+        await board.Sync();
+        Assert.That(board.Daily?.day, Is.EqualTo("2026-01-02"));
+    }
+
+    [Test]
+    public async Task A_challenge_that_this_version_cannot_play_shows_the_medals_and_asks_for_the_update([Values] bool rulesAreNewer)
+    {
+        daily = () => rulesAreNewer ? Day("2026-01-01", total: 37, version: GameConfig.RulesVersion + 1) : Day("2026-01-01", total: 37, kind: "tree-hug");
+        await board.Sync();
+        Assert.That((board.Daily.Challenge, board.Daily.total, board.DailyNotice), Is.EqualTo(((DailyChallenge)null, 37, "daily-outdated")));
+    }
+
+    [Test]
+    public async Task Medals_of_a_run_without_a_connection_wait_until_the_server_has_checked_it([Values] bool refused)
+    {
+        LogAssert.ignoreFailingMessages = true;
+        daily = () => Day("2026-01-01", "45", 1, 10);
+        await board.Sync();
+        online = false;
+        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), "2026-01-01", 75);
+        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), "2026-01-01", 50);
+        await board.Sync();
+        board = Reopened();
+        foreach (bool answered in new[] { false, true })
+        {
+            Assert.That((board.Daily.Has(0), board.Daily.Has(1), board.Daily.Waits(0), board.Daily.Waits(1), board.Daily.Waits(2)), Is.EqualTo((true, false, false, true, false)));
+            Assert.That((board.Daily.Best, board.Daily.total, board.DailyNotice), Is.EqualTo((75, 10, "daily-waiting")), "not in the total yet");
+            // Then the server answers, but takes no runs.
+            online = true;
+            answer = (429, "");
+            if (!answered) await board.Sync();
+        }
+
+        answer = refused ? (422, "{}") : (200, "{\"score\":1,\"ranked\":false,\"medals\":2}");
+        if (!refused) daily = () => Day("2026-01-01", "75", 2, 11);
+        await board.Sync();
+        Assert.That((board.Daily.Best, board.Daily.Has(1), board.Daily.Waits(1), board.Daily.total, board.DailyNotice), Is.EqualTo((refused ? 45 : 75, !refused, false, refused ? 10 : 11, (string)null)));
+        Assert.That(uploads.Select(run => Regex.Match(run.Body, "\"day\":\"(.*?)\"").Groups[1].Value), Is.Not.Empty.And.All.EqualTo("2026-01-01"));
+    }
+
+    [Test]
+    public async Task Only_a_daily_run_names_a_day_and_it_does_not_touch_what_is_told_about_the_last_endless_one()
+    {
+        daily = () => Day("2026-01-01");
+        standings = () => Standings(3, "an earlier run", (2, 900), (3, 800));
+        await board.Sync();
+        board.Add(new Replay(board.NextRun()), practice: true);
+        await board.Sync();
+        string told = board.LastRunNotice;
+        board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), "2026-01-01", 0);
+        await board.Sync();
+        Assert.That(uploads.Select(run => run.Body.Contains("\"day\"")), Is.EqualTo(new[] { false, true }), "the server refuses an empty one");
+        Assert.That((board.LastRunNotice, board.LastRunPlace.Value.Place, board.Daily.Best), Is.EqualTo((told, 3, 0)));
+        Assert.That(Sent(uploads[1].Body).Setup.Mode, Is.EqualTo(RunSetup.Daily));
     }
 
     /// <summary>A board as the server answers it: places with their scores, and the player's own place and run.</summary>
