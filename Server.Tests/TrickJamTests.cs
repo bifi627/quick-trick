@@ -7,8 +7,8 @@ namespace Server.Tests;
 /// <summary>The marks of a Trick Jam (docs/server.md, "Daily challenge"). Needs no Docker.</summary>
 public class TrickJamTests
 {
-    [TestCase(132_000, new[] { 13_000, 40_000, 79_000 })]
-    [TestCase(104_900, new[] { 10_000, 31_000, 63_000 })]
+    [TestCase(132_000, new[] { 13_000, 33_000, 66_000 })]
+    [TestCase(104_900, new[] { 10_000, 26_000, 52_000 })]
     public void Marks_are_round_shares_of_the_bots_points(int points, int[] marks) => TrickJam.Marks(points).Should().Equal(marks);
 
     [Test]

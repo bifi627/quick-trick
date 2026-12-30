@@ -6,7 +6,7 @@ namespace Server;
 public static class TrickJam
 {
     // Percent of the bot's points. It never bails and always finds the best combo that fits, so no player comes near it. Where the numbers come from: docs/server.md.
-    private static readonly int[] Shares = [10, 30, 60];
+    private static readonly int[] Shares = [10, 25, 50];
 
     /// <summary>The bot's run on the track of this seed.</summary>
     public static Replay Ride(uint seed) => DailyBot.Ride(DailyChallenge.TrickJam, seed);
