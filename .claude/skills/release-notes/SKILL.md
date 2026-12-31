@@ -1,7 +1,7 @@
 ---
 name: release-notes
 description: >-
-  Use when Dennis wants to publish the Android draft in Play Console and needs
+  Use when the Owner wants to publish the Android draft in Play Console and needs
   its release notes ("write the release notes since 0.1.52", "Versionshinweise",
   "what's new"). Collects what changed between the published version and the
   draft and writes a text for testers to paste. Text only: changes no files,
@@ -10,7 +10,7 @@ description: >-
 
 `$ARGUMENTS`: the version testers have now, e.g. `0.1.52`. You cannot see it from here:
 the key to Play exists only as a GitHub secret. If neither the arguments nor a screenshot
-in the chat give it, ask Dennis for it (Play Console, Internal testing, Releases: the
+in the chat give it, ask the Owner for it (Play Console, Internal testing, Releases: the
 newest release that is not a draft). Never guess it.
 
 ## 1. Find the two commits
@@ -36,7 +36,7 @@ done
 - No commit for the published version: say so and stop.
 - The draft is the published version: there is nothing to publish; say so and stop.
 - A run above the draft is not `completed` and its upload is "not yet": it may replace the
-  draft and its text. Tell Dennis to wait for it, and offer to write the notes then.
+  draft and its text. Tell the Owner to wait for it, and offer to write the notes then.
 - A run is `completed`, its upload is "not yet" and nothing failed: GitHub did not answer for
   it. Run the script again; an older run is not the draft.
 - A run above the draft where `test`, `check`, `build` or `upload` failed: its changes are
@@ -70,7 +70,7 @@ of one feature are one line. Do not promise a feature of which only a part is in
    </en-US>
    ```
 
-2. What you left out, in one line, so Dennis can object.
+2. What you left out, in one line, so the Owner can object.
 3. Where it goes: Play Console, Internal testing, Releases, Edit on the draft; replace the
    text, Next, publish. Do it right before publishing: the next merge that changes the game
    uploads a new draft, with the commit title as its text again.

@@ -1,6 +1,6 @@
 # Learning guide: how to teach while building
 
-Dennis wants to use this project to learn game development. This file tells any agent working in the repository how to support that.
+The Owner wants to use this project to learn game development. This file tells any agent working in the repository how to support that.
 
 ## His starting point
 

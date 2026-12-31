@@ -41,7 +41,7 @@ The last column of each section says whether it belongs in milestone 1 (**M1**) 
 - Each ramp gets its own airtime, 80% to 120% of its size's base, and is drawn taller the more air it gives. The player reads the ramp's height.
 - Hit quality: `off = |ramp.x - rider.x| / (ramp.half + 0.055)`. Within the centre 25% the jump gets full air ("Perfect"). From there air falls linearly to 60% at the edge. Up to 0.65 is "Good", beyond is "Edge".
 - Speed matters: `air = rampAir * (0.55 + 0.45 * min(1.1, speed / cruise)) * hit`. A rider who just crashed and is slow gets less air.
-- **The ramp has a body** (Dennis, December 2026; the prototype only knows the lip). It is 3 m long and rises to 0.7 m per second of airtime at the lip. The rider gets on at its low front end, rides up and jumps at the lip. Airtime stays the number above, it does not follow from speed and angle: it is the budget the game is balanced around.
+- **The ramp has a body** (the Owner, December 2026; the prototype only knows the lip). It is 3 m long and rises to 0.7 m per second of airtime at the lip. The rider gets on at its low front end, rides up and jumps at the lip. Airtime stays the number above, it does not follow from speed and angle: it is the budget the game is balanced around.
 - **From the side** the board gets onto the ramp where it is at most 0.3 m high. Above that the side is a wall: a crash, and no jump. A protected rider passes through it, also without a jump. Sliding off the side of a ramp ends in the snow, without a jump and without harm. A rider who comes down on a ramp rides it to its lip. A jump with 0.25 s or less left at a ramp's lip has come down on it too: it lands there and the ramp launches the rider again. The tricks of that jump still get the air it had left. With more left, the rider flies over.
 - Large ramps are guarded by a rock on each side (0.32 either way).
 - **The ramp wins.** A rider who is on a ramp and touches a hazard in the step that reaches the lip is launched and does not crash. A rider who only then steers in from the snow is not on the ramp and crashes. The guard rocks overlap a large ramp's edge by a narrow strip (about 0.025), and this rule is what makes that strip an edge-quality jump. Pinned by a test in `Game.Core.Tests`.
@@ -91,7 +91,7 @@ Worked examples (medium ramp, multiplier 1), all confirmed in `reference/golden/
 
 ### What a crash does to the movement
 
-Decided by Dennis in December 2026; the prototype halves the speed and passes through the obstacle. It depends on where the obstacle is hit. `off` is 0 for a head-on hit and 1 for a mere touch at the edge:
+Decided by the Owner in December 2026; the prototype halves the speed and passes through the obstacle. It depends on where the obstacle is hit. `off` is 0 for a head-on hit and 1 for a mere touch at the edge:
 
 - `speed = speed * off² - 4 * (1 - off²)`: a rider keeps the speed that runs along the surface. Head-on they slide back about 1 m and start again from standing.
 - They are pushed to the side they hit on, by up to 0.25 of the slope's half-width (most at `off` = 0.7).
@@ -113,7 +113,7 @@ Decided by Dennis in December 2026; the prototype halves the speed and passes th
 
 ## Rails
 
-Decided by Dennis in December 2026. The rules differ from the prototype where marked.
+Decided by the Owner in December 2026. The rules differ from the prototype where marked.
 
 - **Getting on:** riding over a rail's front end, or landing on it anywhere along its length. The rider locks to the rail and slides to its middle. A little beside the edge still counts (0.088 from the edge, against 0.055 for touching anything else). A stumbling rider does not get on and rides past unharmed.
 - **The side is an obstacle** (prototype: the side catches the rider too). Steering into it on the snow is a crash that pushes the rider off it. Only the moment of touching counts, so one touch costs one heart, and a touch while invulnerable costs none.
@@ -126,13 +126,13 @@ Decided by Dennis in December 2026. The rules differ from the prototype where ma
 
 ## Quest runs
 
-Decided by Dennis in December 2026; the prototype has nothing like it. The words (challenge, goal, map) are in `docs/glossary.md`. In code: `Game.Core/Quest.cs`; a quest run is a `RunSetup` with mode `quest` and the challenge's id.
+Decided by the Owner in December 2026; the prototype has nothing like it. The words (challenge, goal, map) are in `docs/glossary.md`. In code: `Game.Core/Quest.cs`; a quest run is a `RunSetup` with mode `quest` and the challenge's id.
 
 - **Everything above holds** unless the challenge says otherwise. A challenge sets its own numbers (hearts, speed: a teaching map runs at a flat speed) and its own `RunRules`:
   - **Allowed tricks.** Any other trick is locked and refused. `Simulation.Allows` tells a locked trick from a refusal for another reason. This is a rule of the challenge; an endless run always has all tricks.
   - **Heart loss** on or off. When off, a bail or crash happens as always (stumble, lost combo, multiplier back to 1) and only the heart stays.
 - **The end.** A map ends at its finish line, and the goals are judged there. A generated track ends in the step in which the last goal is met. Either way the run can end earlier by game over. All goals must be met in the one run; a game over never completes a challenge, not even in the step or after the step that met the goals.
-- **Prompts** are part of the challenge's data (where, one line, a gesture) but not of the rules: the app takes no steps until the player has made the input, so a prompt changes nothing in the run. A steer prompt comes at its place on the track. A swipe prompt comes in every jump in which the player has not done its trick: a quarter into the first one, and in later ones as late as the trick still fits, which is its duration plus 0.02 s (for a Grab 0.32 s of air left; Dennis, 25 December 2026). Tricks that are already queued in the jump count: the air they still need is not free. Where the trick does not fit there is no prompt, so a small ramp never asks for a Flip. With several swipe prompts the next one takes over once the goal for the trick of the one before is met; the last one stays. In a challenge with a combo goal they are the tricks of one jump instead: the first comes in a jump without a trick, the second in a jump with exactly one, whichever that was, and the first comes only where there is air for both. In a challenge with a multiplier goal each prompt belongs to a multiplier (the first to x1, the second to x2, the third to x3) and comes in a jump without a trick at that multiplier, early the first time and late after that. So after a bail it starts again at the first one. One more prompt asks for a trick that cannot land, to show what a bail does: it comes in a jump too short for that trick, while the multiplier is above x1, a quarter into it and also after a trick of the player's own. A steer prompt comes back whenever the player tries to steer above the steering zone.
+- **Prompts** are part of the challenge's data (where, one line, a gesture) but not of the rules: the app takes no steps until the player has made the input, so a prompt changes nothing in the run. A steer prompt comes at its place on the track. A swipe prompt comes in every jump in which the player has not done its trick: a quarter into the first one, and in later ones as late as the trick still fits, which is its duration plus 0.02 s (for a Grab 0.32 s of air left; the Owner, 25 December 2026). Tricks that are already queued in the jump count: the air they still need is not free. Where the trick does not fit there is no prompt, so a small ramp never asks for a Flip. With several swipe prompts the next one takes over once the goal for the trick of the one before is met; the last one stays. In a challenge with a combo goal they are the tricks of one jump instead: the first comes in a jump without a trick, the second in a jump with exactly one, whichever that was, and the first comes only where there is air for both. In a challenge with a multiplier goal each prompt belongs to a multiplier (the first to x1, the second to x2, the third to x3) and comes in a jump without a trick at that multiplier, early the first time and late after that. So after a bail it starts again at the first one. One more prompt asks for a trick that cannot land, to show what a bail does: it comes in a jump too short for that trick, while the multiplier is above x1, a quarter into it and also after a trick of the player's own. A steer prompt comes back whenever the player tries to steer above the steering zone.
 - **The finish line cuts off whatever is going on.** A combo still open there is not banked, so a map needs room after its last ramp.
 - **Goals** count the run's events:
   - coins picked up;
@@ -162,9 +162,9 @@ The numbers are placeholders.
 
 **Room in `multiplier`.** A Grab in each of the other nine jumps meets both goals after the bail that is asked for, also with one more bail later. Without the multiplier ten Grabs would be worth 1,000 points.
 
-**Guidance in `multiplier`** (Dennis, 25 December 2026: it needed more). Besides the prompts, the word after a landing or a hit also shows what the multiplier became, such as "x2" in green or "x1" in red. Only in this challenge. The player also has to bail once: the third jump is off a ramp as wide as the slope with 0.6 s of air, and the game asks for a Flip there. It gets two thirds of its time at best, so it is always a bail and never sloppy. It costs no heart.
+**Guidance in `multiplier`** (the Owner, 25 December 2026: it needed more). Besides the prompts, the word after a landing or a hit also shows what the multiplier became, such as "x2" in green or "x1" in red. Only in this challenge. The player also has to bail once: the third jump is off a ramp as wide as the slope with 0.6 s of air, and the game asks for a Flip there. It gets two thirds of its time at best, so it is always a bail and never sloppy. It costs no heart.
 
-**10,000 in `real-run`** (Dennis, 25 December 2026; the plan said 3,000). A simulated thumb needs 19 to 30 s for it and has 2 of 3 hearts left; one that does a single Grab per jump needs about a minute. It would be done with 3,000 after 14 s. Bots steer more steadily than people.
+**10,000 in `real-run`** (the Owner, 25 December 2026; the plan said 3,000). A simulated thumb needs 19 to 30 s for it and has 2 of 3 hearts left; one that does a single Grab per jump needs about a minute. It would be done with 3,000 after 14 s. Bots steer more steadily than people.
 
 ### Quest progress
 
@@ -173,14 +173,14 @@ In code: `Game.Core/QuestProgress.cs`.
 - A challenge is **locked**, **open** or **done**. In an open quest exactly one is open, the first that is not done, and those after it are locked and cannot be started. A done one can be played again and stays done.
 - A quest is **open**, **done** when all of its challenges are, or **skipped**. Done and skipped both count as finished, and that opens the next quest; until then the next one is locked.
 - A **tutorial** is a quest that gates a feature of the app (`Quest.Gates`): the feature opens when the tutorial is finished. Only a tutorial can be skipped, and only as a whole while it is open; an ordinary quest or a single challenge cannot. All challenges of a skipped tutorial are open, and once all are done, it is done.
-- **The first tutorial gates endless** (Dennis, 25 December 2026). It is the first quest, `tutorial`, with the challenges `steer`, `obstacles`, `ramp`, `grab`, `spin` and `flip`. Until it is finished the player cannot get to endless (the test menu still starts a run). So nothing locks a trick in an endless run. No quest gives a reward yet.
+- **The first tutorial gates endless** (the Owner, 25 December 2026). It is the first quest, `tutorial`, with the challenges `steer`, `obstacles`, `ramp`, `grab`, `spin` and `flip`. Until it is finished the player cannot get to endless (the test menu still starts a run). So nothing locks a trick in an endless run. No quest gives a reward yet.
 - **The second quest** is `combos`, an ordinary one: it opens when the tutorial is finished, gates nothing and cannot be skipped.
 - **A tutorial stays finished.** If a later version adds challenges to a tutorial that a player has finished, it counts like a skipped one: its feature stays open, the new challenges are open, the count is the real one (such as "4 / 6"), and it is done again once all are.
 - Only the done challenges and the finished or skipped tutorials are saved. The rest follows from them.
 
 ## Daily runs
 
-Decided by Dennis on 28 and 29 December 2026 (#114); the prototype has nothing like it. The words (daily challenge, mark, medal) are in `docs/glossary.md`. In code: `Game.Core/Daily.cs`; a daily run is a `RunSetup` with mode `daily`, the kind of challenge as challenge id and the seed of the day's track.
+Decided by the Owner on 28 and 29 December 2026 (#114); the prototype has nothing like it. The words (daily challenge, mark, medal) are in `docs/glossary.md`. In code: `Game.Core/Daily.cs`; a daily run is a `RunSetup` with mode `daily`, the kind of challenge as challenge id and the seed of the day's track.
 
 - **Everything before "Quest runs" holds**, as in an endless run: the same generated track for the same seed, the same numbers, three hearts, all tricks. A One Heart has its own track and numbers.
 - **Coin Hunt** (`coin-hunt`): collect coins on the first 1,500 m, about a minute. Coins picked up in the air or on a rail count like any other.
@@ -217,13 +217,13 @@ Players found the result repetitive. Later in milestone 1 hand-built chunks join
 
 ## Physics test variant (undecided)
 
-`reference/prototype-physics/index.html` is a copy with three changes: airtime grows with speed (`sqrt(speed / baseSpeed)`, capped at 2.2×); tricks have a rotation and landing is judged by degrees left (within 30° clean, turned 30° or less cancels the trick, within 120° sloppy, otherwise a bail); jump height follows airtime. Dennis found it not clearly different and not worse. Start `Game.Core` from the time-based rules above, which are the tested ones, and structure landing judgment so the degree-based version can be swapped in for comparison.
+`reference/prototype-physics/index.html` is a copy with three changes: airtime grows with speed (`sqrt(speed / baseSpeed)`, capped at 2.2×); tricks have a rotation and landing is judged by degrees left (within 30° clean, turned 30° or less cancels the trick, within 120° sloppy, otherwise a bail); jump height follows airtime. The Owner found it not clearly different and not worse. Start `Game.Core` from the time-based rules above, which are the tested ones, and structure landing judgment so the degree-based version can be swapped in for comparison.
 
 ## Inherited behaviours
 
 Things the rules do because the prototype's code happened to do them, found by reading the step function line by line. None of them was written down before. Each is pinned by a test of the same name in `Game.Core.Tests/InheritedRulesTests.cs` (the first one in `ScriptedRunTests.cs`), so changing one is a visible decision: change the test and this row together.
 
-Status: **decided** means Dennis has confirmed it as a rule. **Undecided** means it is only what the code does today. **Weakness** means it is already listed under known weaknesses.
+Status: **decided** means the Owner has confirmed it as a rule. **Undecided** means it is only what the code does today. **Weakness** means it is already listed under known weaknesses.
 
 | Behaviour | Status | Note |
 | --- | --- | --- |

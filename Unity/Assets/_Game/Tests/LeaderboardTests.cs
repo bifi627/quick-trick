@@ -435,11 +435,11 @@ public sealed class LeaderboardTests
         yield return Press(ui.Q("settings-open"));
         yield return Press(ui.Q("change-name"));
         Assert.That(ui.Q("name-prompt").ClassListContains("show"));
-        ui.Q<TextField>("name-field").value = "Dennis";
+        ui.Q<TextField>("name-field").value = "Rider";
         yield return Press(ui.Q("name-save"));
         Assert.That(ui.Q("name-prompt").ClassListContains("show"), Is.False);
         Assert.That(ui.Q("settings").ClassListContains("show"), "back in the settings");
-        Assert.That(Account.Current.Player.name, Is.EqualTo("Dennis"));
+        Assert.That(Account.Current.Player.name, Is.EqualTo("Rider"));
     }
 
     [UnityTest]

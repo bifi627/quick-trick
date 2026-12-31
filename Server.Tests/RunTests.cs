@@ -79,7 +79,7 @@ public partial class ServerTests
 
         (await Ask()).Should().Be(HttpStatusCode.TooManyRequests);
 
-        async Task<HttpStatusCode> Ask() => (await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(new { name = "Dennis" }) })).StatusCode;
+        async Task<HttpStatusCode> Ask() => (await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(new { name = "Rider" }) })).StatusCode;
     }
 
     [Test]

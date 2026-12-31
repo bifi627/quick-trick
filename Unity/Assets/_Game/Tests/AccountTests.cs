@@ -971,9 +971,9 @@ public sealed class AccountTests
         ui.Q<TextField>("name-field").value = "x";
         yield return Press(ui.Q("name-save"));
         Assert.That(ui.Q<Label>("name-problem").text, Is.EqualTo("Use 2 to 16 characters."));
-        ui.Q<TextField>("name-field").value = "Dennis";
+        ui.Q<TextField>("name-field").value = "Rider";
         yield return Press(ui.Q("name-save"));
-        Assert.That((Shown("name-prompt"), Shown("offer"), ui.Q<Label>("offer-player").text), Is.EqualTo((false, true, "Dennis #1001")));
+        Assert.That((Shown("name-prompt"), Shown("offer"), ui.Q<Label>("offer-player").text), Is.EqualTo((false, true, "Rider #1001")));
 
         yield return Press(ui.Q("offer-close"));
         Assert.That(Shown("offer"), Is.False);

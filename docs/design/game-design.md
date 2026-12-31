@@ -1,6 +1,6 @@
 # Quick Trick: one-page concept
 
-Dec 18, 2026 · @Dennis
+Dec 18, 2026 · Owner
 
 This document has four parts: the core gameplay loop, a comparison with existing games, the status of the prototype, and a brainstorm of future ideas. Parts 1 to 3 describe what exists and has been tried. Part 4 is a collection of directions, not a plan.
 

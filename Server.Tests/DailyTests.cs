@@ -314,7 +314,7 @@ public partial class ServerTests
         return await db.Days.ExecuteDeleteAsync();
     });
 
-    /// <summary>As Dennis would, by hand.</summary>
+    /// <summary>As the Owner would, by hand.</summary>
     private Task<int> SetDay(DateOnly day, uint seed, params int[] marks) => SetDay(day, DailyChallenge.CoinHunt, seed, marks);
 
     private Task<int> SetDay(DateOnly day, string kind, uint seed, params int[] marks) => WithDb(db => db.Database.ExecuteSqlAsync(

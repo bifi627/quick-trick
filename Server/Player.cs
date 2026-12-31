@@ -6,7 +6,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Server;
 
-/// <summary>Somebody who has the app. The id is also the number tag shown after the name ("Dennis #1000"), so no two players look the same.</summary>
+/// <summary>Somebody who has the app. The id is also the number tag shown after the name ("Rider #1000"), so no two players look the same.</summary>
 public sealed class Player
 {
     public int Id { get; init; }
