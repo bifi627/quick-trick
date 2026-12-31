@@ -1,7 +1,7 @@
 ---
 name: design-outfit
 description: >-
-  Use whenever Dennis wants something for the riders to wear or ride designed,
+  Use whenever the Owner wants something for the riders to wear or ride designed,
   changed or recoloured: clothing, clothes, an outfit, a costume, a skin, or a
   single piece (jacket, T-shirt, trousers, shorts, shoes, boots, sneakers,
   sandals, flip-flops, gloves, hat, helmet, hood, mask, goggles, sunglasses,
@@ -23,7 +23,7 @@ Work in your own worktree. Steps 1 to 3 need only Blender, no editor.
 - The repository is public and the game gets sold: borrow a mood, never a design somebody
   would recognise as another brand's. If the wish is one, say so and offer a change.
 - For a new skin show two or three rough versions: main shapes and colours, no details.
-  Ask Dennis which one (`AskUserQuestion`). A single piece or a new colour needs only one.
+  Ask the Owner which one (`AskUserQuestion`). A single piece or a new colour needs only one.
 
 ## 2. Draft
 
@@ -33,7 +33,7 @@ Work in your own worktree. Steps 1 to 3 need only Blender, no editor.
 2. Add it to `pieces()` or `second_pieces()`, and a cell in the same picture in
    `art/paint.py`. A jacket needs 1024, most others 512, small ones 256. The comments there
    say which cells are free: correct them. If none is big enough, a third picture is due.
-3. Add the skin to `art/skins.json`: in `artTest` for one that Dennis should try, in
+3. Add the skin to `art/skins.json`: in `artTest` for one that the Owner should try, in
    `onlyPictures` for the other body and for two or three mixes with pieces of other skins.
 4. `art/build.sh draft PIECE...` (about 20 seconds), then
    `art/build.sh preview "SKIN" "SKIN"...` (about 10). Look at every picture in
@@ -42,7 +42,7 @@ Work in your own worktree. Steps 1 to 3 need only Blender, no editor.
 
 ## 3. Show it
 
-Show Dennis front, back, crouch and the board, and name what you are not sure about. Repeat
+Show the Owner front, back, crouch and the board, and name what you are not sure about. Repeat
 until he likes it. He often marks changes in a picture. Commit only when he says so. If the
 editor is open anyway, do step 4 first and show him the real game: it takes 3 minutes more.
 
@@ -58,7 +58,7 @@ editor is open anyway, do step 4 first and show him the real game: it takes 3 mi
    most of all at the grab, the flip and the fall, and compare with `man`.
 4. `tools/unity.sh test PlaygroundTests`, then on as `CLAUDE.md` says.
 
-Show Dennis the sheets and list every flaw you saw, also the ones you would accept: he
+Show the Owner the sheets and list every flaw you saw, also the ones you would accept: he
 decides which are fine. "Looks right in every pose" is a claim about pictures you enlarged.
 
 ## What went wrong before

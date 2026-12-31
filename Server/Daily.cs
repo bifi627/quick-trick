@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Server;
 
-/// <summary>The daily challenge of one date, from 00:00 to 24:00 UTC. Written once, at the first request of the day or in advance by Dennis (docs/server.md).</summary>
+/// <summary>The daily challenge of one date, from 00:00 to 24:00 UTC. Written once, at the first request of the day or in advance by the Owner (docs/server.md).</summary>
 public sealed class Day
 {
     public required DateOnly Date { get; init; }
@@ -81,7 +81,7 @@ public static class DailyEndpoints
         for (var i = 0; made is null && i < MostTries; i++) made = Make(date, unchecked(seed + (uint)i));
         if (made is null) throw new InvalidOperationException($"No good daily challenge from seed {seed} on.");
 
-        // During a deploy two servers run, and Dennis can write a day by hand: the database keeps the first, and everybody gets that one.
+        // During a deploy two servers run, and the Owner can write a day by hand: the database keeps the first, and everybody gets that one.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO "Days" ("Date", "ChallengeId", "Seed", "Marks") VALUES ({date}, {made.Id}, {(long)made.Seed}, {made.Marks.ToArray()})
             ON CONFLICT ("Date") DO NOTHING

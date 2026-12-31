@@ -4,7 +4,7 @@ namespace Server.Tests;
 
 public class PlayerNameTests
 {
-    [TestCase("Dennis", "Dennis")]
+    [TestCase("Rider", "Rider")]
     [TestCase("  Snow   Fox ", "Snow Fox")]
     [TestCase("Jörg_7", "Jörg_7")]
     [TestCase("Jo\u0308rg", "J\u00F6rg")] // o and a separate umlaut become one letter
@@ -24,7 +24,7 @@ public class PlayerNameTests
     public void A_name_of_the_wrong_length_is_refused(string? input) =>
         Problem(input).Should().BeEquivalentTo(new NameProblem("name-length", 2, 16));
 
-    [TestCase("Dennis #1000")] // would look like a tag
+    [TestCase("Rider #1000")] // would look like a tag
     [TestCase("two\u0000zero")]
     [TestCase("<b>bold</b>")]
     [TestCase("ab\u202Ecd")] // turns the writing direction around

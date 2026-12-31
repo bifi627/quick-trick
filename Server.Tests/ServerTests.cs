@@ -105,7 +105,7 @@ public partial class ServerTests
         };
 
         (await Client(token).PutAsync("/v1/player", null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await Client(token).PutAsJsonAsync("/v1/player/name", new { name = "Dennis" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Client(token).PutAsJsonAsync("/v1/player/name", new { name = "Rider" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await Client(token).PutAsJsonAsync("/v1/player/quests", new { quests = new[] { "steer" } })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await Replace(Client(token), Token("replaced by nobody", anonymous: true))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await Replace(Client(Token("main save")), token)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -159,11 +159,11 @@ public partial class ServerTests
     [Test]
     public async Task Players_with_the_same_name_have_different_tags()
     {
-        var one = await Put(Client(Token("one")), "/v1/player/name", new { name = " Dennis " });
-        var two = await Put(Client(Token("two")), "/v1/player/name", new { name = "Dennis" });
+        var one = await Put(Client(Token("one")), "/v1/player/name", new { name = " Rider " });
+        var two = await Put(Client(Token("two")), "/v1/player/name", new { name = "Rider" });
 
-        one.Name.Should().Be("Dennis");
-        two.Name.Should().Be("Dennis");
+        one.Name.Should().Be("Rider");
+        two.Name.Should().Be("Rider");
         two.Tag.Should().NotBe(one.Tag);
     }
 

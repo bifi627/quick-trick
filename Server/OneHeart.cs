@@ -8,7 +8,7 @@ namespace Server;
 /// </summary>
 public static class OneHeart
 {
-    // Metres, chosen by Dennis. Where they come from: docs/server.md.
+    // Metres, chosen by the Owner. Where they come from: docs/server.md.
     private static readonly int[] Marks = [500, 1500, 3000];
 
     /// <summary>The bot's run on the track of this seed, up to the third mark.</summary>

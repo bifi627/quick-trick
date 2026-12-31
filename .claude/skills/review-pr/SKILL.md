@@ -1,10 +1,10 @@
 ---
 name: review-pr
 description: >-
-  Use when reviewing a Quick Trick change before Dennis sees it: as the
+  Use when reviewing a Quick Trick change before the Owner sees it: as the
   fresh-context subagent the implementing agent starts on its own branch before
   it opens the pull request (CLAUDE.md "From change to pull request"), or when
-  Dennis asks for a review of a branch or a PR by number. The one home of what a
+  the Owner asks for a review of a branch or a PR by number. The one home of what a
   review is: triage (BLOCKER / SPEC / LOW) and merge risk. Review only: no
   commits, no pushes, no merges, nothing posted on GitHub.
 ---
@@ -83,7 +83,7 @@ confirm it → dropped (BLOCKER) or LOW (SPEC): a reported finding costs a fix r
   impossible states, speculative edge cases, "consider…". Don't verify a LOW.
 
 At most 5 BLOCKER + SPEC, the most severe first; more qualify → "+k more" with one
-line each. Listed LOWs: at most 5, only those a player or Dennis would notice and
+line each. Listed LOWs: at most 5, only those a player or the Owner would notice and
 that you confirmed in the code. The rest are only counted.
 
 ## 4. Merge risk
@@ -91,14 +91,14 @@ that you confirmed in the code. The rest are only counted.
 Only when no BLOCKER or SPEC is left. What decides it: which test drives the changed
 behaviour? Name it. A unit test of a helper doesn't drive the code that calls it.
 
-| Risk | When | Dennis |
+| Risk | When | Owner |
 |---|---|---|
 | `ci` | a test in `dotnet test` drives the changed behaviour | merges |
 | `read` | tests drive it, but it changes the rules' order of operations, the golden cases, configuration defaults or CI; or nothing in it runs (docs, `CLAUDE.md`, a skill) | reads the diff |
 | `manual` | no test drives part of it: anything in `Unity/` (scenes, prefabs, project settings, MonoBehaviours), feel, frame rate, the phone | does the named check |
 
 For `manual`, name the check: what to open or run, on the editor or the phone, and
-what Dennis should see. At most three, and only for what no test and no screenshot can show.
+what the Owner should see. At most three, and only for what no test and no screenshot can show.
 
 ## 5. Report
 

@@ -1,6 +1,6 @@
 # Playtest feedback, December 2026
 
-First playtest with friends, using the public web prototype (`reference/prototype/index.html`). Feedback was collected informally by Dennis. Friends are kind, so the praise is weak evidence and the complaints are the reliable part.
+First playtest with friends, using the public web prototype (`reference/prototype/index.html`). Feedback was collected informally by the Owner. Friends are kind, so the praise is weak evidence and the complaints are the reliable part.
 
 ## What they said
 
@@ -15,7 +15,7 @@ First playtest with friends, using the public web prototype (`reference/prototyp
 | The map feels repetitive. | Objects are scattered at random with no authored shapes. | Hand-built chunks stitched together; zones later. |
 | It is fun. Several asked for leaderboards without being prompted. | The core loop works, and people want to compare. | Include a simple leaderboard in the first engine build. |
 
-Dennis's own notes from earlier play:
+The Owner's own notes from earlier play:
 
 - He plays with two fingers: right thumb at the bottom for steering, left index finger for tricks.
 - With the air meter on he stared at the meter. With it off he judged by the animation, which felt better. The meter is off by default and treated as a training aid.

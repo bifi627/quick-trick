@@ -1,6 +1,6 @@
 # Riders and outfits
 
-What Dennis decided in an interview on 26 December 2026, for #26 and what follows from it. "Later" means wanted, but not planned yet.
+What the Owner decided in an interview on 26 December 2026, for #26 and what follows from it. "Later" means wanted, but not planned yet.
 
 ## Decisions
 
@@ -22,7 +22,7 @@ What Dennis decided in an interview on 26 December 2026, for #26 and what follow
 
 ## First version
 
-One fixed look per rider and nothing to choose. Approved by Dennis on the phone on 26 December 2026; the ponytail replaced two braids after that. Since 28 December 2026 the clothes are painted with soft folds and light edges, and what was black is navy (#111). The faces stayed as they were until 29 December 2026: then the man lost the piercing in his eyebrow and the woman her green strand, and her painted hair got the brown of the ponytail.
+One fixed look per rider and nothing to choose. Approved by the Owner on the phone on 26 December 2026; the ponytail replaced two braids after that. Since 28 December 2026 the clothes are painted with soft folds and light edges, and what was black is navy (#111). The faces stayed as they were until 29 December 2026: then the man lost the piercing in his eyebrow and the woman her green strand, and her painted hair got the brown of the ponytail.
 
 | | Man | Woman |
 | --- | --- | --- |
