@@ -104,6 +104,41 @@ public sealed class TrackViewTests
     }
 
     [UnityTest]
+    public IEnumerator A_rock_shows_through_a_coin_before_it_but_a_tree_does_not()
+    {
+        const int Width = 540, Height = 1200;
+        var picture = new RenderTexture(Width, Height, 24);
+        var pixels = new Texture2D(Width, Height, TextureFormat.RGB24, false);
+        // The colour where the coin is, below its middle: there the camera looks past it at the foot of whatever stands behind.
+        Color Shot()
+        {
+            Camera cam = Camera.main;
+            RenderTexture before = cam.targetTexture;
+            cam.targetTexture = picture;
+            cam.Render();
+            Vector3 at = cam.WorldToViewportPoint(new Vector3(0f, 0.65f, 25f));
+            cam.targetTexture = before;
+            RenderTexture.active = picture;
+            pixels.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+            RenderTexture.active = null;
+            return pixels.GetPixel((int)(at.x * Width), (int)(at.y * Height));
+        }
+        foreach (var (type, half, through) in new[] { (ObjectType.Rock, config.RockHalf, true), (ObjectType.Tree, config.TreeHalf, false) })
+        {
+            yield return Play(new TrackObject(ObjectType.Coin, 0, 25, config.CoinHalf), new TrackObject(type, 0, 25, half));
+            foreach (Renderer coin in Visible("coin")) coin.transform.rotation = Quaternion.identity; // its face to the camera
+            Color with = Shot();
+            foreach (Renderer part in Visible(type == ObjectType.Rock ? "rock_" : "tree_")) part.enabled = false;
+            Color without = Shot();
+            Assert.That(without.r - without.b, Is.GreaterThan(0.3f), $"{type}: the coin is there, and gold");
+            if (through) Assert.That(with.r - with.b, Is.LessThan(0.15f), $"{type}: much more rock than gold");
+            else Assert.That(with.r - with.b, Is.EqualTo(without.r - without.b).Within(0.1f), $"{type}: nothing but the coin");
+        }
+        Object.Destroy(picture);
+        Object.Destroy(pixels);
+    }
+
+    [UnityTest]
     public IEnumerator Obstacles_and_coins_are_as_wide_as_the_rules_count_them()
     {
         foreach (float x in new[] { -0.6f, 0.45f })
