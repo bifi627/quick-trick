@@ -232,6 +232,7 @@ Google Play's internal testing track: testers join once through a link and then 
 2. `release.yml` runs on `main` when the game or `Web/` changed. After the tests of `Game.Core` it does two things side by side. Android: quick checks (secrets, access to Play), a build with GameCI (`game-ci/unity-builder`), a look into the bundle that the art test scene is not in it, signed by the workflow afterwards, upload to Play. Unity's own Play Mode tests do not run in CI yet.
    Web version: a build with GameCI, a try of the container, the deploy to Railway (`docs/release.md`, "Web version"). They are two builds and not one, because Unity compiles for each platform anew and GameCI has a 9 GB image for each.
 3. The server is not deployed by a workflow: Railway watches `main` itself (`docs/server.md`).
+4. `issue.yml` checks that a pull request closes one labelled issue, and that `breaking: rules` is on it exactly when `GameConfig.RulesVersion` is raised (`CLAUDE.md`, "Issues"). After changing labels, re-run the job: a label on an issue starts no workflow.
 
 **Android signing**
 

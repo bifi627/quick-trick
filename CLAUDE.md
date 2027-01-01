@@ -47,9 +47,20 @@ The Owner wants to come out of this understanding game development, not only own
 - **Do not port the prototype feature for feature.** It is a reference for rules and feel. `docs/milestone-1.md` says what comes over now and what waits.
 - Numbers in the rules spec are placeholders that produced a fun prototype. They are a starting point, not a balance.
 
+## Issues
+
+Every pull request closes exactly one issue, tiny ones too. `.github/workflows/issue.yml` checks this and the labels.
+
+- **No issue yet?** Create it before you start. For a small change two lines are enough: what, and "Done when" with its proof kind. The branch name carries the number (`feat/issue-114-week`): the review finds the issue by it.
+- **Large work** is a parent issue with one sub-issue per pull request: `gh api repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=$(gh api repos/{owner}/{repo}/issues/<sub-issue> --jq .id)`. The pull request of the last one also gets a line `Closes #<parent>`, below its own.
+- **Labels:** exactly one type and at least one area. They go on issues, not on pull requests.
+  - `bug`, `feature` (players notice it) or `chore` (docs, tests, CI, tools, clean-up).
+  - `area: rules` (`Game.Core`), `area: app` (Unity, and the web build), `area: look` (models, materials, outfits, effects), `area: server`, `area: tooling` (CI, releases, tests, skills, this file).
+- **`breaking: rules`** on top, when the change raises `GameConfig.RulesVersion` (`docs/architecture.md`, "Replays", says when it must): a rule change is a breaking change. Published apps then play unranked until they are updated, stored replays no longer play, and daily challenges written in advance have to be made again (`docs/server.md`). The `## Summary` says which of these matter now. Put as few pull requests as possible under this label: rule changes that belong together raise the version once.
+
 ## From change to pull request
 
-One milestone step (or part of one) is one branch and one pull request, sized so the Owner can review it. The Owner merges; agents never do.
+One issue is one branch and one pull request, sized so the Owner can review it. The Owner merges; agents never do.
 
 - **Done means:** `dotnet test` ran and its output was read; when `Unity/` or `Game.Core/` changed, the Play Mode tests ran too, as the next point says; the changed behaviour was actually driven (test output, a simulated run, the editor or the phone) and the result is shown; docs the change made wrong are updated in the same diff. "It should work" is not evidence. Run `dotnet test` again after any later commit that touches more than docs; the pull request names the commit each suite last ran on.
 - **Play Mode tests** run through `tools/unity.sh test`. Nobody repeats your run: CI does not run those tests, and neither does the review.
@@ -70,7 +81,7 @@ One milestone step (or part of one) is one branch and one pull request, sized so
 - **Follow-up review:** covers only what changed since the last review. It is due when a commit after that review fixes a `[blocker]`, adds behaviour, loosens a check (a test, a golden case, a CI step), or changes the game's rules, accounts or saves. A simple fix is none of these and starts no new round, whether it answers a finding or a failed full run: run its test groups and give it a line under `## Review`. Start a new subagent with exactly this prompt: "Run the `review-pr` skill (`.claude/skills/review-pr/SKILL.md`) as a follow-up on the current branch in <worktree path>. Last reviewed commit: <hash>. Its report: <the last report, verbatim>. Return the verdict and all findings verbatim."
   - After a rebase or a merge of `main` into the branch, start a full review instead, if a follow-up is due. It counts as one.
   - At most two follow-ups; work the Owner asks for once the pull request is open counts anew. After the last one, fix what you can, and name in the pull request what is open and which commit no review has seen.
-- **Pull request body:** `## Summary` (the smallest view that makes the change clear: a call tree, a file list, a few lines of pseudocode; no retelling), `## Evidence` (what "Done means" asks for, before and after where there is a before), `## Review` (verdict and merge risk, findings per round and what you did about each, anything open) and `## Noticed` (at most three items by impact, or `none`). Something noticed for the second time (search the earlier pull requests) becomes an issue, or a fix if the Owner agrees.
+- **Pull request body:** first a line with only `Closes #N`, then `## Summary` (the smallest view that makes the change clear: a call tree, a file list, a few lines of pseudocode; no retelling), `## Evidence` (what "Done means" asks for, before and after where there is a before), `## Review` (verdict and merge risk, findings per round and what you did about each, anything open) and `## Noticed` (at most three items by impact, or `none`). Something noticed for the second time (search the earlier pull requests) becomes an issue, or a fix if the Owner agrees.
 - **Needs the phone or the editor:** when the review's merge risk is `manual`, the pull request is opened as a draft with a `## Device test` checklist of at most three checks, only for what no test and no screenshot can show: what to open or run, where, and what the Owner should see. The Owner marks it ready after running it.
 - **Questions to the Owner go through `AskUserQuestion`** (two to four options, your pick first), with the context in chat before it.
 - **A correction made twice becomes a line in this file; a line that a test or CI step can enforce becomes that check** and shrinks here to one line naming it. Templates, example files and further skills wait until a second real case needs them.
