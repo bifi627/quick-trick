@@ -3378,6 +3378,8 @@ MonoBehaviour:
   railPost: {fileID: -7511558181221131132, guid: eff629ef26e30e545868ad0331822921, type: 3}
   finishGate: {fileID: -7511558181221131132, guid: 1470c63ad6511704197abcb5bddb9628, type: 3}
   heap: {fileID: -7511558181221131132, guid: 3568253afb180e549b01aa08aa8b88ef, type: 3}
+  coinMark: {fileID: 2100000, guid: 02b0f9461fe7e984c8dfd9d312f92f9d, type: 2}
+  seenThrough: {fileID: 2100000, guid: 060b40f6f2c06784ba0d5bb4623d94f8, type: 2}
   coinSpin: 120
   coinTwist: 12
   keepBehind: 12

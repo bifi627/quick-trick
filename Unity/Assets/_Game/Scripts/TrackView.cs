@@ -19,6 +19,9 @@ public sealed class TrackView : MonoBehaviour
     [Tooltip("Snow at the foot of a rock, a tree or a rail's post. One metre in radius and height, scaled here.")]
     [SerializeField] private Renderer heap;
 
+    [Tooltip("Second materials, which let a rock show through the coins before it: CoinMark notes where a coin is, SeenThrough draws the rock there. How much of it is seen is set in SeenThrough.")]
+    [SerializeField] private Material coinMark, seenThrough;
+
     [Tooltip("Degrees a coin turns in a second, and how much further each is turned than one a metre before it.")]
     [SerializeField] private float coinSpin = 120f, coinTwist = 12f;
 
@@ -108,10 +111,12 @@ public sealed class TrackView : MonoBehaviour
     private List<(Stack<Renderer>, Renderer)> Show(TrackObject o)
     {
         var pieces = new List<(Stack<Renderer>, Renderer)>();
-        Transform Put(Renderer model, Vector3 position)
+        Transform Put(Renderer model, Vector3 position, Material over = null)
         {
             if (!pools.TryGetValue(model, out Stack<Renderer> pool)) pools[model] = pool = new Stack<Renderer>();
-            Renderer piece = pool.Count > 0 ? pool.Pop() : Instantiate(model, transform);
+            bool used = pool.Count > 0;
+            Renderer piece = used ? pool.Pop() : Instantiate(model, transform);
+            if (!used && over) piece.sharedMaterials = new[] { piece.sharedMaterial, over };
             piece.enabled = true;
             piece.transform.SetPositionAndRotation(position, Quaternion.identity);
             piece.transform.localScale = Vector3.one;
@@ -137,10 +142,10 @@ public sealed class TrackView : MonoBehaviour
                 Put(ramps[size], new Vector3(x, 0f, z)).localScale = new Vector3((float)(o.Half / ramp.Half), (float)(o.Air / ramp.Air), 1f);
                 break;
             case ObjectType.Coin:
-                Put(coin, new Vector3(x, 0.8f, z));
+                Put(coin, new Vector3(x, 0.8f, z), coinMark);
                 break;
             case ObjectType.Rock:
-                Transform rock = Put(rocks[placed++ % rocks.Length], new Vector3(x, 0f, z + BoardNose));
+                Transform rock = Put(rocks[placed++ % rocks.Length], new Vector3(x, 0f, z + BoardNose), seenThrough); // a coin is as wide as a rock and would hide it
                 rock.position += Vector3.back * rock.GetComponent<Renderer>().localBounds.min.z;
                 Heap(rock.position, 0.6f, 0.14f);
                 break;
