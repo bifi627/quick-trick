@@ -1,0 +1,53 @@
+name: Issue
+
+# Every pull request closes one labelled issue (CLAUDE.md, "Issues"). Apart from ci.yml, because editing the text must start it
+# again but not the tests. It reads the text itself: GitHub ignores "Closes" while a stacked pull request targets another branch.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  issues: read
+  pull-requests: read
+
+jobs:
+  issue:
+    if: github.event.pull_request.state == 'open' # editing a merged one finds its issue closed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the linked issue and its labels
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        # Asks GitHub instead of reading the event, so that "Re-run" sees labels that were changed since.
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          body=$(gh api "repos/$REPO/pulls/$PR" --jq '.body // ""')
+          closes=$(sed -nE 's/^Closes #([0-9]+)[[:space:]]*$/\1/p' <<< "$body")
+          n=$(head -1 <<< "$closes")
+          [ -n "$n" ] || fail 'The pull request needs a line "Closes #N" with the number of its issue, and nothing else on that line.'
+
+          patch=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | select(.filename == "Game.Core/GameConfig.cs") | .patch // ""')
+          export RAISED=no
+          if grep -qE '^\+.*const int RulesVersion' <<< "$patch"; then RAISED=yes; fi
+
+          problem=$(gh api "repos/$REPO/issues/$n" --jq '
+            [.labels[].name] as $labels | ($labels | index("breaking: rules") != null) as $breaking |
+            if .pull_request then "is a pull request, not an issue."
+            elif .state != "open" then "is closed. Open a new issue, or reopen this one."
+            elif .sub_issues_summary.total > 0 then "is a parent issue. Close one of its sub-issues instead, or a new one."
+            elif [$labels[] | select(. == "bug" or . == "feature" or . == "chore")] | length != 1 then "needs exactly one of the labels bug, feature and chore."
+            elif [$labels[] | select(startswith("area: "))] | length == 0 then "needs at least one \"area: ...\" label."
+            elif env.RAISED == "yes" and ($breaking | not) then "needs the label \"breaking: rules\": this raises GameConfig.RulesVersion."
+            elif env.RAISED == "no" and $breaking then "has the label \"breaking: rules\", but GameConfig.RulesVersion is not raised here."
+            else empty end') || fail "#$n could not be read. Does the issue exist?"
+          [ -z "$problem" ] || fail "#$n $problem Labels changed? Re-run this job."
+
+          for other in $(tail -n +2 <<< "$closes"); do
+            parent=$(gh api "repos/$REPO/issues/$n/parent" --jq .number) || parent=none
+            [ "$other" = "$parent" ] || fail "#$other: a pull request closes one issue, and below it only the parent of that issue."
+          done
+          echo "Closes #$n, labels are fine."
