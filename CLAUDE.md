@@ -51,7 +51,7 @@ The Owner wants to come out of this understanding game development, not only own
 
 Every pull request closes exactly one issue, tiny ones too. `.github/workflows/issue.yml` checks this and the labels.
 
-- **No issue yet?** Create it before you start. For a small change two lines are enough: what, and "Done when" with its proof kind. The branch name carries the number (`feat/issue-114-week`): the review finds the issue by it.
+- **No issue yet?** Create it before you start. For a small change two lines are enough: what, and "Done when" with its proof kind. The branch name carries the number (`feat/issue-163-labels`; the sub-issue's, not the parent's): the review finds the issue by it.
 - **Large work** is a parent issue with one sub-issue per pull request: `gh api repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=$(gh api repos/{owner}/{repo}/issues/<sub-issue> --jq .id)`. The pull request of the last one also gets a line `Closes #<parent>`, below its own.
 - **Labels:** exactly one type and at least one area. They go on issues, not on pull requests.
   - `bug`, `feature` (players notice it) or `chore` (docs, tests, CI, tools, clean-up).
