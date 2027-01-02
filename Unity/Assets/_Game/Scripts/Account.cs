@@ -47,7 +47,8 @@ public sealed class Account
     private Stored stored;
     private string idToken;
     private DateTime idTokenEnd;
-    private DateTime lastSent; // when our server was last asked for something in this session
+    private DateTime lastAnswer; // when our server last answered a request of this session
+    private Task warming;
     private Task<string> signingIn;
     private int session;           // counts up when another player takes the place of this one: what the old one asked for must not reach the new one
     private bool refused;          // Firebase does not accept the stored sign-in any more, such as after a new password on another device
@@ -96,10 +97,9 @@ public sealed class Account
     /// </summary>
     public void WarmUp()
     {
-        if (lastSent == default || signingIn is { IsCompleted: false }) return;
-        if (TokenIsFresh && (now() - lastSent).Duration() < AwakeFor) return;
-        lastSent = now();
-        _ = Connect();
+        if (lastAnswer == default || warming is { IsCompleted: false }) return;
+        if (TokenIsFresh && (now() - lastAnswer).Duration() < AwakeFor) return;
+        warming = Send("PUT", "/v1/player"); // the answer is not read: a new name may be on its way at the same time
     }
 
     /// <summary>Gives the player a name. Returns what to tell the player if that failed, or null if it was accepted.</summary>
@@ -377,9 +377,9 @@ public sealed class Account
         string token = await IdToken();
         if (token == null) return (0, null);
         int asked = session;
-        lastSent = now();
         var answer = await http(method, ServerUrl + path, Json, json, token, null);
         if (asked != session) return (0, null);
+        if (answer.Status != 0) lastAnswer = now();
         if (answer.Status != 401) return answer;
 
         // The phone's clock may be wrong, so that the token looked fresh here. Once more with a new one.

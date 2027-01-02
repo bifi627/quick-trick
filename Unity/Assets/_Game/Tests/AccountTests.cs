@@ -538,9 +538,13 @@ public sealed class AccountTests
         account.WarmUp();
         Assert.That(calls, Is.Empty, "still awake");
         now += TimeSpan.FromMinutes(2);
+        online = false;
+        account.WarmUp();
+        online = true;
+        calls.Clear();
         account.WarmUp();
         account.WarmUp();
-        Assert.That(calls, Is.EqualTo(new[] { "/v1/player" }));
+        Assert.That(calls, Is.EqualTo(new[] { "/v1/player" }), "a request without an answer woke nobody");
 
         now += TimeSpan.FromMinutes(50); // the token is good for an hour, and 54 minutes have passed
         await account.Send("GET", "/v1/daily");
