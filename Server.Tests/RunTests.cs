@@ -16,6 +16,7 @@ namespace Server.Tests;
 public partial class ServerTests
 {
     private const int RequestsPerHour = 20;
+    private const int RefusedPerHour = 15;
     private const uint BotSeed = 1; // of bot-1.replay
 
     private readonly LogCapture _log = new();
@@ -207,6 +208,96 @@ public partial class ServerTests
         (await Upload(client, next, Bot(1))).Status.Should().Be(HttpStatusCode.OK);
     }
 
+    [TestCase("oldest first")]
+    [TestCase("newest first")]
+    [TestCase("at the same moment")]
+    public async Task Runs_on_tickets_taken_together_cannot_overlap(string order)
+    {
+        var client = Client(Token("parallel " + order));
+        // Time for one and a half runs, so each of them alone would be fine.
+        Guid[] tickets = [await TicketFrom(client, 1.5 * BotSeconds), await TicketFrom(client, 1.5 * BotSeconds - 1)];
+        if (order == "newest first") Array.Reverse(tickets);
+
+        var first = Upload(client, Guid.NewGuid(), Bot(1, tickets[0]));
+        if (order != "at the same moment") (await first).Status.Should().Be(HttpStatusCode.OK);
+        var second = Upload(client, Guid.NewGuid(), Bot(1, tickets[1]));
+        var answers = await Task.WhenAll(first, second);
+
+        answers.Select(a => a.Status).Should().BeEquivalentTo([HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity]);
+        answers.Single(a => a.Status != HttpStatusCode.OK).Body.Should().Contain("runs overlap");
+        var left = await WithDb(db => db.Tickets.Where(t => tickets.Contains(t.Id)).SingleAsync(t => t.UsedAt == null));
+
+        // Once there was time for both, the other one may come.
+        await WithDb(db => db.Tickets.Where(t => tickets.Contains(t.Id)).ExecuteUpdateAsync(set => set.SetProperty(t => t.IssuedAt, t => t.IssuedAt.AddSeconds(-0.6 * BotSeconds))));
+        (await Upload(client, Guid.NewGuid(), Bot(1, left.Id))).Status.Should().Be(HttpStatusCode.OK);
+    }
+
+    [TestCase(0, 1, 2)]
+    [TestCase(2, 1, 0)]
+    [TestCase(1, 2, 0)]
+    public async Task Runs_played_one_after_another_are_accepted_in_any_order(params int[] order)
+    {
+        var client = Client(Token("busy " + string.Concat(order)));
+        // Each ticket was fetched when its run started, with a second between two runs.
+        var tickets = new List<Guid>();
+        for (var i = 3; i > 0; i--) tickets.Add(await TicketFrom(client, i * (BotSeconds + 1)));
+
+        foreach (var i in order)
+        {
+            var (status, body) = await Upload(client, Guid.NewGuid(), Bot(1, tickets[i]));
+            status.Should().Be(HttpStatusCode.OK, body);
+        }
+    }
+
+    [Test]
+    public async Task A_player_gets_only_so_many_tickets_a_day_and_others_are_not_affected()
+    {
+        var client = Client(Token("seed shopper"));
+        var first = await TicketFor(client, "test");
+        await WithDb(async db =>
+        {
+            var player = (await db.Tickets.SingleAsync(t => t.Id == first)).PlayerId;
+            db.Tickets.AddRange(Enumerable.Range(0, new RunLimits().TicketsPerDay - 2).Select(_ => new Ticket { PlayerId = player, Board = "endless", Seed = 1 }));
+            return await db.SaveChangesAsync();
+        });
+
+        // One is left, for several that ask together.
+        var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Ask()));
+        answers.Should().ContainSingle(a => a == HttpStatusCode.OK);
+        answers.Where(a => a != HttpStatusCode.OK).Should().OnlyContain(a => a == HttpStatusCode.TooManyRequests);
+        await TicketFor(Client(Token("one-ticket player")), "test");
+
+        await WithDb(async db =>
+        {
+            var player = (await db.Tickets.SingleAsync(t => t.Id == first)).PlayerId;
+            return await db.Tickets.Where(t => t.PlayerId == player).ExecuteUpdateAsync(set => set.SetProperty(t => t.IssuedAt, t => t.IssuedAt.AddDays(-1)));
+        });
+        (await Ask()).Should().Be(HttpStatusCode.OK, "a day has passed");
+
+        async Task<HttpStatusCode> Ask() => (await client.PostAsJsonAsync("/v1/tickets", new { board = "test" })).StatusCode;
+    }
+
+    [Test]
+    public async Task After_many_refused_replays_a_player_has_to_wait_without_taking_a_slot()
+    {
+        var client = Client(Token("stubborn"));
+        var stored = Guid.NewGuid();
+        (await Upload(client, stored, Bot(1))).Status.Should().Be(HttpStatusCode.OK);
+        for (var i = 0; i < RefusedPerHour; i++) await ShouldBeRefused(client, Bot(1, change: r => Cut(r, 1000)), "The run does not end in game over.");
+
+        var slots = _server!.Services.GetRequiredService<ReplaySlots>();
+        await slots.WaitAsync();
+        await slots.WaitAsync();
+        try
+        {
+            (await Upload(client, Guid.NewGuid(), Bot(1))).Status.Should().Be(HttpStatusCode.TooManyRequests, "it did not get as far as the slots, which are all taken");
+            (await Upload(Client(Token("other")), Guid.NewGuid(), Bot(1))).Status.Should().Be(HttpStatusCode.ServiceUnavailable, "it waited for a slot");
+        }
+        finally { slots.Release(2); }
+        (await Upload(client, stored, Bot(1))).Status.Should().Be(HttpStatusCode.OK, "it is stored already");
+        (await Upload(Client(Token("other")), Guid.NewGuid(), Bot(1))).Status.Should().Be(HttpStatusCode.OK);
+    }
+
     [Test]
     public async Task A_request_over_the_size_limit_is_refused()
     {
@@ -344,6 +435,16 @@ public partial class ServerTests
         var id = (await answer.Content.ReadFromJsonAsync<TicketView>())!.TicketId;
         await WithDb(db => db.Tickets.Where(t => t.Id == id).ExecuteUpdateAsync(set => set
             .SetProperty(t => t.Seed, BotSeed).SetProperty(t => t.IssuedAt, DateTime.UtcNow.AddMinutes(-10))));
+        return id;
+    }
+
+    private static double BotSeconds => Bot(1).Steering.Count * Simulation.FixedStepSeconds;
+
+    /// <summary>The same, as if given out that many seconds ago.</summary>
+    private async Task<Guid> TicketFrom(HttpClient client, double secondsAgo)
+    {
+        var id = await TicketFor(client, "test");
+        await WithDb(db => db.Tickets.Where(t => t.Id == id).ExecuteUpdateAsync(set => set.SetProperty(t => t.IssuedAt, DateTime.UtcNow.AddSeconds(-secondsAgo))));
         return id;
     }
 

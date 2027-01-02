@@ -50,6 +50,7 @@ public partial class ServerTests
         .UseSetting("ConnectionStrings:Db", _postgres!.GetConnectionString())
         .UseSetting("Firebase:ProjectId", Project)
         .UseSetting("Runs:RequestsPerHour", RequestsPerHour.ToString())
+        .UseSetting("Runs:RefusedReplaysPerHour", RefusedPerHour.ToString()) // below the one above, or nobody would get there
         .ConfigureLogging(logging => logging.AddProvider(_log))
         // Instead of downloading Google's keys. Everything else about the token check is the server's own.
         .ConfigureTestServices(services => services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,

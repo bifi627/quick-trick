@@ -43,6 +43,7 @@ var limits = builder.Configuration.GetSection("Runs").Get<RunLimits>() ?? new Ru
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = limits.RequestBytes);
 builder.Services.AddSingleton(limits);
 builder.Services.AddSingleton<ReplaySlots>();
+builder.Services.AddSingleton<RefusedReplays>();
 builder.Services.AddPerPlayerLimit(limits);
 builder.Services.AddMemoryCache();
 

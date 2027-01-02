@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Game.Core;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Server;
@@ -125,6 +126,14 @@ public static class PlayerEndpoints
         await db.Database.ExecuteSqlAsync(
             $"""INSERT INTO "Players" ("FirebaseUid", "Name") VALUES ({uid}, {PlayerName.Generate()}) ON CONFLICT ("FirebaseUid") DO NOTHING""");
         return await db.Players.SingleAsync(p => p.FirebaseUid == uid);
+    }
+
+    /// <summary>Starts a transaction that others of this player wait for, so that nothing is added between a check and what depends on it.</summary>
+    public static async Task<IDbContextTransaction> LockPlayer(this ServerDb db, int player)
+    {
+        var change = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Players" WHERE "Id" = {player} FOR NO KEY UPDATE""");
+        return change;
     }
 
     /// <summary>

@@ -49,7 +49,7 @@ public static class RunEndpoints
     private static readonly TimeSpan SlotWait = TimeSpan.FromSeconds(2);
 
     public static void MapRuns(this IEndpointRouteBuilder v1) =>
-        v1.MapPut("/runs/{id:guid}", async (Guid id, RunUpload upload, ClaimsPrincipal user, ServerDb db, RunLimits limits, ReplaySlots slots, ILogger<Run> log) =>
+        v1.MapPut("/runs/{id:guid}", async (Guid id, RunUpload upload, ClaimsPrincipal user, ServerDb db, RunLimits limits, ReplaySlots slots, RefusedReplays refused, ILogger<Run> log) =>
         {
             var player = await db.PlayerFor(user);
             if (await Stored() is { } known) return known;
@@ -58,6 +58,7 @@ public static class RunEndpoints
             var yesterday = DateTime.UtcNow.AddDays(-1);
             if (await db.Runs.Where(r => r.PlayerId == player.Id && r.ReceivedAt > yesterday).SumAsync(r => (long)r.Replay.Length) >= limits.ReplayBytesPerDay)
                 return Results.Problem("The player has sent too much within a day.", statusCode: StatusCodes.Status429TooManyRequests);
+            if (refused.TooMany(player.Id)) return Results.Problem("Too many runs of the player were refused within an hour.", statusCode: StatusCodes.Status429TooManyRequests);
 
             if (!await slots.WaitAsync(SlotWait)) return TryAgain("The server is busy.");
             Replay replay;
@@ -135,12 +136,22 @@ public static class RunEndpoints
                 Record = record,
                 Replay = replay.Encode(), // not the bytes that came: they can hold more than Decode reads
             });
-            if (ticket is not null) ticket.UsedAt = DateTime.UtcNow;
-            try { await db.SaveChangesAsync(); }
-            catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            await using (var change = await db.LockPlayer(player.Id))
             {
-                // Another upload with this run id or this ticket was faster.
-                return await Stored() ?? Refuse("The ticket is used.");
+                if (ticket is not null)
+                {
+                    if (await Stored() is { } meanwhile) return meanwhile; // the same upload arrived twice; counted twice, it could overlap with itself
+                    if (await db.Overlaps(ticket, record.Seconds)) return Refuse("The player's runs overlap: they are longer than the time since their tickets were given out.");
+                    ticket.UsedAt = DateTime.UtcNow;
+                }
+                try { await db.SaveChangesAsync(); }
+                catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+                {
+                    // Another upload with this run id or this ticket was faster.
+                    await change.RollbackAsync();
+                    return await Stored() ?? Refuse("The ticket is used.");
+                }
+                await change.CommitAsync();
             }
             return Results.Ok(new RunView(record.Score, ticket is not null, await db.BalanceOf(player.Id), medals));
 
@@ -153,10 +164,29 @@ public static class RunEndpoints
 
             IResult Refuse(string why)
             {
+                refused.Count(player.Id);
                 log.LogInformation("Run {Run} of player {Player} refused: {Why}", id, player.Id, why);
                 return Results.Problem(why, statusCode: StatusCodes.Status422UnprocessableEntity);
             }
         });
+
+    /// <summary>
+    /// Whether a run on this ticket cannot have been played one after the other with the player's stored ones. A run starts after its ticket was given out, so since
+    /// any ticket the runs on it and on later ones took no more time than has passed. All tickets up to this run's are checked, or tickets taken together and used
+    /// oldest first would get through. Runs taken off the board count too.
+    /// </summary>
+    private static async Task<bool> Overlaps(this ServerDb db, Ticket ticket, int seconds)
+    {
+        var runs = await (from r in db.Runs join t in db.Tickets on r.TicketId equals t.Id where r.PlayerId == ticket.PlayerId select new { t.IssuedAt, r.Record.Seconds }).ToListAsync();
+        runs.Add(new { ticket.IssuedAt, Seconds = seconds });
+        var (now, played) = (DateTime.UtcNow, 0L);
+        foreach (var run in runs.OrderByDescending(r => r.IssuedAt))
+        {
+            played += run.Seconds; // whole seconds, rounded down: never more than was played
+            if (run.IssuedAt <= ticket.IssuedAt && TimeSpan.FromSeconds(played) > now - run.IssuedAt) return true;
+        }
+        return false;
+    }
 
     private static IResult TryAgain(string why) => Results.Problem(why, statusCode: StatusCodes.Status503ServiceUnavailable);
 

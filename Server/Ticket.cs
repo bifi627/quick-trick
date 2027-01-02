@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Game.Core;
+using Microsoft.EntityFrameworkCore;
 
 namespace Server;
 
@@ -34,16 +35,22 @@ public sealed record TicketView(Guid TicketId, string Board, string Mode, string
 public static class TicketEndpoints
 {
     public static void MapTickets(this IEndpointRouteBuilder v1) =>
-        v1.MapPost("/tickets", async (TicketRequest request, ClaimsPrincipal user, ServerDb db) =>
+        v1.MapPost("/tickets", async (TicketRequest request, ClaimsPrincipal user, ServerDb db, RunLimits limits) =>
         {
             if (!Boards.Exists(request.Board)) return Results.Problem("Unknown board.", statusCode: StatusCodes.Status400BadRequest);
 
             var player = await db.PlayerFor(user);
+            await using var change = await db.LockPlayer(player.Id); // or requests at the same time would all find room for one more
+            var yesterday = DateTime.UtcNow.AddDays(-1);
+            if (await db.Tickets.CountAsync(t => t.PlayerId == player.Id && t.IssuedAt > yesterday) >= limits.TicketsPerDay)
+                return Results.Problem("The player has taken too many tickets within a day.", statusCode: StatusCodes.Status429TooManyRequests);
+
             // Not Random: nobody may be able to work out the next seed from earlier ones.
             var seed = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(sizeof(uint)));
             var ticket = new Ticket { PlayerId = player.Id, Board = request.Board!, Seed = seed };
             db.Tickets.Add(ticket);
             await db.SaveChangesAsync();
+            await change.CommitAsync();
             return Results.Ok(new TicketView(ticket.Id, ticket.Board, ticket.Mode, ticket.ChallengeId, ticket.Seed, ticket.RulesVersion));
         });
 }
