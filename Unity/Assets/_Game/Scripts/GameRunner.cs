@@ -107,6 +107,8 @@ public sealed class GameRunner : MonoBehaviour
     public bool CanRank => StartMetres <= 0f && Leaderboard.Current.HasTicket;
     /// <summary>True if the next run will be a ranked one.</summary>
     public bool NextIsRanked => CanRank && !Practice;
+    /// <summary>The player gets the coins of this run, once the server has it: it was started with a ticket.</summary>
+    public bool EarnsCoins => recorder.Replay.Setup.TicketId != "";
     /// <summary>What to tell the player before a run: whether it will be ranked, and if not, why.</summary>
     public string NextRunNotice => StartMetres > 0f ? "next-test" : NextIsRanked || !CanRank ? Leaderboard.Current.NextRunNotice : "practice-unranked";
     /// <summary>For trying things out: the next run starts at the speed a normal run has after this many metres. Such a run is not saved.</summary>

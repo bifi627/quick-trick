@@ -21,9 +21,9 @@ public sealed class MenuPages : MonoBehaviour
 
     private enum Page { Landing, Warning, Endless, Daily, Quests }
 
-    private VisualElement root, hud, landing, warning, mode, dailyPage, marks, questPage, questList, corner, board, dailyWeek;
+    private VisualElement root, hud, landing, warning, mode, dailyPage, marks, questPage, questList, corner, board, balance, dailyWeek;
     private Button endless, daily, quests, modeBack, dailyBack, dailyPlay, questsBack, warningBack, warningPlay, warningSkip, play, ranked, practice, home;
-    private Label note, questsNote, dailyNote, dailyName, dailyBest, dailyTotal, dailyStreak, dailyNotice;
+    private Label note, balanceText, questsNote, dailyNote, dailyName, dailyBest, dailyTotal, dailyStreak, dailyNotice;
     private List<VisualElement> cardMedals; // three, lowest first
     private readonly Button[] days = new Button[7]; // Monday first
     private string chosenDay; // the date of an earlier day whose challenge the page shows, null for today
@@ -42,6 +42,8 @@ public sealed class MenuPages : MonoBehaviour
         questPage = root.Q("quests-page");
         corner = root.Q("corner");
         board = root.Q("board-open"); // BoardScreen opens the list
+        balance = root.Q("balance");
+        balanceText = root.Q<Label>("balance-text");
         note = root.Q<Label>("kind-note");
         endless = root.Q<Button>("endless");
         quests = root.Q<Button>("quests");
@@ -134,6 +136,10 @@ public sealed class MenuPages : MonoBehaviour
         corner.EnableInClassList("show", waiting || over);
         corner.SetEnabled(waiting || runner.CanRestart); // a late steering tap must not open anything
         board.EnableInClassList("hide", waiting ? page != Page.Endless : !runner.IsEndless); // only endless has one
+
+        int? coins = Account.Current.Balance;
+        balance.EnableInClassList("hide", coins == null || (waiting ? page is not (Page.Landing or Page.Endless) : !runner.IsEndless)); // endless earns them
+        balanceText.text = coins?.ToString();
 
         // Locked on Practice while no ranked run is possible. The choice is kept, so it goes back to Ranked by itself.
         bool canRank = runner.CanRank;

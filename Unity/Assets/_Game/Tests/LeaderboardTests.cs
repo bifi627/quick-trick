@@ -376,6 +376,31 @@ public sealed class LeaderboardTests
     }
 
     [Test]
+    public async Task The_coins_of_a_ranked_run_wait_for_the_server_and_other_runs_earn_none()
+    {
+        LogAssert.ignoreFailingMessages = true;
+        Assert.That(board.LastRunPaid, Is.Null, "no run yet");
+        await board.Sync();
+        var slow = new TaskCompletionSource<bool>();
+        wait = slow.Task;
+        answer = (200, "{\"score\":1,\"ranked\":true,\"balance\":1057}");
+        board.Add(new Replay(board.NextRun()));
+        Assert.That((board.LastRunPaid, Account.Current.Balance), Is.EqualTo(((bool?)false, (int?)null)));
+        slow.SetResult(true);
+        await board.Sync();
+        Assert.That((board.LastRunPaid, Account.Current.Balance), Is.EqualTo(((bool?)true, (int?)1057)));
+
+        board.Add(new Replay(new RunSetup()), practice: true);
+        await board.Sync();
+        Assert.That(board.LastRunPaid, Is.Null, "practice, stored by the server too");
+
+        answer = (422, "{\"balance\":5}");
+        board.Add(new Replay(board.NextRun()));
+        await board.Sync();
+        Assert.That((board.LastRunPaid, Account.Current.Balance), Is.EqualTo(((bool?)null, (int?)1057)), "refused");
+    }
+
+    [Test]
     public async Task A_run_that_does_not_count_says_why_and_still_shows_the_place()
     {
         LogAssert.ignoreFailingMessages = true;

@@ -103,6 +103,9 @@ public sealed class Leaderboard
         }
     }
 
+    /// <summary>Whether the player has the coins of the last run: false while the server has not said so. Null if that run earns nothing. Ask every frame.</summary>
+    public bool? LastRunPaid => !lastRanked || lastState == RunState.Refused ? null : lastState == RunState.Stored;
+
     /// <summary>The server has no ranked run of this player. False while that is not known.</summary>
     public bool WithoutRankedRun => !Unanswered && BoardIsFresh && Board.Mine == null;
 
@@ -281,6 +284,7 @@ public sealed class Leaderboard
             else Debug.LogWarning($"Run {id} {(refused ? "refused" : "not uploaded yet")}: {status} {body}");
             if (!stored && !refused) continue;
             Try(() => File.Delete(file));
+            if (stored) Account.Current.TakeBalance(body);
             if (json.Contains("\"day\":")) dailyOld = true;
             else boardWanted++;
             if (id == lastRun) lastState = stored ? RunState.Stored : RunState.Refused;

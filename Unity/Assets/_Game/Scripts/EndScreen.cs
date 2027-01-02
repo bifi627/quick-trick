@@ -10,8 +10,8 @@ public sealed class EndScreen : MonoBehaviour
 {
     [SerializeField] private GameRunner runner;
 
-    private VisualElement screen, stats, outcome, gap, place, placeUp, why, missing, questDone, marks;
-    private Label title, score, gapText, placeMine, placeNext, rank, noRank, next;
+    private VisualElement screen, stats, outcome, gap, earned, place, placeUp, why, missing, questDone, marks;
+    private Label title, score, gapText, earnedText, placeMine, placeNext, rank, noRank, next;
     private Button retry, home, share;
     private RunRecord shown;
 
@@ -25,6 +25,8 @@ public sealed class EndScreen : MonoBehaviour
         outcome = root.Q("outcome");
         gap = root.Q("gap");
         gapText = root.Q<Label>("gap-text");
+        earned = root.Q("earned");
+        earnedText = root.Q<Label>("earned-text");
         place = root.Q("place");
         placeUp = root.Q("place-up");
         placeMine = root.Q<Label>("place-mine");
@@ -64,6 +66,7 @@ public sealed class EndScreen : MonoBehaviour
         if (!runner.IsEndless) return;
         next.Say(runner.NextRunNotice);
         next.parent.EnableInClassList("hide", next.text == "");
+        ShowEarned();
         ShowPlace();
     }
 
@@ -94,6 +97,15 @@ public sealed class EndScreen : MonoBehaviour
             : known != null ? Leaderboard.Current.DailyNotice
             : Leaderboard.Current.Unsent ? "daily-waiting" : "last-stored");
         rank.EnableInClassList("hide", rank.text == "");
+    }
+
+    /// <summary>The coins that the player gets for this run: pale until the server has confirmed them, like medals, and gone if it refused the run.</summary>
+    private void ShowEarned()
+    {
+        bool? paid = runner.Counts ? Leaderboard.Current.LastRunPaid : null;
+        earned.EnableInClassList("hide", paid == null || runner.Record.Coins == 0);
+        earned.EnableInClassList("waits", paid == false);
+        earnedText.text = "+" + runner.Record.Coins;
     }
 
     /// <summary>The place on the leaderboard and what is missing to the next one. Asked every frame: the server's answer can come at any time.</summary>

@@ -32,6 +32,7 @@ public sealed class TextTests
         Time.captureDeltaTime = 0f;
         if (target != null) Object.Destroy(target);
         NoNetwork.TutorialDone();
+        File.Delete(Path.Combine(Application.temporaryCachePath, "no-account.json")); // it has a balance now
         Account.Current = NoNetwork.Offline();
         RunLog.FilePath = null;
     }
@@ -189,6 +190,7 @@ public sealed class TextTests
         document.panelSettings = panel;
         yield return null;
         ui = document.rootVisualElement;
+        Account.Current.TakeBalance("{\"balance\":9999999}"); // the sign grows with the number
         yield return Fits("landing");
         yield return Press("endless");
         yield return Fits("warning");
@@ -299,9 +301,9 @@ public sealed class TextTests
         }
         ui.Q("name-prompt").RemoveFromClassList("show");
         ui.Q("pause-screen").AddToClassList("show");
-        foreach (string key in new[] { "abort", "abort-sure" })
+        foreach (string key in new[] { "abort", "abort-sure", "abort-coins" })
         {
-            ui.Q<Button>("abort").Say(key);
+            ui.Q<Button>("abort").Say(key, 9999);
             yield return Fits(key);
         }
         ui.Q("pause-screen").RemoveFromClassList("show");
