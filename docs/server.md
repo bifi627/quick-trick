@@ -168,12 +168,12 @@ Playing a replay again proves that the rules were followed, not that a person pl
 DATABASE_PUBLIC_URL="<DATABASE_PUBLIC_URL>" dotnet run tools/bot-signs.cs
 ```
 
-A run with a sign has a line `LOOK:` below it. The signs are in `Server/BotSigns.cs`:
+A run with a sign has a line `LOOK:` below it, one with old rules or an emptied replay `NOT PLAYED:`. The signs are in `Server/BotSigns.cs`:
 
 | Sign | Why | Real runs, 2 January 2027 |
 | --- | --- | --- |
 | Steers without a finger in the steering zone, more than 0.1 s after the last one went up | The app cannot do that: 0.1 s is its longest frame | never |
-| A trick without a swipe of its own | The app cannot do that either | never |
+| A trick that no swipe can have made, as each makes one | The app cannot do that either | never |
 | Steers at one speed for 0.25 s or longer, slow steering aside | A finger speeds up and slows down | 0.16 s at most |
 | At least 60% of ten or more reactions take exactly as long (take-off to the first swipe) | A program answers after the same number of steps | 27% at most |
 

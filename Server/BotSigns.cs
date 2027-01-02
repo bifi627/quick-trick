@@ -12,7 +12,7 @@ public static class BotSigns
     public const int FrameSteps = 12;
     /// <summary>Steering at one speed for this many steps, 0.25 s. People: 19 at most.</summary>
     public const int EvenSteps = 30;
-    private const int SlowSteering = 20; // units per step, 0.3 half-widths per second: a slow finger is even because of the rounding
+    private const int SlowSteering = 60; // units per step, 0.9 half-widths per second. Slower is even for a person too: it is one pixel per step on a screen 360 pixels wide
     /// <summary>A run needs this many reactions before their timing says something.</summary>
     public const int FewestReactions = 10;
     private const double SameReactions = 0.6; // share of them that took equally many steps. People: 0.27 at most
@@ -25,10 +25,12 @@ public static class BotSigns
         var config = replay.Setup.CreateConfig();
         var sim = new Simulation(config, replay.Setup.CreateTrack(config), replay.Setup.CreateRules());
         var steering = new HashSet<int>(); // the fingers in the steering zone
-        var swipes = new Dictionary<int, int?>(); // the swipes that have not made their trick, by finger, and the step their finger went up
+        var ends = SwipeEnds(replay.Inputs);
+        var swipes = new Dictionary<int, int>(); // the swipes that have not made their trick, by finger, and the step they end
         var reactions = new List<int>(); // steps from a take-off without a swipe under way to the next swipe
         int? tookOff = null;
-        int next = 0, lastFinger = -FrameSteps, steered = 0, noFinger = 0, tricks = 0, noSwipe = 0, even = 0, longest = 0, before = 0;
+        int next = 0, lastFinger = -FrameSteps - 1, steered = 0, noFinger = 0, tricks = 0, noSwipe = 0, even = 0, longest = 0;
+        long before = 0;
         for (int step = 0; step < replay.Steering.Count; step++)
         {
             for (; next < replay.Inputs.Count && replay.Inputs[next] is var input && input.Step == step; next++)
@@ -37,10 +39,9 @@ public static class BotSigns
                 {
                     case InputKind.FingerDown when input.Steers: steering.Add(input.Finger); break;
                     case InputKind.FingerUp when input.Steers: if (steering.Remove(input.Finger)) lastFinger = step - 1; break;
-                    case InputKind.FingerDown: swipes.Remove(input.Finger); break;
-                    case InputKind.FingerUp: if (swipes.ContainsKey(input.Finger)) swipes[input.Finger] = step; break;
+                    case InputKind.FingerDown or InputKind.FingerUp: break;
                     case InputKind.SwipeStart:
-                        swipes[input.Finger] = null;
+                        swipes[input.Finger] = ends[next];
                         if (tookOff is { } since) reactions.Add(step - since);
                         tookOff = null;
                         break;
@@ -48,15 +49,16 @@ public static class BotSigns
                         // A swipe made on the snow asks again in every frame until the take-off. Only the one that the rules take is a trick.
                         if (!sim.QueueTrick((Trick)input.Kind)) break;
                         tricks++;
-                        // The app notes that a finger went up before the trick it made in the same frame.
-                        int[] able = [.. swipes.Where(s => s.Value is null || s.Value == step).Select(s => s.Key)];
-                        if (able.Length == 0) noSwipe++;
-                        else swipes.Remove(able[0]);
+                        // Which finger made it is not in the replay. Taking the swipe that ends first leaves the most for later tricks, so only what no finger can have made counts.
+                        // One that ends in this step can have: the app notes that a finger went up before the trick it made in the same frame.
+                        var able = swipes.Where(s => s.Value >= step).ToList();
+                        if (able.Count == 0) noSwipe++;
+                        else swipes.Remove(able.MinBy(s => s.Value).Key);
                         break;
                 }
             }
 
-            int units = replay.Steering[step];
+            long units = replay.Steering[step]; // the file can hold int.MinValue, which has no Math.Abs
             if (steering.Count > 0) lastFinger = step;
             if (units != 0)
             {
@@ -70,7 +72,7 @@ public static class BotSigns
             sim.Step(units * Replay.SteerUnit);
             foreach (var e in sim.Events)
             {
-                if (e.Type == EventType.Launch) tookOff = swipes.Values.Any(up => up is null) ? null : step + 1;
+                if (e.Type == EventType.Launch) tookOff = swipes.Values.Any(end => end > step) ? null : step + 1;
                 else if (e.Type is EventType.Land or EventType.Bail) tookOff = null;
             }
             sim.Events.Clear();
@@ -83,5 +85,19 @@ public static class BotSigns
         int same = reactions.Count == 0 ? 0 : reactions.GroupBy(r => r).Max(g => g.Count());
         if (reactions.Count >= FewestReactions && same >= SameReactions * reactions.Count) signs.Add($"{same} of {reactions.Count} reactions equally fast");
         return signs;
+    }
+
+    /// <summary>For each swipe start, by its place in the list: the step in which its finger goes up. Never, if it stays down to the end.</summary>
+    private static int[] SwipeEnds(List<ReplayInput> inputs)
+    {
+        var ends = new int[inputs.Count];
+        var up = Enumerable.Repeat(int.MaxValue, 16).ToArray(); // by finger
+        for (int i = inputs.Count - 1; i >= 0; i--)
+        {
+            if (inputs[i].Steers) continue;
+            if (inputs[i].Kind is InputKind.FingerUp or InputKind.FingerDown) up[inputs[i].Finger] = inputs[i].Step; // down: the finger is another one from here on
+            else if (inputs[i].Kind == InputKind.SwipeStart) ends[i] = up[inputs[i].Finger];
+        }
+        return ends;
     }
 }

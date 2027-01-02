@@ -64,12 +64,34 @@ public class BotSignsTests
     }
 
     [Test]
+    public void A_finger_that_rests_in_the_trick_zone_does_not_use_up_the_swipe_of_another([Values(0, 1)] int resting)
+    {
+        // Both have moved. The replay does not say which one made the first trick; the one that went up cannot have made the second.
+        var replay = UpToTakeOff(out int air);
+        int other = 1 - resting;
+        for (int finger = 0; finger < 2; finger++) replay.Inputs.AddRange([new(air - 9, InputKind.FingerDown, finger), new(air - 9, InputKind.SwipeStart, finger)]);
+        replay.Inputs.AddRange([new(air, InputKind.Grab), new(air + 1, InputKind.FingerUp, other), new(air + 5, InputKind.Flip)]);
+        BotSigns.Of(replay).Should().BeEmpty();
+
+        replay.Inputs.Add(new(air + 6, InputKind.Grab));
+        BotSigns.Of(replay).Should().Equal("1 of 3 tricks without a swipe");
+    }
+
+    [Test]
+    public void Steering_that_no_phone_sends_does_not_stop_the_report()
+    {
+        var replay = new Replay(new RunSetup { Seed = 1 });
+        replay.Steering.AddRange([int.MinValue, int.MaxValue, int.MinValue]);
+        BotSigns.Of(replay).Should().Equal("steers without a finger in 3 of 3 steps");
+    }
+
+    [Test]
     public void Even_steering_is_a_sign_only_if_it_is_long_and_fast()
     {
         Steered(BotSigns.EvenSteps - 1, 100).Should().BeEmpty();
         Steered(BotSigns.EvenSteps, 100).Should().Equal("steers at one speed for 0.25 s");
         Steered(BotSigns.EvenSteps, -100).Should().Equal("steers at one speed for 0.25 s");
-        Steered(1000, 5).Should().BeEmpty("a slow finger is even because of the rounding");
+        Steered(1000, 59).Should().BeEmpty("a slow finger can move by the same few pixels in every frame");
 
         static List<string> Steered(int steps, int units)
         {

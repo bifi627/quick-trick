@@ -35,7 +35,7 @@ await using var query = new NpgsqlCommand($"""
     ORDER BY r."Score" DESC, r."ReceivedAt", r."Id"
     """, db) { Parameters = { new() { Value = player } } };
 await using var runs = await query.ExecuteReaderAsync();
-int count = 0, flagged = 0;
+int count = 0, flagged = 0, notPlayed = 0;
 Console.WriteLine($"{"run",-36}  player    score  metres  coins   seconds  then waited  app");
 while (await runs.ReadAsync())
 {
@@ -46,10 +46,14 @@ while (await runs.ReadAsync())
         if (signs.Count > 0) flagged++;
         found = string.Concat(signs.Select(s => "\n    LOOK: " + s));
     }
-    catch (NotSupportedException e) { found = "\n    NOT PLAYED: " + e.Message; }
+    catch (Exception e) when (e is NotSupportedException or InvalidDataException) // old rules, or a replay that was emptied to save space
+    {
+        notPlayed++;
+        found = "\n    NOT PLAYED: " + e.Message;
+    }
     count++;
     int seconds = runs.GetInt32(6);
     Console.WriteLine($"{runs.GetGuid(0)}  #{runs.GetInt32(1),-6} {runs.GetInt32(2),7} {runs.GetInt32(3),7} {runs.GetInt32(4),6} {seconds,9} {runs.GetDouble(7) - seconds,10:0} s  {runs.GetString(5)}{found}");
 }
-Console.WriteLine($"{count} runs, {flagged} to look at");
+Console.WriteLine($"{count} runs, {flagged} to look at, {notPlayed} not played");
 return 0;
