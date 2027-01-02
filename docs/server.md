@@ -160,6 +160,35 @@ The number after a name on the board is the player's id. All changes show the ne
   DELETE FROM "Players" WHERE "Id" = 1000;
   ```
 
+## Looking for runs a bot has played
+
+Playing a replay again proves that the rules were followed, not that a person played. This report lists the best run of each of the top 50 players of `endless`, and the run with the most coins of the ten players who have earned the most, with the signs that a program made the inputs. It only reads. Start it now and then, and whenever a score looks too good. In Git Bash, with the `DATABASE_PUBLIC_URL` of the section above:
+
+```
+DATABASE_PUBLIC_URL="<DATABASE_PUBLIC_URL>" dotnet run tools/bot-signs.cs
+```
+
+A run with a sign has a line `LOOK:` below it, one with old rules or an emptied replay `NOT PLAYED:`. The signs are in `Server/BotSigns.cs`:
+
+| Sign | Why | Real runs, 2 January 2027 |
+| --- | --- | --- |
+| Steers without a finger in the steering zone, more than 0.1 s after the last one went up | The app cannot do that: 0.1 s is its longest frame | never |
+| A trick that no swipe can have made, as each makes one | The app cannot do that either | never |
+| Steers at one speed for 0.25 s or longer, slow steering aside | A finger speeds up and slows down | 0.16 s at most |
+| At least 60% of ten or more reactions take exactly as long (take-off to the first swipe) | A program answers after the same number of steps | 27% at most |
+
+Measured on all 274 stored runs of 27 players, on the phone and in the browser; none has a sign. The tested runs of `DailyBot` all have one, those of a Trick Jam also with simple made-up finger events. Two signs did not work and are not in the report: a strong player starts up to 80% of their swipes under 0.1 s after the take-off, and good runs land every trick.
+
+`then waited` is the time between ticket and upload that the run does not explain. It is a hint at most, for somebody who practised the track or played it in slow motion: a pause and a lost connection look the same. Before app version 0.1.72 it says nothing, because tickets were fetched in advance.
+
+What to do with a run that has a sign:
+
+1. Look at all ranked runs of that player: the same command with ` -- 1000` at the end, for player #1000. A bot shows the same signs in most of its runs. One odd run among many normal ones is more likely a fault in the app or in the report: open an issue, with numbers but without the name.
+2. If you are sure, take the runs off the board ("A score" in the section above). That can be undone, and takes their coins too.
+3. If you are not sure, leave them. With few players, one wrong ban hurts more than one cheater. Nothing is taken off automatically.
+
+No sign is no proof either: a bot with believable finger events gets through, and the limits are public. Device tests without a person, such as those of Google Play, tap a real screen and are not flagged. The output has player numbers and run ids: keep it out of the repository and out of issues (#43).
+
 ## Railway setup
 
 The settings live in Railway's dashboard, because `railway.json` is not available for new services and stops working on 2027-01-01. The replacement, Infrastructure as Code, needs an npm package and the Railway CLI; not worth it for one service.
