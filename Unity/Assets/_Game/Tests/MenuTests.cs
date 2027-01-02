@@ -490,6 +490,10 @@ public sealed class MenuTests
         yield return Press("endless");
         yield return Press("play");
         yield return Quickly(() => runner.Sim.State == RiderState.Over);
+        ui.Q("settings").AddToClassList("show");
+        for (int i = 0; i < 60; i++) yield return null;
+        Assert.That(FlyingCoins(), Is.Empty, "nobody would see them behind the settings");
+        ui.Q("settings").RemoveFromClassList("show");
         yield return CoinsFlyToTheSign();
 
         yield return Quickly(() => runner.CanRestart);

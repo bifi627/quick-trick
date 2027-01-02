@@ -133,7 +133,8 @@ public sealed class MenuPages : MonoBehaviour
         var login = GetComponent<LoginScreen>();
         bool asked = GetComponent<NamePrompt>().Shown || login.FormShown;
         root.EnableInClassList("asked", asked);
-        root.EnableInClassList("covered", asked || login.OfferShown || GetComponent<SettingsPanel>().Shown || GetComponent<BoardScreen>().Shown);
+        bool covered = asked || login.OfferShown || GetComponent<SettingsPanel>().Shown || GetComponent<BoardScreen>().Shown;
+        root.EnableInClassList("covered", covered);
         corner.EnableInClassList("show", waiting || over);
         corner.SetEnabled(waiting || runner.CanRestart); // a late steering tap must not open anything
         board.EnableInClassList("hide", waiting ? page != Page.Endless : !runner.IsEndless); // only endless has one
@@ -141,7 +142,7 @@ public sealed class MenuPages : MonoBehaviour
         int? coins = Account.Current.Balance;
         balance.EnableInClassList("hide", coins == null || (waiting ? page is not (Page.Landing or Page.Endless) : !runner.IsEndless)); // endless earns them
         bool paid = over && runner.IsEndless && runner.Counts && Leaderboard.Current.LastRunPaid == true;
-        if (waiting || over) balanceSign.Show(coins, paid ? runner.Record : null);
+        if ((waiting || over) && !covered) balanceSign.Show(coins, paid ? runner.Record : null); // coins that fly wait until they can be seen
 
         // Locked on Practice while no ranked run is possible. The choice is kept, so it goes back to Ranked by itself.
         bool canRank = runner.CanRank;
