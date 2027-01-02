@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using Game.Core;
 using NUnit.Framework;
@@ -21,6 +22,7 @@ public sealed class LeaderboardTests
     private bool online;
     private int tickets, rules;
     private (long, string) answer;   // to an upload
+    private (long, string)? noTicket; // the answer to those who ask for one, if they get none
     private Func<string> standings;  // the board as the server has it, null for no answer
     private Func<string> daily;      // the same for today's challenge
     private Task wait;               // holds the answers to uploads back
@@ -39,6 +41,7 @@ public sealed class LeaderboardTests
         tickets = 0;
         rules = GameConfig.RulesVersion;
         standings = daily = null;
+        noTicket = null;
         answer = (200, "{\"score\":1,\"ranked\":true}");
         asked = new List<string>();
         uploads = new List<(string, string)>();
@@ -63,6 +66,7 @@ public sealed class LeaderboardTests
         if (method == "POST" && url.EndsWith("/v1/tickets"))
         {
             asked.Add(body);
+            if (noTicket is { } other) return other;
             string name = Regex.Match(body, "\"board\":\"(.*?)\"").Groups[1].Value;
             return (200L, $"{{\"ticketId\":\"t{++tickets}\",\"board\":\"{name}\",\"mode\":\"endless\",\"challengeId\":\"\",\"seed\":{4000000000 + tickets},\"rulesVersion\":{rules}}}");
         }
@@ -84,13 +88,18 @@ public sealed class LeaderboardTests
     private static int Waiting => Directory.Exists(Queue) ? Directory.GetFiles(Queue).Length : 0;
     private static string Queue => Path.Combine(NoNetwork.RunsFolder, "uploads");
 
+    /// <summary>The start of a run, as the game makes it: ranked if the server gives out a ticket.</summary>
+    private async Task<RunSetup> NextRun() => await board.AskForTicket(CancellationToken.None) ?? new RunSetup();
+
     [Test]
-    public async Task Each_run_gets_its_own_ticket_and_the_next_one_is_fetched_meanwhile()
+    public async Task Each_run_gets_its_own_ticket_and_none_is_fetched_in_advance()
     {
         await board.Sync();
-        RunSetup first = board.NextRun();
+        Assert.That(asked, Is.Empty);
+        RunSetup first = await NextRun();
         await board.Sync();
-        RunSetup second = board.NextRun();
+        Assert.That(asked.Count, Is.EqualTo(1));
+        RunSetup second = await NextRun();
 
         Assert.That((first.TicketId, first.Seed), Is.EqualTo(("t1", 4000000001)));
         Assert.That((second.TicketId, second.Seed), Is.EqualTo(("t2", 4000000002)));
@@ -99,48 +108,71 @@ public sealed class LeaderboardTests
     [Test]
     public async Task A_slow_upload_does_not_hold_up_the_next_ticket()
     {
-        await board.Sync();
         var slow = new TaskCompletionSource<bool>();
         wait = slow.Task;
-        board.Add(new Replay(board.NextRun()));
-        Assert.That(board.NextRun().TicketId, Is.EqualTo("t2"));
-        Assert.That(board.NextRun().TicketId, Is.EqualTo("t3"));
+        board.Add(new Replay(await NextRun()));
+        Assert.That((await NextRun()).TicketId, Is.EqualTo("t2"));
         slow.SetResult(true);
         await board.Sync();
         Assert.That((uploads.Count, Waiting), Is.EqualTo((1, 0)));
     }
 
     [Test]
-    public async Task A_ticket_survives_a_restart_but_not_its_use_or_a_day()
+    public async Task A_ticket_that_an_older_version_fetched_in_advance_is_deleted()
     {
-        await board.Sync();
-        online = false;
+        string old = Path.Combine(NoNetwork.RunsFolder, "ticket.json");
+        File.WriteAllText(old, $"{{\"ticketId\":\"old\",\"board\":\"test\",\"mode\":\"endless\",\"seed\":1,\"rulesVersion\":{rules},\"fetched\":{now.Ticks}}}");
+        board = Reopened();
+        Assert.That(File.Exists(old), Is.False);
+        Assert.That((await NextRun()).TicketId, Is.EqualTo("t1"));
+    }
+
+    [Test]
+    public async Task A_server_that_is_waking_up_is_asked_again_until_the_run_stops_waiting([Values(502, 503, 404)] long status)
+    {
+        noTicket = (status, "waking up");
+        Task<RunSetup> waiting = board.AskForTicket(CancellationToken.None);
+        while (asked.Count < 2) await Awaitable.NextFrameAsync();
+        noTicket = null;
+        Assert.That((await waiting).TicketId, Is.EqualTo("t1"));
+
+        noTicket = (status, "waking up");
+        var stop = new CancellationTokenSource();
+        waiting = board.AskForTicket(stop.Token);
+        stop.Cancel();
+        int before = asked.Count;
+        Assert.That((await waiting, asked.Count), Is.EqualTo(((RunSetup)null, before)));
+    }
+
+    [Test]
+    public async Task Without_a_connection_or_after_any_other_answer_there_is_no_ticket_at_once([Values(0, 200, 400, 401, 429)] long status)
+    {
         LogAssert.ignoreFailingMessages = true;
-        Assert.That(Restart().NextRun().TicketId, Is.EqualTo("t1"));
-        Assert.That(Restart().NextRun().TicketId, Is.Empty, "used");
-
-        online = true;
-        await (board = Restart()).Sync();
-        online = false;
-        now += TimeSpan.FromHours(23.5);
-        Assert.That(board.NextRun().TicketId, Is.Empty, "too old to be uploaded in time");
-
-        Leaderboard Restart() => new(NoNetwork.RunsFolder, "test", () => now);
+        noTicket = (status, "<html>hotel</html>");
+        Task<RunSetup> answered = board.AskForTicket(CancellationToken.None);
+        Assert.That((answered.IsCompleted, await answered), Is.EqualTo((true, (RunSetup)null)));
     }
 
     [Test]
     public async Task An_app_with_older_rules_plays_without_tickets_and_knows_it_and_one_with_newer_rules_waits_for_the_server()
     {
         rules = GameConfig.RulesVersion - 1;
-        await board.Sync();
+        Assert.That((await NextRun()).TicketId, Is.Empty);
         Assert.That(board.Outdated, Is.False, "the server is the old one");
-        Assert.That(board.NextRun().TicketId, Is.Empty);
 
-        await board.Sync();
         rules = GameConfig.RulesVersion + 1;
+        Assert.That((await NextRun()).TicketId, Is.Empty);
+        Assert.That(board.Outdated);
+        int before = asked.Count;
+        await NextRun();
+        Assert.That(asked.Count, Is.EqualTo(before), "no need to ask again");
+
+        // The answer with the daily challenge says it too, before the first run.
+        board = NoNetwork.Runs("test", () => now);
+        daily = () => Day("2026-01-01", version: rules);
+        Assert.That(board.Outdated, Is.False);
         await board.Sync();
         Assert.That(board.Outdated);
-        Assert.That(board.NextRun().TicketId, Is.Empty);
     }
 
     [TestCase(true, false, "test")]
@@ -149,8 +181,7 @@ public sealed class LeaderboardTests
     public async Task Test_runs_go_to_their_own_board(bool editor, bool testBuild, string expected)
     {
         board = NoNetwork.Runs(Leaderboard.BoardFor(editor, testBuild), () => now);
-        await board.Sync();
-        board.Add(new Replay(board.NextRun()));
+        board.Add(new Replay(await NextRun()));
         await board.Sync();
 
         Assert.That(asked, Is.Not.Empty.And.All.EqualTo($"{{\"board\":\"{expected}\"}}"));
@@ -334,7 +365,7 @@ public sealed class LeaderboardTests
         daily = () => Day("2026-01-01");
         standings = () => Standings(3, "an earlier run", (2, 900), (3, 800));
         await board.Sync();
-        board.Add(new Replay(board.NextRun()), practice: true);
+        board.Add(new Replay(await NextRun()), practice: true);
         await board.Sync();
         string told = board.LastRunNotice;
         board.AddDaily(new Replay(board.Daily.Challenge.CreateSetup()), board.Daily, 0);
@@ -356,7 +387,7 @@ public sealed class LeaderboardTests
         var slow = new TaskCompletionSource<bool>();
         wait = slow.Task;
         standings = () => Standings(12, uploads[0].Id, (11, 5000), (12, 4700));
-        board.Add(new Replay(board.NextRun()));
+        board.Add(new Replay(await NextRun()));
         Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("last-sending", ((int, bool, int, int)?)null)));
         slow.SetResult(true);
         await board.Sync();
@@ -364,13 +395,13 @@ public sealed class LeaderboardTests
 
         // The next run is weaker: the place stays that of the best one.
         standings = () => Standings(2, uploads[0].Id, (1, 4700), (2, 4700));
-        board.Add(new Replay(board.NextRun()));
+        board.Add(new Replay(await NextRun()));
         await board.Sync();
         Assert.That(uploads.Count, Is.EqualTo(2));
         Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(((string)null, ((int, bool, int, int)?)(2, false, 1, 0))));
 
         standings = () => Standings(1, uploads[2].Id, (1, 9000), (2, 4700));
-        board.Add(new Replay(board.NextRun()));
+        board.Add(new Replay(await NextRun()));
         await board.Sync();
         Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(((string)null, ((int, bool, int, int)?)(1, true, 0, 0))));
     }
@@ -384,7 +415,7 @@ public sealed class LeaderboardTests
         var slow = new TaskCompletionSource<bool>();
         wait = slow.Task;
         answer = (200, "{\"score\":1,\"ranked\":true,\"balance\":1057}");
-        board.Add(new Replay(board.NextRun()));
+        board.Add(new Replay(await NextRun()));
         Assert.That((board.LastRunPaid, Account.Current.Balance), Is.EqualTo(((bool?)false, (int?)null)));
         slow.SetResult(true);
         await board.Sync();
@@ -395,7 +426,7 @@ public sealed class LeaderboardTests
         Assert.That(board.LastRunPaid, Is.Null, "practice, stored by the server too");
 
         answer = (422, "{\"balance\":5}");
-        board.Add(new Replay(board.NextRun()));
+        board.Add(new Replay(await NextRun()));
         await board.Sync();
         Assert.That((board.LastRunPaid, Account.Current.Balance), Is.EqualTo(((bool?)null, (int?)1057)), "refused");
     }
@@ -405,25 +436,23 @@ public sealed class LeaderboardTests
     {
         LogAssert.ignoreFailingMessages = true;
         online = false;
-        Assert.That(board.NextRunNotice, Is.EqualTo("next-offline"));
-        board.Add(new Replay(board.NextRun()));
+        board.Add(new Replay(await NextRun()));
         await board.Sync();
         Assert.That(board.LastRunNotice, Is.EqualTo("last-offline"));
 
         online = true;
         standings = () => Standings(3, "an earlier run", (2, 900), (3, 800));
         await board.Sync();
-        Assert.That(board.NextRunNotice, Is.EqualTo("next-ranked"));
         Assert.That((board.LastRunNotice, board.LastRunPlace), Is.EqualTo(("last-offline", ((int, bool, int, int)?)(3, false, 2, 100))));
 
         answer = (422, "{}");
         standings = () => Standings(0, null);
-        board.Add(new Replay(board.NextRun()));
+        board.Add(new Replay(await NextRun()));
         await board.Sync();
         Assert.That((board.LastRunNotice, board.WithoutRankedRun), Is.EqualTo(("last-refused", true)));
 
         rules = GameConfig.RulesVersion + 1; // a run with an older ticket, sent after the server was updated
-        board.NextRun();
+        await NextRun();
         await board.Sync();
         Assert.That((board.LastRunNotice, board.WithoutRankedRun), Is.EqualTo(("last-outdated", true)));
     }
@@ -473,12 +502,9 @@ public sealed class LeaderboardTests
         LogAssert.ignoreFailingMessages = true;
         RunLog.FilePath = Path.Combine(Application.temporaryCachePath, "leaderboard-test-runs.jsonl");
         File.Delete(RunLog.FilePath);
-        Task fetched = board.Sync();
-        while (!fetched.IsCompleted) yield return null;
         Leaderboard.Current = board;
         yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single);
         yield return null;
-        online = false;
         Time.captureDeltaTime = 1f / 30f;
         var runner = Object.FindAnyObjectByType<GameRunner>();
         VisualElement ui = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
@@ -487,6 +513,7 @@ public sealed class LeaderboardTests
         Assert.That(ui.Q("ranked").ClassListContains("chosen"));
         yield return Press(ui.Q("play"));
         Assert.That(runner.Record.Seed, Is.EqualTo(4000000001), "the ticket's track");
+        online = false;
 
         Time.captureDeltaTime = 0.1f; // the longest frame the game takes at once, so the fewest frames
         while (!runner.CanRestart) yield return null;
@@ -494,11 +521,11 @@ public sealed class LeaderboardTests
         Assert.That((RunLog.Runs.Count, Waiting, uploads.Count), Is.EqualTo((1, 1, 0)));
         yield return null;
         Assert.That(ui.Q<Label>("rank").text, Is.EqualTo("Not sent yet: your place comes with the connection"));
-        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Offline: not ranked"));
+        Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Ranked if connected"));
         Simulation first = runner.Sim;
         ui.Q<Button>("retry").SetEnabled(true);
         yield return Press(ui.Q("retry"));
-        Assert.That(runner.Sim, Is.Not.SameAs(first), "retry works without a connection");
+        Assert.That((runner.Sim == first, runner.EarnsCoins, ui.Q<Label>("start-notice").text), Is.EqualTo((false, false, "No connection: not ranked")), "retry starts at once without a connection");
 
         runner.Paused = true; // the second run must not end: that sends what is waiting, too
         online = true;
@@ -531,6 +558,8 @@ public sealed class LeaderboardTests
         yield return null;
         Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Test: not ranked"));
         runner.StartMetres = 0f;
+        Task answered = NextRun(); // the answer with the daily challenge says it too, see above
+        while (!answered.IsCompleted) yield return null;
         yield return null;
         Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Update needed: not ranked"));
         Assert.That((uploads.Count, Waiting), Is.EqualTo((0, 0)));

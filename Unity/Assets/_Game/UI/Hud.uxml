@@ -32,6 +32,7 @@
                 <ui:VisualElement name="finger" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:Label name="start-notice" class="note" picking-mode="Ignore" />
         <ui:VisualElement name="medal-pop" picking-mode="Ignore">
             <ui:VisualElement class="plate" picking-mode="Ignore">
                 <ui:VisualElement class="pic i-medal medal" picking-mode="Ignore" />
@@ -383,6 +384,20 @@
                 </Bindings>
             </ui:Button>
             <ui:Button name="name-keep" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="asking">
+        <ui:VisualElement class="wall" picking-mode="Ignore">
+            <ui:Label picking-mode="Ignore">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="next-connecting" />
+                </Bindings>
+            </ui:Label>
+            <ui:Button name="start-unranked">
+                <Bindings>
+                    <loc:LocalizedString property="text" table="Texts" entry="start-unranked" />
+                </Bindings>
+            </ui:Button>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

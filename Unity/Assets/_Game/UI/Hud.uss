@@ -76,6 +76,9 @@ Label, Button, TextField { color: white; -unity-font-definition: url("Wood/Rubik
 #goals.met #goal-rows { display: none; }
 #goals.all-marks #finish { display: flex; } /* the medals only count there */
 #goals .medal { margin-right: 0; }
+/* Whether the run is ranked, at its start. */
+#start-notice { position: absolute; top: 23%; left: 50%; translate: -50% 0; opacity: 0; transition: opacity 0.3s; }
+#start-notice.show { opacity: 1; }
 /* A mark was reached. */
 #medal-pop { position: absolute; top: 27%; left: 0; right: 0; flex-direction: row; justify-content: center; opacity: 0; scale: 0.4 0.4; transition: opacity 0.15s, scale 0.3s ease-out-back; }
 #medal-pop.show { opacity: 1; scale: 1 1; }
@@ -194,6 +197,15 @@ Button.i-check .pic, Button.i-done .pic { -unity-background-image-tint-color: rg
 #pause-screen.counting Button { display: none; }
 #countdown { display: none; font-size: 320px; -unity-text-outline-width: 18px; }
 #pause-screen.counting #countdown { display: flex; }
+
+/* A ranked run waits for its ticket. Takes the touches from the first moment on, and shows only when it takes long. */
+#asking { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; justify-content: center; align-items: center; }
+#asking.show { display: flex; }
+#asking.slow { background-color: rgba(16, 38, 72, 0.6); }
+#asking .wall { visibility: hidden; }
+#asking.slow .wall { visibility: visible; }
+#asking Label { margin-bottom: 24px; font-size: 64px; }
+#asking Button { width: 840px; }
 
 #over { display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding: 236px 0 20px 0; justify-content: center; align-items: center; background-color: rgba(16, 38, 72, 0.4); }
 #over.show { display: flex; }

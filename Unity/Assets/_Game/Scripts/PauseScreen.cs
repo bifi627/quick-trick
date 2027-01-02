@@ -75,9 +75,10 @@ public sealed class PauseScreen : MonoBehaviour
         else Pause();
     }
 
-    /// <summary>Stops the run, or the countdown. Does nothing without a run, and while the test menu holds it.</summary>
+    /// <summary>Stops the run, or the countdown. Does nothing without a run, and while the test menu holds it. A run that waits for its ticket does not start.</summary>
     private void Pause()
     {
+        runner.StopAsking(); // a run must not start while nobody looks
         if (runner.Sim.State == RiderState.Over || (runner.InMenu && runsAt == 0f)) return;
         runner.Paused = true;
         AudioListener.pause = true; // or a rail's scrape would go on

@@ -21,9 +21,10 @@ public sealed class MenuPages : MonoBehaviour
 
     private enum Page { Landing, Warning, Endless, Daily, Quests }
 
-    private VisualElement root, hud, landing, warning, mode, dailyPage, marks, questPage, questList, corner, board, balance, dailyWeek;
-    private Button endless, daily, quests, modeBack, dailyBack, dailyPlay, questsBack, warningBack, warningPlay, warningSkip, play, ranked, practice, home;
+    private VisualElement root, asking, hud, landing, warning, mode, dailyPage, marks, questPage, questList, corner, board, balance, dailyWeek;
+    private Button endless, daily, quests, modeBack, dailyBack, dailyPlay, questsBack, warningBack, warningPlay, warningSkip, play, ranked, practice, home, startUnranked;
     private BalanceSign balanceSign;
+    private const float SilentSeconds = 1f; // of the wait for a ticket: nearly always the answer is there by then, and nothing flashes up
     private Label note, questsNote, dailyNote, dailyName, dailyBest, dailyTotal, dailyStreak, dailyNotice;
     private List<VisualElement> cardMedals; // three, lowest first
     private readonly Button[] days = new Button[7]; // Monday first
@@ -36,6 +37,8 @@ public sealed class MenuPages : MonoBehaviour
     {
         root = GetComponent<UIDocument>().rootVisualElement;
         hud = root.Q("hud");
+        asking = root.Q("asking");
+        startUnranked = root.Q<Button>("start-unranked");
         landing = root.Q("landing");
         warning = root.Q("warning");
         mode = root.Q("mode");
@@ -82,6 +85,7 @@ public sealed class MenuPages : MonoBehaviour
         warningPlay.clicked += PlayTutorial;
         warningSkip.clicked += SkipTutorial;
         play.clicked += Play;
+        startUnranked.clicked += runner.StartUnranked;
         ranked.clicked += ChooseRanked;
         practice.clicked += ChoosePractice;
         home.clicked += Home;
@@ -107,6 +111,7 @@ public sealed class MenuPages : MonoBehaviour
         warningPlay.clicked -= PlayTutorial;
         warningSkip.clicked -= SkipTutorial;
         play.clicked -= Play;
+        startUnranked.clicked -= runner.StartUnranked;
         ranked.clicked -= ChooseRanked;
         practice.clicked -= ChoosePractice;
         home.clicked -= Home;
@@ -124,6 +129,8 @@ public sealed class MenuPages : MonoBehaviour
         bool over = runner.Sim.State == RiderState.Over;
         if (waiting && received != QuestSave.Received) Open(page == Page.Warning && EndlessOpen ? warned : page);
         hud.EnableInClassList("hide", waiting || over);
+        asking.EnableInClassList("show", runner.Asking); // takes all touches
+        asking.EnableInClassList("slow", runner.AskingSeconds >= SilentSeconds);
         landing.EnableInClassList("show", waiting && page == Page.Landing);
         warning.EnableInClassList("show", waiting && page == Page.Warning);
         mode.EnableInClassList("show", waiting && page == Page.Endless);
@@ -144,12 +151,12 @@ public sealed class MenuPages : MonoBehaviour
         bool paid = over && runner.IsEndless && runner.Counts && Leaderboard.Current.LastRunPaid == true;
         if ((waiting || over) && !covered) balanceSign.Show(coins, paid ? runner.Record : null); // coins that fly wait until they can be seen
 
-        // Locked on Practice while no ranked run is possible. The choice is kept, so it goes back to Ranked by itself.
+        // Locked on Practice while no ranked run is possible, because the app is too old. The choice is kept, so it goes back to Ranked by itself.
         bool canRank = runner.CanRank;
         ranked.SetEnabled(canRank);
         ranked.EnableInClassList("chosen", runner.NextIsRanked);
         practice.EnableInClassList("chosen", !runner.NextIsRanked);
-        note.Say(canRank ? null : runner.NextRunNotice);
+        note.Say(canRank && runner.Practice ? null : runner.NextRunNotice);
         note.EnableInClassList("hide", note.text == "");
         if (waiting) ShowDaily();
     }
@@ -252,7 +259,11 @@ public sealed class MenuPages : MonoBehaviour
 
     private void OpenLanding() => Open(Page.Landing);
 
-    private void OpenEndless() => OpenMode(Page.Endless);
+    private void OpenEndless()
+    {
+        Account.Current.WarmUp();
+        OpenMode(Page.Endless);
+    }
 
     private void OpenDaily() => OpenDaily(null);
 
@@ -381,6 +392,7 @@ public sealed class MenuPages : MonoBehaviour
         else if (settings.Shown) settings.Close();
         else if (list.Shown) list.Close();
         else if (test.Shown) test.Close();
+        else if (runner.Asking) runner.StopAsking();
         else if (runner.CanRestart) Home();
         else if (!runner.Waiting) GetComponent<PauseScreen>().Back();
         else if (page != Page.Landing) OpenLanding();

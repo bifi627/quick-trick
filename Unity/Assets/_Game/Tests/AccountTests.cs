@@ -526,21 +526,48 @@ public sealed class AccountTests
     }
 
     [Test]
-    public async Task A_new_player_gets_a_ticket_at_once()
+    public async Task After_minutes_without_a_request_the_server_is_woken_and_an_old_token_renewed()
     {
-        await OtherDevice();
         Account account = WithPlayer();
+        account.WarmUp();
+        Assert.That(calls, Is.Empty, "the start of the app sends requests of its own");
         await account.Connect();
-        await account.LogIn(Address, Password);
-        Assert.That(await account.TakeSave(), Is.Null);
-        Assert.That(Leaderboard.Current.HasTicket, "of the save that was taken");
-        Assert.That(calls.IndexOf("/v1/player/replaced"), Is.LessThan(calls.LastIndexOf("/v1/tickets")));
+        calls.Clear();
 
-        Assert.That(await account.SignOut(), Is.Null);
-        Assert.That(Leaderboard.Current.HasTicket, Is.False);
-        QuestSave.Complete("steer");
-        Assert.That(Leaderboard.Current.HasTicket, "of the player after signing out");
-        Assert.That(calls.LastIndexOf("sign up"), Is.LessThan(calls.LastIndexOf("/v1/tickets")));
+        now += TimeSpan.FromMinutes(2);
+        account.WarmUp();
+        Assert.That(calls, Is.Empty, "still awake");
+        now += TimeSpan.FromMinutes(2);
+        account.WarmUp();
+        account.WarmUp();
+        Assert.That(calls, Is.EqualTo(new[] { "/v1/player" }));
+
+        now += TimeSpan.FromMinutes(50); // the token is good for an hour, and 54 minutes have passed
+        await account.Send("GET", "/v1/daily");
+        calls.Clear();
+        now += TimeSpan.FromMinutes(2);
+        account.WarmUp();
+        Assert.That(calls, Is.EqualTo(new[] { "refresh", "/v1/player" }), "awake, but the token would be renewed when the run starts");
+    }
+
+    [UnityTest]
+    public IEnumerator Coming_back_to_the_app_and_opening_endless_wake_the_server([Values] bool back)
+    {
+        WithPlayer();
+        NoNetwork.TutorialDone();
+        Leaderboard.Current = NoNetwork.Runs("test", () => now);
+        yield return Load();
+        Assert.That(calls, Does.Contain("/v1/player").And.Contain("/v1/daily"), "the start of the app");
+        calls.Clear();
+        now += TimeSpan.FromMinutes(70);
+
+        if (back) runner.SendMessage("OnApplicationFocus", true);
+        else yield return Press(ui.Q("endless"));
+        Assert.That(calls, Is.EqualTo(new[] { "refresh", "/v1/player" }));
+        calls.Clear();
+        if (back) yield return Press(ui.Q("endless"));
+        yield return Press(ui.Q("play"));
+        Assert.That((calls.FirstOrDefault(), runner.EarnsCoins), Is.EqualTo(("/v1/tickets", true)), "only the ticket is left to wait for");
     }
 
     [TestCase(true)]
@@ -557,7 +584,6 @@ public sealed class AccountTests
         else QuestSave.Complete("steer");
 
         Assert.That((account.Player?.tag, accounts), Is.EqualTo(((int?)1001, 1)));
-        Assert.That(Leaderboard.Current.HasTicket, "the next run can be ranked");
         Assert.That(quests[1], Is.Not.Empty);
     }
 
@@ -595,7 +621,6 @@ public sealed class AccountTests
         Assert.That(replaced, Is.Empty);
         Assert.That(quests[1], Is.EquivalentTo(new[] { "-tutorial", offline }.Where(q => q != "")));
         Assert.That(PlayerPrefs.GetString(QuestSave.Key).Split(','), Is.EquivalentTo(quests[1]));
-        Assert.That(Leaderboard.Current.HasTicket);
     }
 
     [Test]
@@ -865,7 +890,7 @@ public sealed class AccountTests
         Assert.That(await account.LogInWithGoogle(Google), Is.Null);
 
         Assert.That((account.Player.tag, account.Email, account.Linked, accounts), Is.EqualTo((1001, Address, !known, 1)));
-        Assert.That(calls.Take(2), Is.EqualTo(new[] { "sign in with Google", "/v1/player" }).Or.EqualTo(new[] { "sign in with Google", "/v1/tickets" }));
+        Assert.That(calls.Take(2), Is.EqualTo(new[] { "sign in with Google", "/v1/player" }).Or.EqualTo(new[] { "sign in with Google", "/v1/daily" }));
         Assert.That((await Reconnected()).Email, Is.EqualTo(Address));
     }
 
@@ -992,8 +1017,6 @@ public sealed class AccountTests
         Leaderboard.Current = NoNetwork.Runs();
         yield return Load();
         yield return Press(ui.Q("endless"));
-        Task ticket = Leaderboard.Current.Sync();
-        while (!ticket.IsCompleted) yield return null;
         yield return null;
         Simulation waiting = runner.Sim;
         yield return Press(ui.Q("play"));
@@ -1085,7 +1108,7 @@ public sealed class AccountTests
         yield return Press(ui.Q("warning-skip"));
         Assert.That((accounts, Shown("mode"), runner.NextIsRanked), Is.EqualTo((1, true, true)));
         yield return Press(ui.Q("play"));
-        Assert.That(calls.Count(call => call == "/v1/tickets"), Is.EqualTo(2), "the first one is used, the next is fetched");
+        Assert.That(calls.Count(call => call == "/v1/tickets"), Is.EqualTo(1), "for the run that has started");
     }
 
     [UnityTest]

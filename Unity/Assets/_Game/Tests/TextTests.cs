@@ -260,6 +260,9 @@ public sealed class TextTests
             foreach (VisualElement medal in ui.Q("daily").Query(className: "medal").ToList()) medal.EnableInClassList("hide", !kinds.Contains(key));
             yield return Fits(key);
         }
+        ui.Q("asking").AddToClassList("show");
+        ui.Q("asking").AddToClassList("slow");
+        yield return Fits("waiting for the ticket");
         Object.FindAnyObjectByType<MenuPages>().enabled = true;
         yield return Press("daily-back");
         yield return Press("endless");
@@ -271,6 +274,11 @@ public sealed class TextTests
         VisualElement goals = ui.Q("goals"), combo = ui.Q("combo");
         runner.enabled = false;
         Object.FindAnyObjectByType<Hud>().enabled = false;
+        foreach (string key in Written.Select(text => text.key).Where(key => key.StartsWith("next-") || key is "now-ranked" or "practice-unranked"))
+        {
+            ui.Q<Label>("start-notice").Say(key);
+            yield return Fits("start of a run, " + key);
+        }
         combo.AddToClassList("show");
         word.style.visibility = Visibility.Visible;
         ui.Q<Label>(className: "sign-points").text = "+99999";

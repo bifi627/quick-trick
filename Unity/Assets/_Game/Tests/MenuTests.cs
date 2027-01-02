@@ -20,6 +20,7 @@ public sealed class MenuTests
 {
     private bool online;
     private string serversDay, week; // week: the earlier days as the server answers them, and the streak
+    private Task ticketWait; // holds the answers with a ticket back
     private int tickets, wonToday; // wonToday: medals, once a daily run was uploaded
     private int thirdMark;
     private string kind, firstMarks;
@@ -41,6 +42,7 @@ public sealed class MenuTests
     {
         online = true;
         tickets = wonToday = 0;
+        ticketWait = Task.CompletedTask;
         thirdMark = 100;
         (kind, firstMarks) = (DailyChallenge.CoinHunt, "40,70");
         serversDay = week = null;
@@ -83,7 +85,13 @@ public sealed class MenuTests
         Object.Destroy(copy);
     }
 
-    private Task<(long, string)> Answer(string method, string url, string contentType, string body, string token, string replaced)
+    private async Task<(long, string)> Answer(string method, string url, string contentType, string body, string token, string replaced)
+    {
+        if (online && url.EndsWith("/v1/tickets")) await ticketWait;
+        return await AnswerNow(url, body);
+    }
+
+    private Task<(long, string)> AnswerNow(string url, string body)
     {
         if (!online) return Task.FromResult((0L, (string)null));
         string answer = "{\"name\":\"Rider-4821\",\"tag\":1000,\"balance\":1234}";
@@ -296,7 +304,7 @@ public sealed class MenuTests
             Assert.That(Look("why"), Is.EqualTo($"[HeartBreak] [{runner.Record.EndedBy}]"), "nobody steers and nobody jumps for a trick: it ends at an obstacle");
             if (run == 0) yield return Press("retry");
         }
-        Assert.That((tickets, Leaderboard.Current.HasTicket), Is.EqualTo((1, true)), "the ticket is still there for a ranked run");
+        Assert.That(tickets, Is.Zero);
         yield return Press("home");
         Assert.That(Chosen, Is.EqualTo("practice"));
         yield return Press("ranked");
@@ -604,7 +612,8 @@ public sealed class MenuTests
         Assert.That((runner.Challenge?.Id, runner.Waiting, Shown("over")), Is.EqualTo(("steer", false, false)));
         Assert.That((runner.Sim.Speed, runner.Sim.Allows(Trick.Grab)), Is.EqualTo((20d, false)), "with its rules again");
 
-        // Endless afterwards is as ever: the ticket is still there, and the run counts.
+        // Endless afterwards is as ever: the run gets a ticket and counts.
+        Assert.That(tickets, Is.Zero, "a quest run asks for none");
         yield return Press("pause");
         yield return Press("abort");
         yield return Press("abort");
@@ -1594,23 +1603,116 @@ public sealed class MenuTests
     }
 
     [UnityTest]
-    public IEnumerator Without_a_connection_the_toggle_is_locked_on_practice_and_unlocks_by_itself()
+    public IEnumerator Without_a_connection_a_ranked_run_starts_at_once_and_says_that_it_is_not_ranked()
     {
         online = false;
         yield return Load();
         yield return Press("endless");
-        yield return null;
-        Assert.That((Chosen, ui.Q("ranked").enabledInHierarchy), Is.EqualTo(("practice", false)));
-        Assert.That(ui.Q<Label>("kind-note").text, Is.EqualTo("Offline: not ranked"));
-        yield return Press("practice"); // it is chosen already
+        Assert.That((Chosen, Look("kind-note")), Is.EqualTo(("ranked", "Ranked if connected")), "before the run nobody knows");
+        yield return Press("play");
+        Assert.That((runner.Waiting, runner.Asking, runner.EarnsCoins, StartNotice()), Is.EqualTo((false, false, false, "No connection: not ranked")));
 
         online = true;
-        yield return Leaderboard.Current.Sync(); // as every 30 seconds
+        yield return Press("pause");
+        yield return Press("abort");
+        yield return Press("abort");
+        yield return Press("play");
+        Assert.That((runner.Record.Seed, runner.EarnsCoins, StartNotice()), Is.EqualTo((7u, true, "Ranked")));
+        yield return Quickly(() => runner.Sim.Time > 3.1);
+        yield return null;
+        Assert.That(StartNotice(), Is.Empty, "only at the start");
+
+        yield return Press("pause");
+        yield return Press("abort");
+        yield return Press("abort");
+        yield return Press("practice");
+        yield return null;
+        Assert.That(Look("kind-note"), Is.Empty);
+        yield return Press("play");
+        Assert.That(StartNotice(), Is.EqualTo("Practice: not ranked"));
+    }
+
+    private string StartNotice() => Shown("start-notice") ? ui.Q<Label>("start-notice").text : "";
+
+    [UnityTest]
+    public IEnumerator A_ticket_that_takes_9_seconds_still_gives_a_ranked_run()
+    {
+        yield return Load();
+        yield return Press("endless");
+        Assert.That(runner.TicketSeconds, Is.EqualTo(10f));
+        var answer = new TaskCompletionSource<bool>();
+        ticketWait = answer.Task;
+        yield return Press("play");
+        Assert.That((runner.Waiting, runner.Asking, Shown("asking"), Seen("start-unranked")), Is.EqualTo((true, true, true, false)), "nothing flashes up");
+        yield return new WaitForSecondsRealtime(1.2f);
+        Assert.That((Seen("start-unranked"), Look("asking")), Is.EqualTo((true, "Connecting ... START UNRANKED")));
+        yield return new WaitForSecondsRealtime(7.8f);
+        Assert.That(runner.Waiting, "still waits");
+        answer.SetResult(true);
         yield return null;
         yield return null;
-        Assert.That(ui.Q("ranked").enabledInHierarchy);
-        Assert.That(ui.Q<Label>("kind-note").text, Is.Empty);
-        Assert.That(Chosen, Is.EqualTo("ranked"), "it unlocks to what the player had chosen before");
+        Assert.That((runner.Waiting, runner.Asking, Shown("asking"), runner.Record.Seed, StartNotice()), Is.EqualTo((false, false, false, 7u, "Ranked")));
+    }
+
+    [UnityTest]
+    public IEnumerator A_retry_without_an_answer_starts_unranked_and_a_ticket_that_comes_later_is_thrown_away([Values] bool impatient)
+    {
+        yield return Load();
+        yield return Press("endless");
+        yield return Press("play");
+        yield return Quickly(() => runner.CanRestart);
+        yield return null;
+        runner.TicketSeconds = 2f; // not waited for in full
+        var answer = new TaskCompletionSource<bool>();
+        ticketWait = answer.Task;
+        Simulation over = runner.Sim;
+        yield return Press("retry");
+        float start = Time.unscaledTime;
+        Assert.That((runner.Sim == over, runner.Asking, Shown("over")), Is.EqualTo((true, true, true)));
+        if (impatient)
+        {
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Press("start-unranked");
+        }
+        else while (runner.Asking) yield return null;
+        yield return null;
+        Assert.That(Time.unscaledTime - start, impatient ? Is.LessThan(2f) : Is.InRange(1.9f, 3f));
+        Assert.That((runner.Waiting, runner.EarnsCoins, StartNotice()), Is.EqualTo((false, false, "No connection: not ranked")));
+
+        Simulation unranked = runner.Sim;
+        uint seed = runner.Record.Seed;
+        answer.SetResult(true);
+        yield return null;
+        yield return null;
+        Assert.That((runner.Sim == unranked, tickets), Is.EqualTo((true, 2)), "the late one does not touch the run");
+        uploaded = null;
+        yield return Quickly(() => runner.CanRestart);
+        yield return null;
+        Assert.That((Uploaded().Setup.TicketId, Uploaded().Setup.Seed), Is.EqualTo(("", seed)));
+        Assert.That(Look("rank"), Does.StartWith("Not ranked: no connection at the start"));
+
+        yield return Press("retry");
+        Assert.That((tickets, runner.EarnsCoins), Is.EqualTo((3, true)), "the next run asks for its own");
+    }
+
+    [UnityTest]
+    public IEnumerator Back_and_leaving_the_app_drop_the_run_that_waits_for_its_ticket([Values] bool away)
+    {
+        yield return Load();
+        yield return Press("endless");
+        var answer = new TaskCompletionSource<bool>();
+        ticketWait = answer.Task;
+        yield return Press("play");
+        if (away) SendToBackground();
+        else yield return Back();
+        yield return null;
+        Assert.That((runner.Asking, Shown("asking"), Shown("mode"), Shown("pause-screen")), Is.EqualTo((false, false, true, false)));
+        answer.SetResult(true);
+        yield return null;
+        yield return null;
+        Assert.That(runner.Waiting, "nothing starts while nobody waits for it");
+        yield return Press("play");
+        Assert.That((runner.Waiting, tickets), Is.EqualTo((false, 2)));
     }
 
     [UnityTest]
