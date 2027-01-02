@@ -99,7 +99,7 @@ public static class QuestSave
         Save(progress.ToString());
         _ = Sync();
         if (Account.Current.Player != null) return;
-        // The first progress creates the player. Their next run may be a ranked one, and that needs a ticket before it starts.
+        // The first progress creates the player, and the daily challenge can be loaded.
         _ = Account.Current.Connect();
         _ = Leaderboard.Current.Sync();
     }

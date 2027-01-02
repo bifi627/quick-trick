@@ -176,6 +176,8 @@ MonoBehaviour:
   - rid: 8028862197467709513
   - rid: 8028862199648485449
   - rid: 1820822101983756294
+  - rid: 1820822103431315460
+  - rid: 1820822103431315461
   references:
     version: 2
     RefIds:
@@ -186,6 +188,20 @@ MonoBehaviour:
         m_Metadata:
           m_Items: []
         m_Value: "FAHRT UND {0} {0:plural:M\xDCNZE|M\xDCNZEN} GEHEN VERLOREN - NOCHMAL TIPPEN"
+    - rid: 1820822103431315460
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 2981559811174400
+        m_Metadata:
+          m_Items: []
+        m_Value: Gewertet
+    - rid: 1820822103431315461
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 2981559819563008
+        m_Metadata:
+          m_Items: []
+        m_Value: OHNE WERTUNG STARTEN
     - rid: 8028862082195915051
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -402,7 +418,7 @@ MonoBehaviour:
         m_KeyId: 1928065053
         m_Metadata:
           m_Items: []
-        m_Value: Gewertet
+        m_Value: Gewertet, wenn verbunden
     - rid: 8028862082195915082
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -423,7 +439,7 @@ MonoBehaviour:
         m_KeyId: 1928065056
         m_Metadata:
           m_Items: []
-        m_Value: 'Offline: nicht gewertet'
+        m_Value: 'Keine Verbindung: nicht gewertet'
     - rid: 8028862082195915085
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -472,7 +488,7 @@ MonoBehaviour:
         m_KeyId: 1928065063
         m_Metadata:
           m_Items: []
-        m_Value: 'Nicht gewertet: beim Start offline'
+        m_Value: 'Nicht gewertet: beim Start keine Verbindung'
     - rid: 8028862082195915092
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:

@@ -26,6 +26,7 @@ public sealed class Account
     private const string Json = "application/json";
     private const int TimeoutSeconds = 10;
     private static readonly TimeSpan Margin = TimeSpan.FromMinutes(5); // a token about to expire is not worth sending
+    private static readonly TimeSpan AwakeFor = TimeSpan.FromMinutes(3); // the server falls asleep 5 to 10 minutes after a request
 
     /// <summary>Sends one request. Status 0 means that no answer came.</summary>
     /// <param name="replaced">The token of the player who gives way to the one of <paramref name="token"/>, for the one request that needs it.</param>
@@ -46,6 +47,8 @@ public sealed class Account
     private Stored stored;
     private string idToken;
     private DateTime idTokenEnd;
+    private DateTime lastAnswer; // when our server last answered a request of this session
+    private Task warming;
     private Task<string> signingIn;
     private int session;           // counts up when another player takes the place of this one: what the old one asked for must not reach the new one
     private bool refused;          // Firebase does not accept the stored sign-in any more, such as after a new password on another device
@@ -87,6 +90,17 @@ public sealed class Account
 
     /// <summary>Signs in and fetches the player from the server, which creates them the first time. False without a connection, or if there is no account yet.</summary>
     public async Task<bool> Connect() => TakePlayer(balances, await Send("PUT", "/v1/player"));
+
+    /// <summary>
+    /// Call it when a run may start soon: after some minutes without a request it sends one, which wakes the server, and it renews a token about to expire. Otherwise
+    /// the start of a ranked run would wait for both. Not for the start of the app, which asks for the player anyway.
+    /// </summary>
+    public void WarmUp()
+    {
+        if (lastAnswer == default || warming is { IsCompleted: false }) return;
+        if (TokenIsFresh && (now() - lastAnswer).Duration() < AwakeFor) return;
+        warming = Send("PUT", "/v1/player"); // the answer is not read: a new name may be on its way at the same time
+    }
 
     /// <summary>Gives the player a name. Returns what to tell the player if that failed, or null if it was accepted.</summary>
     public async Task<Message> Rename(string name)
@@ -212,7 +226,7 @@ public sealed class Account
         if (email != null) _ = http("POST", MailUrl, Json, JsonUtility.ToJson(new ConfirmMail { idToken = idToken }), null, null);
     }
 
-    /// <summary>After a login: fetches the name, a ticket for the next run and the quests.</summary>
+    /// <summary>After a login: fetches the name, the board, the daily challenge and the quests.</summary>
     private Task Arrive()
     {
         _ = Leaderboard.Current.Sync(); // not awaited: it may have runs to upload
@@ -365,6 +379,7 @@ public sealed class Account
         int asked = session;
         var answer = await http(method, ServerUrl + path, Json, json, token, null);
         if (asked != session) return (0, null);
+        if (answer.Status != 0) lastAnswer = now();
         if (answer.Status != 401) return answer;
 
         // The phone's clock may be wrong, so that the token looked fresh here. Once more with a new one.
@@ -379,9 +394,10 @@ public sealed class Account
     private Task<string> IdToken()
     {
         if (signingIn is { IsCompleted: false }) return signingIn;
-        if (idToken != null && now() < idTokenEnd - Margin) return Task.FromResult(idToken);
-        return signingIn = SignIn();
+        return TokenIsFresh ? Task.FromResult(idToken) : signingIn = SignIn();
     }
+
+    private bool TokenIsFresh => idToken != null && now() < idTokenEnd - Margin;
 
     private async Task<string> SignIn()
     {

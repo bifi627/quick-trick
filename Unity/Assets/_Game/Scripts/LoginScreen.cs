@@ -95,7 +95,7 @@ public sealed class LoginScreen : MonoBehaviour
         get
         {
             Account account = Account.Current;
-            if (account.Offered || account.Player == null || !account.NeedsLogin || !runner.CanRestart) return false;
+            if (account.Offered || account.Player == null || !account.NeedsLogin || !runner.CanRestart || runner.Asking) return false;
             if (FormShown || GetComponent<NamePrompt>().Shown || GetComponent<SettingsPanel>().Shown || GetComponent<BoardScreen>().Shown) return false;
             return runner.FinishedQuest?.Gates == Feature.Endless || (runner.Counts && Leaderboard.Current.LastRunPlace != null);
         }

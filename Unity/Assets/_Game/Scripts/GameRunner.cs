@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using Game.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -77,7 +79,7 @@ public sealed class GameRunner : MonoBehaviour
         }
     }
     /// <summary>True while a menu holds the run, whether or not a prompt does too.</summary>
-    public bool InMenu => paused || Waiting;
+    public bool InMenu => paused || Waiting || Asking;
     /// <summary>The prompt that waits for its input, or null.</summary>
     public Prompt Prompt { get; private set; }
     /// <summary>The challenge of a quest that this run plays, or null.</summary>
@@ -103,14 +105,20 @@ public sealed class GameRunner : MonoBehaviour
     public bool Waiting { get; private set; }
     /// <summary>The player's choice: runs take no ticket and are not ranked. It holds until they choose again or the app closes.</summary>
     public bool Practice { get; set; }
-    /// <summary>True if the next run can be a ranked one, whatever the player chose.</summary>
-    public bool CanRank => StartMetres <= 0f && Leaderboard.Current.HasTicket;
-    /// <summary>True if the next run will be a ranked one.</summary>
+    /// <summary>True if the next run can be a ranked one, whatever the player chose. Whether it is one is only known once the server has given out its ticket.</summary>
+    public bool CanRank => StartMetres <= 0f && !Leaderboard.Current.Outdated;
+    /// <summary>True if the next run will ask for a ticket.</summary>
     public bool NextIsRanked => CanRank && !Practice;
     /// <summary>The player gets the coins of this run, once the server has it: it was started with a ticket.</summary>
     public bool EarnsCoins => recorder.Replay.Setup.TicketId != "";
-    /// <summary>What to tell the player before a run: whether it will be ranked, and if not, why.</summary>
-    public string NextRunNotice => StartMetres > 0f ? "next-test" : NextIsRanked || !CanRank ? Leaderboard.Current.NextRunNotice : "practice-unranked";
+    /// <summary>What to tell the player before a run, as the key of a text: that it can be ranked, or why not.</summary>
+    public string NextRunNotice => StartMetres > 0f ? "next-test" : Leaderboard.Current.Outdated ? "next-outdated" : Practice ? "practice-unranked" : "next-ranked";
+    /// <summary>What to tell the player when an endless run has started, as the key of a text: whether it is ranked, and if not, why. Null for any other run.</summary>
+    public string StartNotice { get; private set; }
+    /// <summary>True while a ranked run is about to start and waits for its ticket. What was there before stands still meanwhile.</summary>
+    public bool Asking => asking != null;
+    /// <summary>For how many seconds it has waited.</summary>
+    public float AskingSeconds => Asking ? Time.unscaledTime - askedAt : 0f;
     /// <summary>For trying things out: the next run starts at the speed a normal run has after this many metres. Such a run is not saved.</summary>
     public float StartMetres { get; set; }
     /// <summary>False for a run that started faster than normal, a quest run and a daily one: it is not saved, not on the leaderboard and never the best.</summary>
@@ -124,7 +132,12 @@ public sealed class GameRunner : MonoBehaviour
 
     /// <summary>How often to try again what the server has not got yet. Only a test changes it.</summary>
     public float SyncSeconds { get; set; } = 30f;
+    /// <summary>The longest wait for a ticket: a server that sleeps needs 7 to 9 seconds (measured on 2 January 2027). Then the run starts unranked. Only a test changes it.</summary>
+    public float TicketSeconds { get; set; } = 10f;
 
+    private Task<RunSetup> asking; // for a ticket
+    private CancellationTokenSource stopAsking;
+    private float askedAt;
     private bool paused;
     private int promptsShown; // of this run's challenge; where the multiplier is taught, a bit per multiplier
     private int jumpTricks; // done in this jump, or a prompt has asked for them; a bit per trick
@@ -172,10 +185,16 @@ public sealed class GameRunner : MonoBehaviour
 #endif
     }
 
+    // In a browser too, which sends no OnApplicationPause.
+    private void OnApplicationFocus(bool here)
+    {
+        if (here) Account.Current.WarmUp();
+    }
+
     /// <summary>Back to standing still for the menu pages. A run that was not over is dropped.</summary>
     public void ShowWaiting()
     {
-        Begin(new RunSetup { Seed = RandomSeed() }, null); // no ticket: there may be none yet, and it is for a run that is played
+        Begin(new RunSetup { Seed = RandomSeed() }, null); // no ticket: that is for a run that is played
         Waiting = true;
     }
 
@@ -223,16 +242,50 @@ public sealed class GameRunner : MonoBehaviour
         dailyStart = week.day; // the server's day: this phone's clock can be wrong
     }
 
-    /// <summary>Starts an endless run on a new random track, or on the given one, which is how a test gets a track it knows.</summary>
+    /// <summary>
+    /// Starts an endless run on a new track, or on the given one, which is how a test gets a track it knows. A run that can be ranked first asks for a ticket and
+    /// starts with the answer, which is known at once without a connection: see <see cref="Asking"/>.
+    /// </summary>
     public void StartRun(ITrackSource track = null)
     {
+        if (Asking) return;
+        if (!NextIsRanked || track != null)
+        {
+            StartEndless(null, track);
+            return;
+        }
+        stopAsking = new CancellationTokenSource();
+        askedAt = Time.unscaledTime;
+        asking = Leaderboard.Current.AskForTicket(stopAsking.Token);
+        StartWhenAnswered();
+    }
+
+    /// <summary>Does not wait for the ticket any longer: the run starts now and is not ranked.</summary>
+    public void StartUnranked()
+    {
+        if (Asking) StartEndless(null);
+    }
+
+    /// <summary>Drops the run that was about to start. A ticket that still comes is thrown away.</summary>
+    public void StopAsking()
+    {
+        stopAsking?.Cancel();
+        stopAsking = null;
+        asking = null;
+    }
+
+    private void StartWhenAnswered()
+    {
+        if (asking.IsCompleted || AskingSeconds >= TicketSeconds) StartEndless(asking.IsCompletedSuccessfully ? asking.Result : null);
+    }
+
+    /// <param name="ticket">What the server gave out for this run. Null for a random track, which is not ranked.</param>
+    private void StartEndless(RunSetup ticket, ITrackSource track = null)
+    {
         Counts = StartMetres <= 0f;
-        // A new track every run. Only a run that can be ranked may use up a ticket.
-        RunSetup setup = Counts && !Practice && track == null
-            ? Leaderboard.Current.NextRun()
-            : new RunSetup { Seed = RandomSeed(), StartMetres = Math.Max(0f, StartMetres) };
         Waiting = false;
-        Begin(setup, track);
+        Begin(ticket ?? new RunSetup { Seed = RandomSeed(), StartMetres = Math.Max(0f, StartMetres) }, track);
+        StartNotice = ticket != null ? "now-ranked" : NextRunNotice == "next-ranked" ? "next-offline" : NextRunNotice;
     }
 
     /// <summary>
@@ -259,6 +312,8 @@ public sealed class GameRunner : MonoBehaviour
     {
         Challenge = setup.Mode == RunSetup.Quest ? Quests.Find(setup.ChallengeId) : null;
         Daily = null;
+        StartNotice = null;
+        StopAsking();
         MarksReached = 0;
         NewMark = false;
         Prompt = null;
@@ -291,6 +346,7 @@ public sealed class GameRunner : MonoBehaviour
 
     private void Update()
     {
+        if (Asking) StartWhenAnswered();
         // Events of the last frame stay readable until now, so the HUD can show them in LateUpdate.
         Sim.Events.Clear();
         ReadTouches();

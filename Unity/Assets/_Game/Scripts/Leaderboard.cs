@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Game.Core;
 using UnityEngine;
 
 /// <summary>
-/// Gets tickets for ranked runs, uploads finished runs and fetches the board and the daily challenge. A run never waits for it: it takes the ticket that is
-/// at hand, or none and is unranked, and finished runs wait as files until the server has them. Call it from the main thread. docs/server.md has the server's side.
+/// Gets the ticket of each ranked run when it starts, uploads finished runs and fetches the board and the daily challenge. Finished runs wait as files until the
+/// server has them. Call it from the main thread. docs/server.md has the server's side.
 /// </summary>
 public sealed class Leaderboard
 {
@@ -18,8 +19,7 @@ public sealed class Leaderboard
 #else
     private const bool TestBuild = false;
 #endif
-    // The server takes a ticket for 24 hours, counted until the upload. The rest is for the run and a short time without connection.
-    private static readonly TimeSpan TicketLife = TimeSpan.FromHours(23);
+    private const float RetrySeconds = 0.5f; // between two requests for the same ticket
 
     private static Leaderboard current;
 
@@ -30,13 +30,12 @@ public sealed class Leaderboard
         set => current = value;
     }
 
-    private readonly string board, ticketFile, dailyFile, uploads;
+    private readonly string board, dailyFile, uploads;
     private readonly Func<DateTime> now;
-    private Ticket ticket; // for the next run, null while there is none
     private DailyWeek daily; // as last fetched, also of a day that is over
     private DateTime told; // when the server last answered with it, on this phone's clock
     private bool dailyOld = true; // the server may know more: in each session once, and after each daily run it got
-    private Task fetching, uploading;
+    private Task uploading;
     private string lastRun;            // the id of the run that ended last in this session
     private bool lastRanked, lastPractice, added; // added: a run came in while the others were being uploaded
     private RunState lastState;
@@ -50,15 +49,14 @@ public sealed class Leaderboard
     /// <summary>The server has newer rules than this app, so its runs cannot be ranked.</summary>
     public bool Outdated { get; private set; }
 
-    /// <param name="folder">Where the ticket and the waiting runs are kept. They belong to the account, so they lie beside it.</param>
+    /// <param name="folder">Where the waiting runs are kept. They belong to the account, so they lie beside it.</param>
     public Leaderboard(string folder, string board, Func<DateTime> now = null)
     {
         this.board = board;
         this.now = now ?? (() => DateTime.UtcNow);
-        ticketFile = Path.Combine(folder, "ticket.json");
         dailyFile = Path.Combine(folder, "daily.json");
         uploads = Path.Combine(folder, "uploads");
-        Try(() => { if (File.Exists(ticketFile)) ticket = Account.Parse<Ticket>(File.ReadAllText(ticketFile)); });
+        Try(() => File.Delete(Path.Combine(folder, "ticket.json"))); // from a version that fetched tickets in advance (until January 2027)
         Try(() => { if (File.Exists(dailyFile)) daily = DailyWeek.Parse(File.ReadAllText(dailyFile)); });
         if (daily?.rulesVersion < GameConfig.RulesVersion) daily = null; // loaded before the app was updated
     }
@@ -77,16 +75,6 @@ public sealed class Leaderboard
         : null;
 
     private string Today => now().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
-    /// <summary>True if <see cref="NextRun"/> would be a ranked one.</summary>
-    public bool HasTicket => Usable(ticket);
-
-    /// <summary>What to tell the player before a run, as the key of a text: whether <see cref="NextRun"/> would be a ranked one.</summary>
-    public string NextRunNotice =>
-        HasTicket ? "next-ranked"
-        : Outdated ? "next-outdated"
-        : fetching is { IsCompleted: false } ? "next-connecting"
-        : "next-offline";
 
     /// <summary>
     /// What to tell the player about the last run, as the key of a text: that it is on its way, or why it is not ranked. Null if there is nothing to explain.
@@ -131,21 +119,28 @@ public sealed class Leaderboard
     /// <summary>Test runs have a board of their own.</summary>
     public static string BoardFor(bool editor, bool testBuild) => editor || testBuild ? "test" : "endless";
 
-    /// <summary>The start of a run that can be ranked: with the server's seed if a ticket is at hand, with a random one if not.</summary>
-    public RunSetup NextRun()
+    /// <summary>
+    /// Asks the server for a ticket: the start of a ranked run, on the server's track. Null if there is none to be had, at once without a connection. A server
+    /// that is waking up answers with errors, so after those it asks again until <paramref name="stop"/>. Only for a run that starts now: a ticket is never kept,
+    /// so that the server knows since when the track was known.
+    /// </summary>
+    public async Task<RunSetup> AskForTicket(CancellationToken stop)
     {
-        var setup = new RunSetup { Seed = (uint)UnityEngine.Random.Range(int.MinValue, int.MaxValue) };
-        if (Usable(ticket))
+        while (!Outdated && !stop.IsCancellationRequested)
         {
-            setup.Seed = ticket.seed;
-            setup.Mode = ticket.mode;
-            setup.TicketId = ticket.ticketId;
-            setup.ChallengeId = ticket.challengeId ?? "";
+            var (status, body) = await Account.Current.Send("POST", "/v1/tickets", JsonUtility.ToJson(new TicketRequest { board = board }));
+            if (status == 200)
+            {
+                if (Account.Parse<Ticket>(body) is not { ticketId: { Length: > 0 } } ticket) return null;
+                Outdated = ticket.rulesVersion > GameConfig.RulesVersion;
+                if (ticket.rulesVersion != GameConfig.RulesVersion || ticket.board != board || ticket.mode != RunSetup.Endless) return null;
+                return new RunSetup { Seed = ticket.seed, Mode = ticket.mode, TicketId = ticket.ticketId, ChallengeId = ticket.challengeId ?? "" };
+            }
+            if (status is not (404 or 408 or >= 500)) return null; // 404 is Railway's while nothing runs there
+            float again = Time.unscaledTime + RetrySeconds;
+            while (Time.unscaledTime < again && !stop.IsCancellationRequested) await Awaitable.NextFrameAsync();
         }
-        ticket = null; // good for one run, also if the app is closed during it
-        Try(() => File.Delete(ticketFile));
-        Sync();
-        return setup;
+        return null;
     }
 
     /// <summary>Keeps a finished run until the server has it.</summary>
@@ -193,13 +188,11 @@ public sealed class Leaderboard
         Sync();
     }
 
-    /// <summary>Fetches a ticket if there is none, sends the waiting runs and then fetches the board and the daily challenge if they may have changed. Cheap when there is nothing to do; what fails is left for the next call.</summary>
+    /// <summary>Sends the waiting runs and then fetches the board and the daily challenge if they may have changed. Cheap when there is nothing to do; what fails is left for the next call.</summary>
     public Task Sync()
     {
-        // Side by side: a quick retry must not wait for its ticket behind slow uploads.
-        if (fetching is not { IsCompleted: false }) fetching = FetchTicket();
         if (uploading is not { IsCompleted: false }) uploading = UploadAll();
-        return Task.WhenAll(fetching, uploading);
+        return uploading;
     }
 
     /// <summary>A run still waits for the server.</summary>
@@ -213,16 +206,14 @@ public sealed class Leaderboard
         }
     }
 
-    /// <summary>Another player takes over this device: the ticket, the medals and the runs that still wait belong to the one before, and the server would refuse the runs.</summary>
+    /// <summary>Another player takes over this device: the medals and the runs that still wait belong to the one before, and the server would refuse the runs.</summary>
     public void Forget()
     {
-        ticket = null;
         daily = null;
         Board = null;
         lastRanked = lastPractice = false;
         boardWanted++;
-        fetching = uploading = null; // Account does not let the answers to an earlier player through
-        Try(() => File.Delete(ticketFile));
+        uploading = null; // Account does not let the answers to an earlier player through
         Try(() => File.Delete(dailyFile));
         Try(() => { if (Directory.Exists(uploads)) Directory.Delete(uploads, true); });
     }
@@ -259,6 +250,7 @@ public sealed class Leaderboard
         bool unsent = Unsent;
         foreach (Daily day in fresh.Days) day.ridden = unsent ? daily?.Find(day.day)?.ridden ?? 0 : 0;
         daily = fresh;
+        Outdated = fresh.rulesVersion > GameConfig.RulesVersion;
         told = now();
         dailyOld = fresh.Days.Any(day => day.ridden > 0); // then the server has more to say
         SaveDaily();
@@ -291,25 +283,6 @@ public sealed class Leaderboard
         }
     }
 
-    private async Task FetchTicket()
-    {
-        if (Usable(ticket) || Outdated) return;
-        var (status, body) = await Account.Current.Send("POST", "/v1/tickets", JsonUtility.ToJson(new TicketRequest { board = board }));
-        if (status != 200 || Account.Parse<Ticket>(body) is not { ticketId: { Length: > 0 } } fresh) return;
-        Outdated = fresh.rulesVersion > GameConfig.RulesVersion;
-        fresh.fetched = now().Ticks;
-        if (!Usable(fresh)) return;
-        ticket = fresh;
-        Try(() => File.WriteAllText(ticketFile, JsonUtility.ToJson(ticket)));
-    }
-
-    private bool Usable(Ticket t)
-    {
-        if (t == null || t.rulesVersion != GameConfig.RulesVersion || t.board != board || t.mode != RunSetup.Endless) return false;
-        long age = now().Ticks - t.fetched;
-        return age >= 0 && age < TicketLife.Ticks;
-    }
-
     /// <summary>A full disk must not stop the game.</summary>
     private static void Try(Action file)
     {
@@ -326,7 +299,6 @@ public sealed class Leaderboard
         public string ticketId, board, mode, challengeId;
         public uint seed;
         public int rulesVersion;
-        public long fetched; // ours: when, on this phone's clock
     }
 
     [Serializable] public sealed class Me { public int place; public string run; }

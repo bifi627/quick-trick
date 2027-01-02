@@ -24,7 +24,9 @@ public sealed class Hud : MonoBehaviour
     /// <summary>From here on each second of the clock shows and sounds.</summary>
     public const int LastSeconds = 10;
 
-    private Label score, multiplier, promptLine, lineBonus, clock, coinCount;
+    private const float StartNoticeSeconds = 3f; // of the run
+
+    private Label startNotice, score, multiplier, promptLine, lineBonus, clock, coinCount;
     private VisualElement hearts, goals, goalRows, prompt, finger, combo, coin, boost, steerLine, medalPop, bigMedals;
     private Sign sign;
     private Simulation shownRun;
@@ -42,6 +44,7 @@ public sealed class Hud : MonoBehaviour
     private void OnEnable()
     {
         VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+        startNotice = root.Q<Label>("start-notice");
         score = root.Q<Label>("score");
         multiplier = root.Q<Label>("multiplier");
         clock = root.Q<Label>("clock");
@@ -86,6 +89,9 @@ public sealed class Hud : MonoBehaviour
             clock.EnableInClassList("last", left <= LastSeconds);
             if (left <= LastSeconds) Bump(clock, ref unbumpClock);
         }
+
+        startNotice.Say(runner.StartNotice);
+        startNotice.EnableInClassList("show", runner.StartNotice != null && sim.Time < StartNoticeSeconds);
 
         bool allMet = true;
         for (int i = 0; i < goalRows.childCount && runner.Challenge != null; i++)
