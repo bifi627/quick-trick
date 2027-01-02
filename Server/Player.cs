@@ -20,7 +20,8 @@ public sealed class Player
 }
 
 /// <summary>What the app gets to see of a player.</summary>
-public sealed record PlayerView(string Name, int Tag);
+/// <param name="Balance">The coins they have, see <see cref="PlayerEndpoints.BalanceOf"/>.</param>
+public sealed record PlayerView(string Name, int Tag, int Balance);
 
 public sealed record NameRequest(string? Name);
 
@@ -38,7 +39,7 @@ public static class PlayerEndpoints
     public static void MapPlayer(this IEndpointRouteBuilder v1)
     {
         // All but the last create the player if needed, so the app can call them in any order and repeat them.
-        v1.MapPut("/player", async (ClaimsPrincipal user, ServerDb db) => View(await db.PlayerFor(user)));
+        v1.MapPut("/player", async (ClaimsPrincipal user, ServerDb db) => await db.View(await db.PlayerFor(user)));
 
         v1.MapPut("/player/name", async (NameRequest request, ClaimsPrincipal user, ServerDb db) =>
         {
@@ -48,7 +49,7 @@ public static class PlayerEndpoints
             var player = await db.PlayerFor(user);
             player.Name = name;
             await db.SaveChangesAsync();
-            return Results.Ok(View(player));
+            return Results.Ok(await db.View(player));
         });
 
         // Adds to what is stored and answers with all of it. Nothing is ever taken away, so devices can send in any order.
@@ -77,7 +78,7 @@ public static class PlayerEndpoints
             var uid = replaced.FindFirstValue("sub");
             await db.Players.Where(p => p.FirebaseUid == uid && p.Id != player.Id)
                 .ExecuteUpdateAsync(set => set.SetProperty(p => p.ReplacedById, player.Id));
-            return Results.Ok(View(player));
+            return Results.Ok(await db.View(player));
         });
 
         // The database deletes the player's runs and tickets with them, and the players they replaced with theirs.
@@ -126,5 +127,11 @@ public static class PlayerEndpoints
         return await db.Players.SingleAsync(p => p.FirebaseUid == uid);
     }
 
-    private static PlayerView View(Player player) => new(player.Name, player.Id);
+    /// <summary>
+    /// The coins of all ranked endless runs. Without a ticket the app picks the track, and everybody can repeat a daily one, so a track with many coins could be farmed there.
+    /// </summary>
+    public static Task<int> BalanceOf(this ServerDb db, int player) =>
+        db.Runs.Where(r => r.PlayerId == player && r.Board == Boards.Endless && r.Ranked).SumAsync(r => r.Record.Coins);
+
+    private static async Task<PlayerView> View(this ServerDb db, Player player) => new(player.Name, player.Id, await db.BalanceOf(player.Id));
 }

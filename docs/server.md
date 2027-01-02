@@ -5,13 +5,13 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 | Endpoint | Token | Answer |
 | --- | --- | --- |
 | `GET /health` | no | `{"rulesVersion":2}`, the `GameConfig.RulesVersion` it was built with |
-| `PUT /v1/player` | yes | `{"name":"Rider-4821","tag":1000}`; creates the player on their first request |
+| `PUT /v1/player` | yes | `{"name":"Rider-4821","tag":1000,"balance":1234}`; creates the player on their first request. `balance`: "Coins" below |
 | `PUT /v1/player/name` with `{"name":"..."}` | yes | the same with the new name, or 400 with what is wrong as a code and its numbers: `{"code":"name-length","numbers":[2,16]}`, `name-characters` or `name-no-letter` with no numbers. The app has the sentence for each code in its languages, and a general one for a code it does not know |
 | `PUT /v1/player/quests` with `{"quests":["steer","-tutorial"]}` | yes | the same shape with everything stored for this player, the sent entries included |
 | `PUT /v1/player/replaced` with the old player's token in the header `Replaced-Player` | yes, of the login | the login's player as above, or 400 if it is not a login that replaces an anonymous player, or if the old token is expired or bad |
 | `DELETE /v1/player` | yes | 204, also if there is no such player (any more) |
 | `POST /v1/tickets` with `{"board":"endless"}` or `"test"` | yes | `{"ticketId":"...","board":"endless","mode":"endless","challengeId":"","seed":123,"rulesVersion":2}` |
-| `PUT /v1/runs/<run id>` with `{"board":"...","version":"...","platform":"...","replay":"<base64>"}` | yes | `{"score":4711,"ranked":true}`: the server's score. A daily run also sends `"day":"2026-12-30"`, and `"playedOn":"2026-12-31"` (a UTC date too) if that is not the same day, and gets `"medals":2`, what this run has won |
+| `PUT /v1/runs/<run id>` with `{"board":"...","version":"...","platform":"...","replay":"<base64>"}` | yes | `{"score":4711,"ranked":true,"balance":1234}`: the server's score, and the player's coins after this run. A daily run also sends `"day":"2026-12-30"`, and `"playedOn":"2026-12-31"` (a UTC date too) if that is not the same day, and gets `"medals":2`, what this run has won |
 | `GET /v1/boards/endless` or `/test` | yes | `{"me":{"place":62,"run":"<run id>"},"rows":[{"place":1,"name":"Rider","tag":1000,"score":4711}, ...]}`; `me` is null without a ranked run |
 | `GET /v1/daily` | yes | `{"day":"2026-12-30","challengeId":"coin-hunt","seed":123,"marks":[50,80,100],"rulesVersion":2,"best":57,"medals":1,"total":37,"streak":4,"earlier":[{"day":"2026-12-28","challengeId":"coin-hunt","seed":456,"marks":[60,100,130],"best":null,"medals":0}, ...]}`: today's challenge, the player's best result and medals of today, their medals of all days, the streak, and the days of this week before today. `best` is null until a run has counted: a game over does not, except in a One Heart |
 
@@ -35,6 +35,13 @@ An ASP.NET API with Postgres in `Server/`, hosted on Railway at `https://api.qui
 If the end hash in the file differs from the server's, the run counts all the same with the server's score, and the log has a line `Replay mismatch: run ... ended ... there and ... here`. To look into it, save the run's `Replay` column as a file and run `tools/check-replay.cs`. If the phone saw a later end, what it played after the server's is only in the phone's own file. If the server's replay does not even reach game over, the line is logged too, but the run is refused (decided on 24 December 2026), and only the phone still has the file.
 
 **Boards.** A board is not a table: it is the best ranked run of each player among the `Runs` with its `board` key, computed for each request (`Board.cs`). Of equal scores the one the server received first is ahead, so every player has their own place. `rows` holds the first 50 places and five players on each side of the asking one; with a gap between them, `place` jumps. The player ahead of me is the row with `me.place` - 1. `me.run` is the run that counts for me: the app compares it with the run it just sent to know whether that one was a new best. The index `IX_Runs_Board` holds all the query reads, so the replays stay untouched; measured on 24 December 2026 with 50,000 runs of 4,500 players: 15 ms.
+
+**Coins** (#167). A player's balance is the sum of `Coins` over their ranked runs on the board `endless`, computed for each answer (`BalanceOf` in `Player.cs`), not stored.
+
+- **Other runs add nothing.** Without a ticket the app picks the track, and a daily challenge can be repeated, so a track with many coins could be farmed there. Board `test` adds nothing either, so the editor and the test build always have 0.
+- **The rows in `Runs` are the account book.** Whoever deletes old runs takes coins away from players; to save space, delete only the replays.
+- **A run that is refused earns nothing**, for example one that arrives more than 24 hours after its ticket, or one with old rules. So after a change of the rules a player earns nothing until the app is updated.
+- **A replaced player's coins stay with them**, like their runs: the login's player does not get them.
 
 **Daily challenge** (#114, `Daily.cs`). One challenge a day, the same for every player, from 00:00 to 24:00 UTC. The rules of such a run are in `docs/design/rules-spec.md`, "Daily runs".
 
@@ -135,7 +142,7 @@ The number after a name on the board is the player's id. All changes show the ne
   UPDATE "Players" SET "Name" = 'Rider-' || "Id" WHERE "Id" = 1000;
   ```
 
-- **A score.** Find the run, then take it off the board. The run stays stored, and the player's next best run takes its place. For all runs of a player, use `WHERE "PlayerId" = 1000` in the second statement. To undo either, write `SET "Ranked" = ("TicketId" IS NOT NULL)`: a run without a ticket must never be ranked.
+- **A score.** Find the run, then take it off the board. The run stays stored, and the player's next best run takes its place. Its coins are taken from the player's balance too. For all runs of a player, use `WHERE "PlayerId" = 1000` in the second statement. To undo either, write `SET "Ranked" = ("TicketId" IS NOT NULL)`: a run without a ticket must never be ranked.
 
   ```sql
   SELECT "Id", "Score", "ReceivedAt" FROM "Runs" WHERE "PlayerId" = 1000 AND "Board" = 'endless' AND "Ranked" ORDER BY "Score" DESC LIMIT 10;

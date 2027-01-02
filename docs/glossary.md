@@ -17,6 +17,7 @@ Quest mode is being built under issue #16: the tutorial teaches steering, ramps 
 | **Streak** | Days in a row with at least one medal, each won on the day itself. A missed day can still be played until its week (Monday to Sunday) is over, but its medals only count for the total. |
 | **Medal** | What a reached mark gives, so a daily challenge has up to three. Medals have no colours, are only counted, and only the server grants them. |
 | **Quest** | An ordered series of challenges that may give a reward. A quest opens when the one before it is finished. Only a tutorial can be skipped. |
+| **Balance** | The coins a player has: all from their ranked endless runs. Only the server counts them. Nothing can be bought with them yet. |
 | **Task** | A goal with a scope (within one run, or across runs) and a reward. Not tied to a track; counts in endless runs only. Examples: 50 Grabs in one run, 200 coins across runs. |
 | **Tutorial** | A quest that gates a feature of the app and can be skipped as a whole after a confirming tap. A skipped tutorial counts as finished. The first one gates Endless. |
 | **Reward** | What a finished quest or task gives. The kind planned is a trick unlock; no quest gives one yet. What a task rewards is not decided. |
