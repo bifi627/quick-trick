@@ -19,7 +19,9 @@
                 <ui:Label name="multiplier" text="x1" picking-mode="Ignore">
                     <ui:VisualElement name="star-snow" picking-mode="Ignore" />
                 </ui:Label>
-                <ui:VisualElement name="coin" picking-mode="Ignore" />
+                <ui:VisualElement name="coin" picking-mode="Ignore">
+                    <ui:Label name="coin-count" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="combo" picking-mode="Ignore" />
@@ -52,6 +54,10 @@
             <ui:VisualElement name="gap" class="line" picking-mode="Ignore">
                 <ui:VisualElement class="pic i-trophy" picking-mode="Ignore" />
                 <ui:Label name="gap-text" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="earned" class="line" picking-mode="Ignore">
+                <ui:VisualElement class="pic i-coins" picking-mode="Ignore" />
+                <ui:Label name="earned-text" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement name="place" class="line" picking-mode="Ignore">
                 <ui:VisualElement class="pic i-podium" picking-mode="Ignore" />
@@ -230,6 +236,10 @@
         </ui:VisualElement>
     </ui:VisualElement>
     <ui:VisualElement name="corner" picking-mode="Ignore">
+        <ui:VisualElement name="balance" class="plate" picking-mode="Ignore">
+            <ui:VisualElement class="coin" picking-mode="Ignore" />
+            <ui:Label name="balance-text" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:Button name="board-open" class="icon i-podium">
             <ui:VisualElement class="pic" picking-mode="Ignore" />
         </ui:Button>

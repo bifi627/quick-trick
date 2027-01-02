@@ -175,9 +175,17 @@ MonoBehaviour:
   - rid: 8028862196771717128
   - rid: 8028862197467709511
   - rid: 8028862199648485447
+  - rid: 1820822101983756292
   references:
     version: 2
     RefIds:
+    - rid: 1820822101983756292
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 2958409950031872
+        m_Metadata:
+          m_Items: []
+        m_Value: RUN AND {0} {0:plural:COIN|COINS} LOST - TAP AGAIN
     - rid: 8028862082195914833
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -943,7 +951,7 @@ MonoBehaviour:
         m_KeyId: 1472716115537920
         m_Metadata:
           m_Items: []
-        m_Value: With an account you find your name, scores and quests again, on another phone or in the browser.
+        m_Value: With an account you find your name, scores, coins and quests again, on another phone or in the browser.
     - rid: 8028862174259838979
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -999,7 +1007,7 @@ MonoBehaviour:
         m_KeyId: 1472716115537929
         m_Metadata:
           m_Items: []
-        m_Value: This account already has a save. It replaces the name, scores and quests on this device for good.
+        m_Value: This account already has a save. It replaces the name, scores, coins and quests on this device for good.
     - rid: 8028862174259838987
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -1132,14 +1140,14 @@ MonoBehaviour:
         m_KeyId: 1573625180975104
         m_Metadata:
           m_Items: []
-        m_Value: This deletes your name, scores and quests for good, here and on the leaderboard.
+        m_Value: This deletes your name, scores, coins and quests for good, here and on the leaderboard.
     - rid: 8028862180566499330
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
         m_KeyId: 1573625180975105
         m_Metadata:
           m_Items: []
-        m_Value: This deletes your name, scores and quests for good. To confirm, log in again.
+        m_Value: This deletes your name, scores, coins and quests for good. To confirm, log in again.
     - rid: 8028862180566499331
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:

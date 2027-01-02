@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 using Random = UnityEngine.Random;
 
 /// <summary>
-/// Lets a collected coin fly to the coin in the HUD, which then bumps. On its way it stays at the right edge of the picture, so it never covers the track ahead.
+/// Lets a collected coin fly to the coin in the HUD, which then bumps and counts it. On its way it stays at the right edge of the picture, so it never covers the track ahead.
 /// Only for the eye: the rules have paid it already.
 /// </summary>
 public sealed class CoinView : MonoBehaviour
@@ -72,7 +72,7 @@ public sealed class CoinView : MonoBehaviour
             flights.RemoveAt(i);
             one.Coin.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.On;
             one.Landed();
-            if (sameRun) hud.BumpCoin();
+            if (sameRun) hud.ArriveCoin();
         }
     }
 

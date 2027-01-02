@@ -197,6 +197,11 @@ MonoBehaviour:
     m_Flags: 0
     m_Metadata:
       m_Items: []
+  - m_Id: 2958409950031872
+    m_Key: abort-coins
+    m_Flags: 1
+    m_Metadata:
+      m_Items: []
   - m_Id: 1928065040
     m_Key: your-name
     m_Flags: 0

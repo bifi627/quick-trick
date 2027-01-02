@@ -82,8 +82,10 @@ public sealed class TrackViewTests
         Vector2 last = Vector2.zero;
         int frames = 0;
         bool bumped = false;
+        Label count = end.Q<Label>("coin-count");
         for (; Flying().Length > 0; frames++)
         {
+            Assert.That(count.text, Is.EqualTo("0"), "it is not there yet");
             last = cam.WorldToViewportPoint(Flying().Single().transform.position);
             Assert.That(last.x, Is.InRange(0f, 1f));
             if (last.y > 0.6f && last.y < 0.8f) Assert.That(Mathf.Abs(last.x - 0.5f), Is.GreaterThan(0.12f), "beside the track ahead");
@@ -95,6 +97,7 @@ public sealed class TrackViewTests
         Assert.That(1f - last.y, Is.InRange(box.yMin / all.height - 0.03f, box.yMax / all.height + 0.03f), "at its height");
         Assert.That(last.x, Is.EqualTo(box.center.x / all.width).Within(0.08f));
         Assert.That(bumped);
+        Assert.That((count.text, count.resolvedStyle.display), Is.EqualTo(("1", DisplayStyle.Flex)));
         Assert.That(diamonds.particleCount, Is.Zero, "and are gone by then");
         Assert.That(runner.Sim.Distance, Is.GreaterThan(20 + config.DespawnBehind), "the rules have dropped the other one");
         Assert.That(Visible("coin").Single().transform.position.x, Is.EqualTo(0.6f * runner.SlopeHalfWidth).Within(0.01f), "but it stays where it is");

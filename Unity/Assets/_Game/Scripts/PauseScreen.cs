@@ -102,7 +102,8 @@ public sealed class PauseScreen : MonoBehaviour
         if (!sure)
         {
             sure = true;
-            abort.Say("abort-sure");
+            if (runner.EarnsCoins && runner.Record.Coins > 0) abort.Say("abort-coins", runner.Record.Coins);
+            else abort.Say("abort-sure");
             return;
         }
         Close();

@@ -21,8 +21,9 @@ public sealed class MenuPages : MonoBehaviour
 
     private enum Page { Landing, Warning, Endless, Daily, Quests }
 
-    private VisualElement root, hud, landing, warning, mode, dailyPage, marks, questPage, questList, corner, board, dailyWeek;
+    private VisualElement root, hud, landing, warning, mode, dailyPage, marks, questPage, questList, corner, board, balance, dailyWeek;
     private Button endless, daily, quests, modeBack, dailyBack, dailyPlay, questsBack, warningBack, warningPlay, warningSkip, play, ranked, practice, home;
+    private BalanceSign balanceSign;
     private Label note, questsNote, dailyNote, dailyName, dailyBest, dailyTotal, dailyStreak, dailyNotice;
     private List<VisualElement> cardMedals; // three, lowest first
     private readonly Button[] days = new Button[7]; // Monday first
@@ -42,6 +43,8 @@ public sealed class MenuPages : MonoBehaviour
         questPage = root.Q("quests-page");
         corner = root.Q("corner");
         board = root.Q("board-open"); // BoardScreen opens the list
+        balance = root.Q("balance");
+        balanceSign = new BalanceSign(balance, root.Q("earned")[0]);
         note = root.Q<Label>("kind-note");
         endless = root.Q<Button>("endless");
         quests = root.Q<Button>("quests");
@@ -130,10 +133,16 @@ public sealed class MenuPages : MonoBehaviour
         var login = GetComponent<LoginScreen>();
         bool asked = GetComponent<NamePrompt>().Shown || login.FormShown;
         root.EnableInClassList("asked", asked);
-        root.EnableInClassList("covered", asked || login.OfferShown || GetComponent<SettingsPanel>().Shown || GetComponent<BoardScreen>().Shown);
+        bool covered = asked || login.OfferShown || GetComponent<SettingsPanel>().Shown || GetComponent<BoardScreen>().Shown;
+        root.EnableInClassList("covered", covered);
         corner.EnableInClassList("show", waiting || over);
         corner.SetEnabled(waiting || runner.CanRestart); // a late steering tap must not open anything
         board.EnableInClassList("hide", waiting ? page != Page.Endless : !runner.IsEndless); // only endless has one
+
+        int? coins = Account.Current.Balance;
+        balance.EnableInClassList("hide", coins == null || (waiting ? page is not (Page.Landing or Page.Endless) : !runner.IsEndless)); // endless earns them
+        bool paid = over && runner.IsEndless && runner.Counts && Leaderboard.Current.LastRunPaid == true;
+        if ((waiting || over) && !covered) balanceSign.Show(coins, paid ? runner.Record : null); // coins that fly wait until they can be seen
 
         // Locked on Practice while no ranked run is possible. The choice is kept, so it goes back to Ranked by itself.
         bool canRank = runner.CanRank;

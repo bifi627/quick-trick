@@ -175,9 +175,17 @@ MonoBehaviour:
   - rid: 8028862196771717144
   - rid: 8028862197467709513
   - rid: 8028862199648485449
+  - rid: 1820822101983756294
   references:
     version: 2
     RefIds:
+    - rid: 1820822101983756294
+      type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
+      data:
+        m_KeyId: 2958409950031872
+        m_Metadata:
+          m_Items: []
+        m_Value: "FAHRT UND {0} {0:plural:M\xDCNZE|M\xDCNZEN} GEHEN VERLOREN - NOCHMAL TIPPEN"
     - rid: 8028862082195915051
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -939,7 +947,7 @@ MonoBehaviour:
         m_KeyId: 1472716115537920
         m_Metadata:
           m_Items: []
-        m_Value: Mit einem Konto findest du Name, Punkte und Quests wieder, auf einem anderen Handy oder im Browser.
+        m_Value: "Mit einem Konto findest du Name, Punkte, M\xFCnzen und Quests wieder, auf einem anderen Handy oder im Browser."
     - rid: 8028862174259839027
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -995,7 +1003,7 @@ MonoBehaviour:
         m_KeyId: 1472716115537929
         m_Metadata:
           m_Items: []
-        m_Value: "Zu diesem Konto gibt es schon einen Spielstand. Er ersetzt Name, Punkte und Quests auf diesem Ger\xE4t f\xFCr immer."
+        m_Value: "Zu diesem Konto gibt es schon einen Spielstand. Er ersetzt Name, Punkte, M\xFCnzen und Quests auf diesem Ger\xE4t f\xFCr immer."
     - rid: 8028862174259839035
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
@@ -1128,14 +1136,14 @@ MonoBehaviour:
         m_KeyId: 1573625180975104
         m_Metadata:
           m_Items: []
-        m_Value: "Das l\xF6scht Name, Punkte und Quests f\xFCr immer, hier und in der Bestenliste."
+        m_Value: "Das l\xF6scht Name, Punkte, M\xFCnzen und Quests f\xFCr immer, hier und in der Bestenliste."
     - rid: 8028862180566499342
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:
         m_KeyId: 1573625180975105
         m_Metadata:
           m_Items: []
-        m_Value: "Das l\xF6scht Name, Punkte und Quests f\xFCr immer. Melde dich zur Best\xE4tigung noch einmal an."
+        m_Value: "Das l\xF6scht Name, Punkte, M\xFCnzen und Quests f\xFCr immer. Melde dich zur Best\xE4tigung noch einmal an."
     - rid: 8028862180566499343
       type: {class: StringEntry, ns: Unity.Localization, asm: UnityEngine.LocalizationRuntimeModule}
       data:

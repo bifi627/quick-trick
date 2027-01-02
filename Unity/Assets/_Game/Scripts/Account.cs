@@ -51,9 +51,13 @@ public sealed class Account
     private bool refused;          // Firebase does not accept the stored sign-in any more, such as after a new password on another device
     private SignInAnswer waiting;  // an existing save, signed in to but not taken yet
     private string waitingEmail;
+    private int balances;          // how often the server has told us the balance: an answer that was asked for before the latest one came is out of date
 
     /// <summary>The player as the server last described them in this session, null before that.</summary>
     public Player Player { get; private set; }
+
+    /// <summary>The player's coins as the server last told them, also without a connection. Null while it has not.</summary>
+    public int? Balance => stored.balance < 0 ? null : stored.balance;
 
     /// <summary>Firebase's id of the account, null before the first sign-in.</summary>
     public string Uid => stored.uid.Length > 0 ? stored.uid : null;
@@ -82,13 +86,14 @@ public sealed class Account
     }
 
     /// <summary>Signs in and fetches the player from the server, which creates them the first time. False without a connection, or if there is no account yet.</summary>
-    public async Task<bool> Connect() => TakePlayer(await Send("PUT", "/v1/player"));
+    public async Task<bool> Connect() => TakePlayer(balances, await Send("PUT", "/v1/player"));
 
     /// <summary>Gives the player a name. Returns what to tell the player if that failed, or null if it was accepted.</summary>
     public async Task<Message> Rename(string name)
     {
+        int asked = balances;
         var answer = await Send("PUT", "/v1/player/name", JsonUtility.ToJson(new NameRequest { name = name }));
-        if (TakePlayer(answer)) return null;
+        if (TakePlayer(asked, answer)) return null;
         if (answer.Status != 400) return new Message("no-connection");
         // The server answers with a code and its numbers. A code can be newer than this app.
         Problem problem = Parse<Problem>(answer.Body);
@@ -242,7 +247,7 @@ public sealed class Account
         StartOver(new Stored { offered = true });
         if (Take(save.idToken, save.refreshToken, save.expiresIn, save.localId, waitingEmail) == null) return new Message("login-other");
         if (answer.Status == 200) _ = DeleteAccount(old); // of no use to anybody now
-        TakePlayer(answer);
+        TakePlayer(balances, answer);
         await Arrive();
         return null;
     }
@@ -436,11 +441,23 @@ public sealed class Account
         return id;
     }
 
-    private bool TakePlayer((long Status, string Body) answer)
+    /// <param name="asked">What <see cref="balances"/> was when this was asked for.</param>
+    private bool TakePlayer(int asked, (long Status, string Body) answer)
     {
         if (answer.Status != 200 || Parse<Player>(answer.Body) is not { tag: > 0 } player) return false;
         Player = player;
+        if (asked == balances) TakeBalance(answer.Body);
         return true;
+    }
+
+    /// <summary>Keeps the balance in an answer of our server: one about the player, or one to an uploaded run.</summary>
+    public void TakeBalance(string answer)
+    {
+        if (Parse<BalanceAnswer>(answer) is not { balance: >= 0 } told) return;
+        balances++;
+        if (stored.balance == told.balance) return;
+        stored.balance = told.balance;
+        Save();
     }
 
     private static Stored Load(string file)
@@ -501,7 +518,8 @@ public sealed class Account
     }
 
     // The field names are those of the JSON: JsonUtility cannot map them.
-    [Serializable] private sealed class Stored { public string refreshToken = "", uid = "", email = ""; public bool offered; }
+    [Serializable] private sealed class Stored { public string refreshToken = "", uid = "", email = ""; public bool offered; public int balance = -1; }
+    [Serializable] private sealed class BalanceAnswer { public int balance = -1; } // stays -1 if the answer has none
     [Serializable] private sealed class SignInAnswer { public string idToken, refreshToken, expiresIn, localId, email; public bool isNewUser; }
     [Serializable] private sealed class RefreshAnswer { public string id_token, refresh_token, expires_in, user_id; }
     [Serializable] private sealed class LinkRequest { public string idToken, email, password; public bool returnSecureToken = true; }

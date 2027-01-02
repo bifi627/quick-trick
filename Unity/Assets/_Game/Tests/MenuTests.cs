@@ -86,7 +86,7 @@ public sealed class MenuTests
     private Task<(long, string)> Answer(string method, string url, string contentType, string body, string token, string replaced)
     {
         if (!online) return Task.FromResult((0L, (string)null));
-        string answer = "{\"name\":\"Rider-4821\",\"tag\":1000}";
+        string answer = "{\"name\":\"Rider-4821\",\"tag\":1000,\"balance\":1234}";
         if (url.Contains("googleapis.com")) answer = "{\"idToken\":\"id\",\"refreshToken\":\"refresh\",\"expiresIn\":\"36000000\"}";
         else if (url.EndsWith("/v1/tickets"))
             answer = $"{{\"ticketId\":\"t{++tickets}\",\"board\":\"test\",\"mode\":\"endless\",\"seed\":7,\"rulesVersion\":{GameConfig.RulesVersion}}}";
@@ -94,7 +94,7 @@ public sealed class MenuTests
         {
             uploaded = body;
             if (refuseRuns) return Task.FromResult((422L, "{}"));
-            answer = "{\"score\":1,\"ranked\":false}";
+            answer = "{\"score\":1,\"ranked\":false,\"balance\":1291}";
             if (body.Contains("\"day\"")) wonToday = 2;
         }
         else if (url.EndsWith("/v1/daily")) // seed 54: Ride gets to the finish with 93 coins
@@ -291,6 +291,7 @@ public sealed class MenuTests
             Assert.That(uploaded, Is.Not.Null, "the server gets it");
             Assert.That(Uploaded().Setup.TicketId, Is.Empty);
             Assert.That((Look("rank"), Look("place")), Is.EqualTo(("Practice: not ranked", "[Pedestal] #2 [Up] #1  -100")));
+            Assert.That((runner.Record.Coins > 0, Look("earned")), Is.EqualTo((true, "")), "the coins of a practice run are not kept");
             Assert.That(ui.Q<Label>("next-run").text, Is.EqualTo("Practice: not ranked"));
             Assert.That(Look("why"), Is.EqualTo($"[HeartBreak] [{runner.Record.EndedBy}]"), "nobody steers and nobody jumps for a trick: it ends at an obstacle");
             if (run == 0) yield return Press("retry");
@@ -392,6 +393,163 @@ public sealed class MenuTests
         yield return Quickly(() => runner.CanRestart);
         Assert.That(Uploaded().Setup.TicketId, Is.EqualTo("t2"), "the first ticket went with the dropped run");
         Assert.That(RunLog.Runs.Count, Is.EqualTo(1));
+    }
+
+    [UnityTest]
+    public IEnumerator Abort_names_the_coins_that_are_lost_only_in_a_run_that_earns_them()
+    {
+        yield return Load();
+        yield return Press("endless");
+        yield return Press("play");
+        Assert.That(runner.Record.Coins, Is.Zero);
+        yield return Aborts("RUN IS LOST - TAP AGAIN", "no coins yet");
+        yield return Press("play");
+        yield return Quickly(() => runner.Record.Coins > 0);
+        yield return Aborts(runner.Record.Coins == 1 ? "RUN AND 1 COIN LOST - TAP AGAIN" : $"RUN AND {runner.Record.Coins} COINS LOST - TAP AGAIN", "ranked");
+
+        yield return Press("practice");
+        yield return Press("play");
+        runner.Record.Coins = 5;
+        yield return Aborts("RUN IS LOST - TAP AGAIN", "practice");
+        yield return Press("ranked");
+        yield return Press("mode-back");
+        yield return Press("daily");
+        yield return Press("daily-play");
+        runner.Record.Coins = 5;
+        yield return Aborts("RUN IS LOST - TAP AGAIN", "daily");
+        yield return Press("daily-back");
+        yield return Press("quests");
+        yield return Press("challenge-steer");
+        runner.Record.Coins = 5;
+        yield return Aborts("RUN IS LOST - TAP AGAIN", "quest");
+
+        IEnumerator Aborts(string question, string why)
+        {
+            yield return Press("pause");
+            yield return Press("abort");
+            Assert.That(ui.Q<Button>("abort").text, Is.EqualTo(question), why);
+            yield return Press("abort");
+            Assert.That(runner.Waiting, why);
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator The_menu_shows_the_balance_also_without_a_connection()
+    {
+        online = false;
+        yield return Load();
+        Assert.That(Displayed("balance"), Is.False, "not known yet");
+        online = true;
+        yield return Account.Current.Connect();
+        yield return null;
+        yield return null;
+        Assert.That(Look("balance"), Is.EqualTo("[Plate] [Coin] 1234"));
+
+        online = false;
+        Account.Current = new Account(AccountFile, Answer); // a start of the app
+        yield return Load();
+        Assert.That((Look("balance"), Account.Current.Player), Is.EqualTo(("[Plate] [Coin] 1234", (Player)null)));
+        yield return Press("endless");
+        Assert.That(Displayed("balance"));
+        yield return Press("mode-back");
+        yield return Press("quests");
+        Assert.That(Displayed("balance"), Is.False, "the title is there");
+    }
+
+    [UnityTest]
+    public IEnumerator The_end_screen_shows_the_coins_of_a_ranked_run_as_waiting_until_the_server_has_it([Values] bool refused)
+    {
+        refuseRuns = refused;
+        yield return Load();
+        yield return Press("endless");
+        yield return Press("play");
+        online = false;
+        yield return Quickly(() => runner.CanRestart);
+        yield return null;
+        string coins = $"[Coin] +{runner.Record.Coins}";
+        Assert.That(runner.Record.Coins, Is.Positive);
+        Assert.That((Look("earned"), ui.Q("earned").ClassListContains("waits"), Look("balance")), Is.EqualTo((coins, true, "[Plate] [Coin] 1234")));
+
+        online = true;
+        yield return Leaderboard.Current.Sync(); // as every 30 seconds
+        yield return null;
+        yield return null;
+        if (refused)
+        {
+            Assert.That((Look("earned"), Look("balance")), Is.EqualTo(("", "[Plate] [Coin] 1234")));
+            yield break;
+        }
+        Assert.That((Look("earned"), ui.Q("earned").ClassListContains("waits"), Look("balance")), Is.EqualTo((coins, false, "[Plate] [Coin] 1234")), "they have to get there first");
+        yield return CoinsFlyToTheSign();
+    }
+
+    [UnityTest]
+    public IEnumerator The_sign_counts_the_coins_of_a_run_also_if_the_server_answers_at_once()
+    {
+        yield return Load();
+        yield return Press("endless");
+        yield return Press("play");
+        yield return Quickly(() => runner.Sim.State == RiderState.Over);
+        ui.Q("settings").AddToClassList("show");
+        for (int i = 0; i < 60; i++) yield return null;
+        Assert.That(FlyingCoins(), Is.Empty, "nobody would see them behind the settings");
+        ui.Q("settings").RemoveFromClassList("show");
+        yield return CoinsFlyToTheSign();
+
+        yield return Quickly(() => runner.CanRestart);
+        yield return Press("home");
+        Assert.That(Look("balance"), Is.EqualTo("[Plate] [Coin] 1291"));
+    }
+
+    [UnityTest]
+    public IEnumerator Who_leaves_the_end_screen_while_coins_fly_sees_the_whole_balance()
+    {
+        yield return Load();
+        yield return Press("endless");
+        yield return Press("play");
+        yield return Quickly(() => runner.Sim.State == RiderState.Over);
+        while (!FlyingCoins().Any()) yield return null;
+        GameObject.FindAnyObjectByType<MenuPages>().Home();
+        yield return null;
+        yield return null;
+        Assert.That(Look("balance"), Is.EqualTo("[Plate] [Coin] 1291"));
+    }
+
+    private IEnumerable<VisualElement> FlyingCoins() => ui.Query(className: "flying-coin").ToList().Where(coin => coin.resolvedStyle.display == DisplayStyle.Flex);
+
+    /// <summary>From the coins of the run to the sign, whose number goes up from 1234 to 1291 as they arrive.</summary>
+    private IEnumerator CoinsFlyToTheSign()
+    {
+        VisualElement sign = ui.Q("balance"), end = sign.Q(className: "coin"), start = ui.Q("earned")[0];
+        int last = 1234, most = 0, steps = 0;
+        bool bumped = false, flew = false;
+        Vector2? first = null;
+        Vector2 latest = default;
+        float began = Time.time; // stands still for a moment after the last crash
+        while (last < 1291 || FlyingCoins().Any())
+        {
+            Assert.That(Time.time - began, Is.LessThan(2f));
+            int shown = int.Parse(ui.Q<Label>("balance-text").text);
+            Assert.That(shown, Is.InRange(last, 1291));
+            if (shown > last) { steps++; Assert.That(flew, "no coin has arrived yet"); }
+            last = shown;
+            VisualElement[] flying = FlyingCoins().ToArray();
+            flew |= flying.Length > 0;
+            most = Mathf.Max(most, flying.Length);
+            if (flying.Length > 0 && !float.IsNaN(flying[^1].worldBound.x))
+            {
+                first ??= flying[0].worldBound.center;
+                latest = flying[^1].worldBound.center;
+            }
+            bumped |= sign.ClassListContains("bump");
+            yield return null;
+        }
+        Assert.That((most > 1, steps > 2, bumped), Is.EqualTo((runner.Record.Coins > 1, true, true)));
+        Assert.That(Vector2.Distance(first.Value, start.worldBound.center), Is.LessThan(60f), "it starts at the coins of the run");
+        Assert.That(Vector2.Distance(latest, end.worldBound.center), Is.LessThan(250f), "a frame before it arrives");
+        yield return null;
+        yield return null;
+        Assert.That((Look("balance"), sign.Query(className: "flying-coin").ToList().Count), Is.EqualTo(("[Plate] [Coin] 1291", 0)));
     }
 
     [UnityTest]
@@ -1475,21 +1633,23 @@ public sealed class MenuTests
     }
 
     [UnityTest]
-    public IEnumerator On_a_short_screen_nothing_of_the_end_screen_is_cut_off([Values(true, false)] bool practice)
+    public IEnumerator On_a_short_screen_nothing_of_the_end_screen_is_cut_off([Values("practice", "ranked", "not sent")] string run)
     {
         yield return Load();
         yield return ShortScreen();
-        runner.Practice = practice; // the text about the place with the most lines, or without a connection the one with the longest line
+        runner.Practice = run == "practice"; // the text about the place with the most lines, or without a connection the one with the longest line
         runner.StartRun();
-        online = practice;
+        online = run != "not sent";
         yield return Quickly(() => runner.CanRestart);
+        runner.Record.Coins = 9999;
         foreach (string language in new[] { "en", "de", "ru" })
         {
             Texts.Language = language; // as the settings do it
             Texts.SayAgain(ui);
             yield return null;
             yield return null;
-            Assert.That(Look("rank") + Look("place"), practice ? Does.StartWith(Texts.Get("practice-unranked") + "[Pedestal]") : Does.StartWith(Texts.Get("last-not-sent")));
+            string coins = run == "practice" ? "" : "[Coin] +9999", rank = run switch { "practice" => Texts.Get("practice-unranked"), "ranked" => "", _ => Texts.Get("last-not-sent") };
+            Assert.That(Look("earned") + Look("rank") + Look("place"), run == "not sent" ? Is.EqualTo(coins + rank) : Does.StartWith(coins + rank + "[Pedestal]"));
             Rect screen = ui.worldBound, icons = ui.Q("corner").worldBound, stats = ui.Q("stats").worldBound;
             Assert.That((screen.width, screen.height), Is.EqualTo((1080f, 1920f)));
             foreach (VisualElement part in ui.Q("over").Children().Append(ui.Q("corner")).Append(ui.Q("home")).Append(ui.Q("share")))

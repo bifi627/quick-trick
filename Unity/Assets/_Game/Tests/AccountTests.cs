@@ -243,7 +243,8 @@ public sealed class AccountTests
         if (url.Contains("/v1/boards/")) return (200, "{\"me\":{\"place\":1,\"run\":\"x\"},\"rows\":[{\"place\":1,\"name\":\"A\",\"tag\":1001,\"score\":900}]}");
         if (body != null && body.Contains("\"x\"")) return (400, refusedName);
         string name = body == null ? "Rider-4821" : Regex.Match(body, "\"name\":\"(.*)\"").Groups[1].Value;
-        return (200, $"{{\"name\":\"{name}\",\"tag\":{1000 + int.Parse(token.Split('-')[1])}}}");
+        int player = int.Parse(token.Split('-')[1]); // player 1 has 501 coins, player 2 has 502
+        return (200, $"{{\"name\":\"{name}\",\"tag\":{1000 + player},\"balance\":{500 + player}}}");
     }
 
     [Test]
@@ -628,6 +629,46 @@ public sealed class AccountTests
         gate.SetResult(true);
         Assert.That(await connecting);
         Assert.That((await login)?.Key, Is.EqualTo("login-has-save"), "there is a player to give up now");
+    }
+
+    [Test]
+    public async Task The_balance_stays_without_a_connection_and_belongs_to_the_player()
+    {
+        await OtherDevice();
+        Account account = WithPlayer(); // its file is from a version that knew no balance
+        Assert.That(account.Balance, Is.Null, "0 would look like a loss");
+        await account.Connect();
+        Assert.That(account.Balance, Is.EqualTo(502));
+        online = false;
+        Assert.That(Start().Balance, Is.EqualTo(502), "after a start of the app without a connection");
+
+        online = true;
+        await account.LogIn(Address, Password);
+        Assert.That(account.Balance, Is.EqualTo(502), "the save is not taken yet");
+        Assert.That(await account.TakeSave(), Is.Null);
+        Assert.That((account.Balance, Start().Balance), Is.EqualTo(((int?)501, (int?)501)), "that of the save");
+
+        Assert.That(await account.SignOut(), Is.Null);
+        Assert.That((account.Balance, Start().Balance), Is.EqualTo(((int?)null, (int?)null)));
+    }
+
+    [Test]
+    public async Task An_answer_about_the_player_that_was_asked_for_before_a_run_was_paid_does_not_undo_it()
+    {
+        Account account = WithPlayer();
+        var slow = new TaskCompletionSource<bool>();
+        playerWait = slow.Task;
+        Task<bool> connecting = account.Connect();
+        account.TakeBalance("{\"score\":1,\"ranked\":true,\"balance\":900}");
+        slow.SetResult(true);
+        Assert.That(await connecting);
+        Assert.That((account.Balance, account.Player.tag), Is.EqualTo(((int?)900, 1001)));
+
+        await account.Connect();
+        Assert.That(account.Balance, Is.EqualTo(501), "what is asked for later counts, also if it is less");
+        account.TakeBalance("{\"score\":1,\"ranked\":true}");
+        account.TakeBalance("<html>hotel</html>");
+        Assert.That(account.Balance, Is.EqualTo(501), "an answer without a balance changes nothing");
     }
 
     [Test]
