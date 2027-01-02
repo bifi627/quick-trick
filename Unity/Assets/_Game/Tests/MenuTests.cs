@@ -474,8 +474,78 @@ public sealed class MenuTests
         yield return Leaderboard.Current.Sync(); // as every 30 seconds
         yield return null;
         yield return null;
-        if (refused) Assert.That((Look("earned"), Look("balance")), Is.EqualTo(("", "[Plate] [Coin] 1234")));
-        else Assert.That((Look("earned"), ui.Q("earned").ClassListContains("waits"), Look("balance")), Is.EqualTo((coins, false, "[Plate] [Coin] 1291")));
+        if (refused)
+        {
+            Assert.That((Look("earned"), Look("balance")), Is.EqualTo(("", "[Plate] [Coin] 1234")));
+            yield break;
+        }
+        Assert.That((Look("earned"), ui.Q("earned").ClassListContains("waits"), Look("balance")), Is.EqualTo((coins, false, "[Plate] [Coin] 1234")), "they have to get there first");
+        yield return CoinsFlyToTheSign();
+    }
+
+    [UnityTest]
+    public IEnumerator The_sign_counts_the_coins_of_a_run_also_if_the_server_answers_at_once()
+    {
+        yield return Load();
+        yield return Press("endless");
+        yield return Press("play");
+        yield return Quickly(() => runner.Sim.State == RiderState.Over);
+        yield return CoinsFlyToTheSign();
+
+        yield return Quickly(() => runner.CanRestart);
+        yield return Press("home");
+        Assert.That(Look("balance"), Is.EqualTo("[Plate] [Coin] 1291"));
+    }
+
+    [UnityTest]
+    public IEnumerator Who_leaves_the_end_screen_while_coins_fly_sees_the_whole_balance()
+    {
+        yield return Load();
+        yield return Press("endless");
+        yield return Press("play");
+        yield return Quickly(() => runner.Sim.State == RiderState.Over);
+        while (!FlyingCoins().Any()) yield return null;
+        GameObject.FindAnyObjectByType<MenuPages>().Home();
+        yield return null;
+        yield return null;
+        Assert.That(Look("balance"), Is.EqualTo("[Plate] [Coin] 1291"));
+    }
+
+    private IEnumerable<VisualElement> FlyingCoins() => ui.Query(className: "flying-coin").ToList().Where(coin => coin.resolvedStyle.display == DisplayStyle.Flex);
+
+    /// <summary>From the coins of the run to the sign, whose number goes up from 1234 to 1291 as they arrive.</summary>
+    private IEnumerator CoinsFlyToTheSign()
+    {
+        VisualElement sign = ui.Q("balance"), end = sign.Q(className: "coin"), start = ui.Q("earned")[0];
+        int last = 1234, most = 0, steps = 0;
+        bool bumped = false, flew = false;
+        Vector2? first = null;
+        Vector2 latest = default;
+        float began = Time.time; // stands still for a moment after the last crash
+        while (last < 1291 || FlyingCoins().Any())
+        {
+            Assert.That(Time.time - began, Is.LessThan(2f));
+            int shown = int.Parse(ui.Q<Label>("balance-text").text);
+            Assert.That(shown, Is.InRange(last, 1291));
+            if (shown > last) { steps++; Assert.That(flew, "no coin has arrived yet"); }
+            last = shown;
+            VisualElement[] flying = FlyingCoins().ToArray();
+            flew |= flying.Length > 0;
+            most = Mathf.Max(most, flying.Length);
+            if (flying.Length > 0 && !float.IsNaN(flying[^1].worldBound.x))
+            {
+                first ??= flying[0].worldBound.center;
+                latest = flying[^1].worldBound.center;
+            }
+            bumped |= sign.ClassListContains("bump");
+            yield return null;
+        }
+        Assert.That((most > 1, steps > 2, bumped), Is.EqualTo((runner.Record.Coins > 1, true, true)));
+        Assert.That(Vector2.Distance(first.Value, start.worldBound.center), Is.LessThan(60f), "it starts at the coins of the run");
+        Assert.That(Vector2.Distance(latest, end.worldBound.center), Is.LessThan(250f), "a frame before it arrives");
+        yield return null;
+        yield return null;
+        Assert.That((Look("balance"), sign.Query(className: "flying-coin").ToList().Count), Is.EqualTo(("[Plate] [Coin] 1291", 0)));
     }
 
     [UnityTest]

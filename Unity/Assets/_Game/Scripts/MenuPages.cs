@@ -23,7 +23,8 @@ public sealed class MenuPages : MonoBehaviour
 
     private VisualElement root, hud, landing, warning, mode, dailyPage, marks, questPage, questList, corner, board, balance, dailyWeek;
     private Button endless, daily, quests, modeBack, dailyBack, dailyPlay, questsBack, warningBack, warningPlay, warningSkip, play, ranked, practice, home;
-    private Label note, balanceText, questsNote, dailyNote, dailyName, dailyBest, dailyTotal, dailyStreak, dailyNotice;
+    private BalanceSign balanceSign;
+    private Label note, questsNote, dailyNote, dailyName, dailyBest, dailyTotal, dailyStreak, dailyNotice;
     private List<VisualElement> cardMedals; // three, lowest first
     private readonly Button[] days = new Button[7]; // Monday first
     private string chosenDay; // the date of an earlier day whose challenge the page shows, null for today
@@ -43,7 +44,7 @@ public sealed class MenuPages : MonoBehaviour
         corner = root.Q("corner");
         board = root.Q("board-open"); // BoardScreen opens the list
         balance = root.Q("balance");
-        balanceText = root.Q<Label>("balance-text");
+        balanceSign = new BalanceSign(balance, root.Q("earned")[0]);
         note = root.Q<Label>("kind-note");
         endless = root.Q<Button>("endless");
         quests = root.Q<Button>("quests");
@@ -139,7 +140,8 @@ public sealed class MenuPages : MonoBehaviour
 
         int? coins = Account.Current.Balance;
         balance.EnableInClassList("hide", coins == null || (waiting ? page is not (Page.Landing or Page.Endless) : !runner.IsEndless)); // endless earns them
-        balanceText.text = coins?.ToString();
+        bool paid = over && runner.IsEndless && runner.Counts && Leaderboard.Current.LastRunPaid == true;
+        if (waiting || over) balanceSign.Show(coins, paid ? runner.Record : null);
 
         // Locked on Practice while no ranked run is possible. The choice is kept, so it goes back to Ranked by itself.
         bool canRank = runner.CanRank;

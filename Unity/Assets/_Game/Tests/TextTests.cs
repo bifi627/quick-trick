@@ -274,6 +274,7 @@ public sealed class TextTests
         combo.AddToClassList("show");
         word.style.visibility = Visibility.Visible;
         ui.Q<Label>(className: "sign-points").text = "+99999";
+        ui.Q<Label>("coin-count").text = "9999";
         goals.RemoveFromClassList("hide");
         ui.Q("prompt").AddToClassList("show");
         foreach (Challenge challenge in Quests.All.SelectMany(quest => quest.Challenges))

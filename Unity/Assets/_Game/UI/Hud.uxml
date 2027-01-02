@@ -19,7 +19,9 @@
                 <ui:Label name="multiplier" text="x1" picking-mode="Ignore">
                     <ui:VisualElement name="star-snow" picking-mode="Ignore" />
                 </ui:Label>
-                <ui:VisualElement name="coin" picking-mode="Ignore" />
+                <ui:VisualElement name="coin" picking-mode="Ignore">
+                    <ui:Label name="coin-count" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="combo" picking-mode="Ignore" />

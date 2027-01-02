@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 using EventType = Game.Core.EventType;
 
 /// <summary>
-/// Shows score, multiplier and hearts of the run, beside the rider what the open combo is worth and what its landing pays, the goals of a
+/// Shows score, multiplier, hearts and coins of the run, beside the rider what the open combo is worth and what its landing pays, the goals of a
 /// challenge or the marks of a daily one, small signs for a perfect take-off, a finished line of coins and a lost heart, where the steering zone ends, and a challenge's prompt.
 /// Reads the run after <see cref="GameRunner"/> has stepped it; never changes it.
 /// </summary>
@@ -24,7 +24,7 @@ public sealed class Hud : MonoBehaviour
     /// <summary>From here on each second of the clock shows and sounds.</summary>
     public const int LastSeconds = 10;
 
-    private Label score, multiplier, promptLine, lineBonus, clock;
+    private Label score, multiplier, promptLine, lineBonus, clock, coinCount;
     private VisualElement hearts, goals, goalRows, prompt, finger, combo, coin, boost, steerLine, medalPop, bigMedals;
     private Sign sign;
     private Simulation shownRun;
@@ -33,6 +33,7 @@ public sealed class Hud : MonoBehaviour
     private IVisualElementScheduledItem unbumpScore, unbumpMultiplier, unbumpCombo, unbumpCoin, unbumpClock, hideMedals;
     private string comboWord;
     private int shownMultiplier;
+    private int coins; // that have arrived
     private float comboLeft; // seconds the result of the last landing stays
     private GameEvent? landed; // its points are still beside the rider
     private double waiting, counting; // points of the score that are not shown yet: not arrived, and arrived but not counted
@@ -45,6 +46,7 @@ public sealed class Hud : MonoBehaviour
         multiplier = root.Q<Label>("multiplier");
         clock = root.Q<Label>("clock");
         coin = root.Q("coin");
+        coinCount = root.Q<Label>("coin-count");
         combo = root.Q("combo");
         combo.Clear(); // enabled once more
         sign = new Sign(combo);
@@ -96,6 +98,8 @@ public sealed class Hud : MonoBehaviour
         if (runner.Daily != null) ShowMarks(sim.GoalCounts[0]);
         goals.EnableInClassList("all-marks", runner.MarksReached == 3);
         goals.EnableInClassList("hide", runner.IsEndless);
+        coin.EnableInClassList("counts", runner.IsEndless); // a challenge about coins has them in its goal
+        coinCount.text = coins.ToString();
         ShowPrompt();
         steerLine.EnableInClassList("steering", runner.Steering);
 
@@ -215,7 +219,11 @@ public sealed class Hud : MonoBehaviour
     }
 
     /// <summary>A coin has arrived.</summary>
-    public void BumpCoin() => Bump(coin, ref unbumpCoin);
+    public void ArriveCoin()
+    {
+        coins++;
+        Bump(coin, ref unbumpCoin);
+    }
 
     /// <summary>Where things that fly to or from the HUD start and end: shares of the picture from the left and from below.</summary>
     public Vector2 ScoreAt => At(score);
@@ -229,7 +237,7 @@ public sealed class Hud : MonoBehaviour
     }
 
     /// <summary>One pulse. When they come faster than that it stays large, and does not flicker.</summary>
-    private static void Bump(VisualElement element, ref IVisualElementScheduledItem end, long milliseconds = 90)
+    public static void Bump(VisualElement element, ref IVisualElementScheduledItem end, long milliseconds = 90)
     {
         element.AddToClassList("bump");
         end ??= element.schedule.Execute(() => element.RemoveFromClassList("bump"));
@@ -318,7 +326,7 @@ public sealed class Hud : MonoBehaviour
         bonusLeft = comboLeft = 0;
         perfect = false;
         sign.Hide();
-        waiting = counting = 0;
+        waiting = counting = coins = 0;
         landed = null;
         shownMultiplier = sim.Multiplier;
     }
@@ -338,7 +346,7 @@ public sealed class Hud : MonoBehaviour
             case EventType.Line when runner.Daily?.IsTheScore != true:
                 lineBonus.text = "+" + e.Score;
                 bonusLeft = bonusSeconds;
-                BumpCoin();
+                Bump(coin, ref unbumpCoin);
                 break;
             case EventType.Sloppy: Lose("pop-sloppy"); break;
             case EventType.Bail: Lose("pop-bail"); BreakHeart(); break;
