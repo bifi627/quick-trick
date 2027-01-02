@@ -286,9 +286,9 @@ public partial class ServerTests
 
     private static async Task<DailyView> Daily(HttpClient client) => (await client.GetFromJsonAsync<DailyView>("/v1/daily"))!;
 
-    private static async Task<(HttpStatusCode Status, string Body)> UploadDaily(HttpClient client, Replay replay, DateOnly? day, Guid? id = null, DateOnly? playedOn = null)
+    private static async Task<(HttpStatusCode Status, string Body)> UploadDaily(HttpClient client, Replay replay, DateOnly? day, Guid? id = null, DateOnly? playedOn = null, string board = "test")
     {
-        var answer = await client.PutAsJsonAsync($"/v1/runs/{id ?? Guid.NewGuid()}", new { board = "test", version = "1.2.3", platform = "Android", replay = replay.Encode(), day, playedOn });
+        var answer = await client.PutAsJsonAsync($"/v1/runs/{id ?? Guid.NewGuid()}", new { board, version = "1.2.3", platform = "Android", replay = replay.Encode(), day, playedOn });
         return (answer.StatusCode, await answer.Content.ReadAsStringAsync());
     }
 

@@ -36,8 +36,9 @@ public sealed class Run
 /// <param name="PlayedOn">The day it was played on, in UTC like all days. Apps that offer only today's challenge leave it out: then it is the same day.</param>
 public sealed record RunUpload(string? Board, string? Version, string? Platform, byte[]? Replay, DateOnly? Day = null, DateOnly? PlayedOn = null);
 
+/// <param name="Balance">The player's coins, those of this run included if it counts.</param>
 /// <param name="Medals">What this run has won. Left out if it is not a daily one.</param>
-public sealed record RunView(int Score, bool Ranked, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Medals);
+public sealed record RunView(int Score, bool Ranked, int Balance, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Medals);
 
 /// <summary>
 /// Answers to an upload: 200 stored (now or earlier), 401, 408, 429 or 5xx try again later, any other 4xx refused for good.
@@ -141,13 +142,13 @@ public static class RunEndpoints
                 // Another upload with this run id or this ticket was faster.
                 return await Stored() ?? Refuse("The ticket is used.");
             }
-            return Results.Ok(new RunView(record.Score, ticket is not null, medals));
+            return Results.Ok(new RunView(record.Score, ticket is not null, await db.BalanceOf(player.Id), medals));
 
             async Task<IResult?> Stored()
             {
                 var run = await db.Runs.Where(r => r.Id == id).Select(r => new { r.PlayerId, r.Record.Score, r.Ranked, r.Medals }).SingleOrDefaultAsync();
                 if (run is null) return null;
-                return run.PlayerId == player.Id ? Results.Ok(new RunView(run.Score, run.Ranked, run.Medals)) : Refuse("The run id is taken.");
+                return run.PlayerId == player.Id ? Results.Ok(new RunView(run.Score, run.Ranked, await db.BalanceOf(player.Id), run.Medals)) : Refuse("The run id is taken.");
             }
 
             IResult Refuse(string why)
